@@ -1,0 +1,33 @@
+{
+ "kind": "command",
+ "note": "148b 판 다시(사용자 11-30 「일단 해봐」, 이론 단계 한 판 예외; HANDOFF E399 · E400). 148b와 같은 명령 · 같은 시드 e362-20388 Firaks · Itars · BalTaks · Xenos · 같은 공장 ..._formedmine_fednav cap60-p2 비교 4, --single 1판 6R. 148b 이후 달라진 것: E398/E399 고정 오프닝(1R 아카데미 자금 길 = 남은 사슬 전체 비용 · 파워 행동 · 테라포밍 0→1 연구/연구소 타일 +2광석 · 무료 환전으로 1R 안에 되면 직행 · 부족분 줄이는 수만 허용, 환전 · 연구소 기술 선택도 길 유지 재확인, 길 없으면 자유 선택) + prune_scores가 마지막 살아 있는 후보를 막지 않음(E396 (ㄴ)) + FROZEN.json 재기록. 덤프는 켜져 있음. 목표 4좌석 연방 ≥3(E394). 판정 없음(관찰). 볼 것(정리 턴): ① 1R 26번째 결정(BalTaks)을 넘는지, 완주 여부 ② 실패하면 no-continuation 덤프의 단계 · 후보별 blocked ③ 1R 끝 좌석별 아카데미 여부(파이락 · 아이타 · 발타크 · 제노스 중 고정 목표 좌석), 발타크 두 번째 연구소 여부, 테라포밍 1 연구 · 파워 행동을 자금으로 쓴 횟수(fixed audit mode fund-opening) ④ 완주하면 좌석별 연방 수 · 라운드별 시점 · 최종 VP · 1–3R 충전(참고), 146 · 140과 나란히. 건강: 종료 코드 0, 오류 · 타임아웃 0, 폴백, 최대 결정 시간(≈80초 이내). 예상 ≈10분(재실패) – 2시간(완주), 제한 4시간. 리플레이 게시는 정리 턴 제안.",
+ "run": [
+  "env",
+  "GAIA_ENGINE_FIXES_2=1",
+  "PYTHONPATH=python:baseline-teacher-20260917:tools",
+  "{python}",
+  "tools/teacher_ab.py",
+  "run",
+  "--teacher-a",
+  "tools/teacher-a-search4-h1-guide-r1-charge3-lf-more-vm-lf-ts-ships-menu1-all-tier-prune-fedplan-balance-formedmine-fednav-cap60-p2.json",
+  "--teacher-b",
+  "tools/teacher-a-search4-h1-guide-r1-charge3-lf-more-vm-lf-ts-ships-menu1-all-tier-prune-fedplan-balance-formedmine-fednav-cap60-p2.json",
+  "--games",
+  "1",
+  "--seeds",
+  "e362-20388@factions=Firaks,Itars,BalTaks,Xenos",
+  "--comparisons",
+  "4",
+  "--jobs",
+  "{jobs}",
+  "--fast-copy",
+  "--single",
+  "--output",
+  "runs/lab-149-fednav-academy-route-one-game"
+ ],
+ "metrics": "runs/lab-149-fednav-academy-route-one-game/results.json",
+ "seeds": [
+  "e362-20388@factions=Firaks,Itars,BalTaks,Xenos"
+ ],
+ "timeout_hours": 4
+}
