@@ -35,16 +35,65 @@ def node(actions, *, faction='Xenos', rnd=2, power=0):
 
 
 class FixedTests(unittest.TestCase):
-    def test_exact_science_academy_and_minimum_mines_not_forced_pass(self):
+    def test_exact_science_academy_alone_completes(self):
         for faction, target in TARGETS.items():
             core = {'Academy': target} if target == 'Science' else target
-            p = {'faction': faction, 'structures': [{'kind': core}, {'kind': 'Mine'}, {'kind': 'Mine'}]}
+            p = {'faction': faction, 'structures': [{'kind': core}]}
             self.assertTrue(completed(p))
             p['structures'].append({'kind': 'Mine'})
             self.assertTrue(completed(p))
             if target == 'Science':
                 p['structures'][0]['kind'] = {'Academy': 'Qic'}
                 self.assertFalse(completed(p))
+
+    def test_boundary_loss_zero_with_core_and_one_mine_only(self):
+        s = node([], rnd=1)['state']
+        s['players'][0]['structures'] = [{'kind': {'Academy': 'Science'}}]
+        self.assertEqual(boundary_loss(s, {**s, 'round': 2}, 0), 0)
+        s['players'][0]['structures'] = [{'kind': 'Mine'}]
+        self.assertEqual(boundary_loss(s, {**s, 'round': 2}, 0), MISSED_TARGET_COST)
+
+    def _after_core(self, faction, extra_mines):
+        from bgg_openings.fixed import start_structures
+        n = start_structures(faction)
+        s = node([{'type': 'Build', 'coord': '1,0'}, {'type': 'ResearchAdvance', 'track': 'Navigation'},
+                  {'type': 'Pass'}], faction=faction, rnd=1)
+        p = s['state']['players'][0]
+        p['structures'] = [{'kind': {'Academy': 'Science'}}] + [{'kind': 'Mine'} for _ in range(n-1+extra_mines)]
+        built = copy.deepcopy(s)
+        built['state']['players'][0]['structures'].append({'kind': 'Mine'})
+        env = FakeEnv(s, {0: FakeEnv(built), 1: FakeEnv(s), 2: FakeEnv(s)})
+        return env, s
+
+    def test_after_core_payable_mine_restricts_to_mine(self):
+        for faction in ('Taklons', 'Xenos'):
+            env, s = self._after_core(faction, 0)
+            result, audit = enforce(env, s, [(1, 'mine'), (9, 'research'), (0, 'pass')], {})
+            self.assertEqual(audit['mode'], 'extra-mine')
+            self.assertFalse(blocked(result[0]))
+            self.assertTrue(blocked(result[1]) and blocked(result[2]))
+
+    def test_after_core_without_payable_mine_is_ordinary_play(self):
+        env, s = self._after_core('Taklons', 0)
+        env.children[0] = FakeEnv(s)
+        result, audit = enforce(env, s, [(1, 'x'), (9, 'research'), (0, 'pass')], {})
+        self.assertFalse(any(blocked(r) for r in result))
+        self.assertEqual(audit['mode'], 'ordinary-continuation')
+
+    def test_extra_mine_already_built_is_not_forced_again(self):
+        for faction in ('Taklons', 'Xenos'):
+            env, s = self._after_core(faction, 1)
+            result, audit = enforce(env, s, [(1, 'mine'), (9, 'research'), (0, 'pass')], {})
+            self.assertFalse(any(blocked(r) for r in result))
+            self.assertEqual(audit['mode'], 'ordinary-continuation')
+
+    def test_xenos_start_count_includes_its_three_mines(self):
+        from bgg_openings.fixed import start_structures, extra_mine_pending
+        self.assertEqual(start_structures('Xenos'), 3)
+        p = {'faction': 'Xenos', 'structures': [{'kind': 'Mine'}] * 3}
+        self.assertTrue(extra_mine_pending(p))
+        p['structures'].append({'kind': 'Mine'})
+        self.assertFalse(extra_mine_pending(p))
 
     def test_miss_cost_is_once_at_round_boundary_not_native_vp(self):
         s = node([], rnd=1)['state']
@@ -90,12 +139,12 @@ class FixedTests(unittest.TestCase):
     def test_completed_opening_keeps_further_profitable_actions(self):
         s = node([{'type': 'ResearchAdvance', 'track': 'Navigation'}, {'type': 'Pass'}], rnd=1)
         s['state']['players'][0]['structures'] = [
-            {'kind': {'Academy': 'Science'}}, {'kind': 'Mine'}, {'kind': 'Mine'}]
+            {'kind': {'Academy': 'Science'}}] + [{'kind': 'Mine'}] * 4
         result, audit = enforce(FakeEnv(s), s, [(3, 'research'), (0, 'pass')], {})
         self.assertEqual(best_index(result, range(2)), 0)
         self.assertTrue(audit['completed'])
 
-    def test_unfunded_core_does_not_spend_its_ore_on_an_unrelated_mine(self):
+    def test_unfunded_core_leaves_mine_to_free_choice(self):
         s = node([{'type': 'Build', 'coord': '1,0'}, {'type': 'Pass'}], rnd=1)
         p = s['state']['players'][0]
         p['structures'] = [{'hex': '0,0', 'kind': 'ResearchLab'}]
@@ -105,7 +154,7 @@ class FixedTests(unittest.TestCase):
         after['state']['players'][0]['resources'].update(ore=0, credits=8)
         env = FakeEnv(s, {0: FakeEnv(after), 1: FakeEnv(s)})
         result, audit = enforce(env, s, [(999, 'mine'), (0, 'pass')], {})
-        self.assertTrue(blocked(result[0]))
+        self.assertFalse(blocked(result[0]))
         self.assertEqual(audit['mode'], 'no-funded-progress-found')
 
     def test_factory_enables_only_explicit_new_config_not_old_sessions(self):
@@ -135,24 +184,16 @@ class NativeFixedTests(unittest.TestCase):
         self.assertEqual([a.get('kind') for a in actions[:3]], ['BurnPower', 'PowerToOre', 'QicToOre'])
         self.assertEqual([a['count'] for a in actions[:3]], [1, 1, 1])
         self.assertEqual(actions[-1]['to'], {'Academy': 'Science'})
-        self.assertTrue(policy.fixed_audit['next_mine_funded'])
         for _ in range(64):
             s = json.loads(env.snapshot_json())
             if s['player'] == actor and 'ActionPhase' in s['state']['phase']:
                 break
             i = next((i for i, c in enumerate(s['candidates']) if c['action']['type'] == 'Pass'), 0)
             env.step(s['decision_id'], i)
-        scores = policy.rank(env, s)
-        i = best_index(scores, range(len(scores)))
-        mines = sum(v['kind'] == 'Mine' for v in s['state']['players'][actor]['structures'])
-        env.step(s['decision_id'], i)
-        end_player = json.loads(env.snapshot_json())['state']['players'][actor]
-        # A native booster build is also a paid mine; do not require the plain
-        # Build spelling instead of checking the actual approved outcome.
-        self.assertEqual(sum(v['kind'] == 'Mine' for v in end_player['structures']), mines+1)
+        end_player = s['state']['players'][actor]
         self.assertTrue(completed(end_player))
 
-    def test_last_mine_cost_is_preserved_by_actual_academy_technology_choice(self):
+    def test_academy_choice_is_not_tied_to_the_extra_mine(self):
         from gaia_rl import Environment
         data = json.loads((Path(__file__).parent/'fixtures/last-mine-budget.json').read_text())
         env = Environment(data['seed'], 2000)
@@ -163,26 +204,9 @@ class NativeFixedTests(unittest.TestCase):
                 policy = Policies(fixed_openings=True, delta_factions=('HadschHallas', 'Taklons'))
                 scores = policy.rank(env, s)
                 index = best_index(scores, range(len(scores)))
-                self.assertTrue(policy.fixed_audit['next_mine_funded'])
+                self.assertNotIn('next_mine_funded', policy.fixed_audit)
                 chosen = s['candidates'][index]['action']
                 self.assertEqual(chosen['to'], {'Academy': 'Science'})
-                branch = env.fork(s['decision_id'], index)
-                actor = s['player']
-                # Native legality proof only: skip other players, not a match result.
-                for _ in range(64):
-                    after = json.loads(branch.snapshot_json())
-                    if after['player'] == actor and 'ActionPhase' in after['state']['phase']:
-                        break
-                    passing = next((j for j, c in enumerate(after['candidates'])
-                                    if c['action']['type'] == 'Pass'), 0)
-                    branch.step(after['decision_id'], passing)
-                else:
-                    self.fail('No next actor turn in native proof')
-                ranks = policy.rank(branch, after)
-                mine = best_index(ranks, range(len(ranks)))
-                self.assertEqual(after['candidates'][mine]['action']['type'], 'Build')
-                branch.step(after['decision_id'], mine)
-                self.assertTrue(completed(json.loads(branch.snapshot_json())['state']['players'][actor]))
                 self.assertEqual(json.loads(env.snapshot_json()), s)
                 seen.add(n)
             env.step(s['decision_id'], next(i for i, c in enumerate(s['candidates']) if c == action))
