@@ -243,6 +243,52 @@ class FixedTests(unittest.TestCase):
         self.assertEqual(audit['mode'], 'no-funded-progress-found')
         self.assertFalse(any(blocked(r) for r in result))
 
+    def _ts_case(self, actions, children, **resources):
+        s = node(actions, rnd=1)
+        p = self._baltaks([{'hex': '0,0', 'kind': 'TradingStation'}], faction='Xenos', **resources)
+        p['gaiaformers_in_gaia_area'] = 1
+        s['state']['players'] = [p]
+        envs = {}
+        for i, changes in enumerate(children):
+            c = copy.deepcopy(s)
+            q = c['state']['players'][0]
+            for key, value in changes.items():
+                (q['resources'] if key in q['resources'] else q)[key] = value
+            envs[i] = FakeEnv(c)
+        return FakeEnv(s, envs), s
+
+    def test_conversion_that_breaks_the_route_is_blocked(self):
+        # TS, 7 ore 4 credits, 4 power in bowl III, TF 0: the 7-credit power action + the lab's
+        # terraforming tile reach lab+academy (9 ore 11 credits); power->credit would spend that power.
+        convert = {'type': 'FreeAction', 'kind': 'PowerToCredit', 'count': 1}
+        action = {'type': 'PowerAction', 'id': 4}
+        env, s = self._ts_case(
+            [convert, action, {'type': 'Pass'}],
+            [{'credits': 5, 'power': {'bowl1': 1, 'bowl2': 0, 'bowl3': 3}},
+             {'credits': 11, 'power': {'bowl1': 4, 'bowl2': 0, 'bowl3': 0}}, {}],
+            ore=7, credits=4, power={'bowl3': 4})
+        result, audit = enforce(env, s, [(5, 'convert'), (1, 'action'), (0, 'pass')], {})
+        self.assertEqual(audit['r1_route'], ['0,0'])
+        self.assertTrue(blocked(result[0]))
+        self.assertFalse(blocked(result[1]))
+        self.assertTrue(blocked(result[2]))
+
+    def test_lab_tech_choice_must_keep_the_route(self):
+        # TS, 7 ore 11 credits, nothing else: only the lab with the terraforming tile (+2 ore)
+        # leaves the academy payable this round.
+        up = lambda track: {'type': 'Upgrade', 'coord': '0,0', 'to': 'ResearchLab',
+                            'tech_tile_choice': {'kind': 'Standard', 'track': track}}
+        lab = [{'hex': '0,0', 'kind': 'ResearchLab'}]
+        env, s = self._ts_case(
+            [up('Terraforming'), up('Science'), {'type': 'Pass'}],
+            [{'ore': 6, 'credits': 6, 'structures': lab, 'research_tracks': {'terraforming': 1}},
+             {'ore': 4, 'credits': 6, 'structures': lab}, {}],
+            ore=7, credits=11)
+        result, audit = enforce(env, s, [(1, 'tf'), (9, 'science'), (0, 'pass')], {})
+        self.assertEqual(audit['mode'], 'core-or-mine-progress')
+        self.assertFalse(blocked(result[0]))
+        self.assertTrue(blocked(result[1]) and blocked(result[2]))
+
     def test_factory_enables_only_explicit_new_config_not_old_sessions(self):
         from coaching.server import teacher_factory
         config = {'seed': 'test', 'delta_factions': []}

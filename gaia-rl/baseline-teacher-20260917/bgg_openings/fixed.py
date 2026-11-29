@@ -319,14 +319,20 @@ def enforce(env, snapshot, scores, memory):
             action = snapshot['candidates'][i]['action']
             after = previews[i]
             if any(s['hex'] == site['hex'] and s['kind'] == next_kind for s in after['structures']):
-                direct.append(i)
+                # Only tech choices (lab tile research) that keep the rest of the chain
+                # payable this round (debate 1/1).
+                rest = chain_need({'player': actor, 'state': after_states[i]}, site['hex'], target)
+                if not rest['next'] or r1_reachable(after_states[i], after, rest):
+                    direct.append(i)
             elif action['type'] == 'Pass':
                 continue
             elif action['type'] == 'FreeAction':
-                # A conversion only in the turn it pays the next upgrade; never stockpile.
+                # A conversion only in the turn it pays the next upgrade, never stockpiling,
+                # and never one that breaks the round-1 route (e.g. power a power action needs).
                 gains = {k: after['resources'][k]-resources[k] for k in missing}
                 if (action.get('kind') != 'BurnPower' and any(v > 0 for v in gains.values())
-                        and _cover(after, need) is not None):
+                        and _cover(after, need) is not None
+                        and r1_reachable(after_states[i], after, chain)):
                     funded.append(i)
             elif not r1_reachable(after_states[i], after, chain):
                 continue
