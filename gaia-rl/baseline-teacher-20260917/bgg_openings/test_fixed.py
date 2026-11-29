@@ -158,6 +158,91 @@ class FixedTests(unittest.TestCase):
         self.assertFalse(blocked(result[0]))
         self.assertEqual(audit['mode'], 'no-funded-progress-found')
 
+    # E398: round-1 academy route over the whole chain.
+    @staticmethod
+    def _baltaks(structures, faction='BalTaks', **resources):
+        p = {'faction': faction, 'structures': structures, 'research_tracks': {'terraforming': 0},
+             'gaiaformers_total': 1, 'gaiaformers_deployed': 0, 'gaiaformers_in_gaia_area': 0,
+             'resources': {'ore': 0, 'credits': 0, 'knowledge': 0, 'qic': 0, 'spent_gaia_formers': 0,
+                           'power': {'bowl1': 0, 'bowl2': 0, 'bowl3': 0}}}
+        power = resources.pop('power', {})
+        p['resources'].update(resources)
+        p['resources']['power'].update(power)
+        return p
+
+    def test_r1_route_unreachable_in_the_147r_and_148b_dumps(self):
+        from bgg_openings.fixed import r1_reachable
+        academy = {'next': {'ore': 6, 'credits': 6}, 'total': {'ore': 6, 'credits': 6}, 'lab': False}
+        # 147r dump: lab + mine, ore 4 credits 9 QIC 1, bowl II 4, gaiaformer already used, TF 1.
+        p = self._baltaks([{'hex': '-9,2', 'kind': 'ResearchLab'}], ore=4, credits=9, qic=1,
+                          power={'bowl1': 2, 'bowl2': 4})
+        p['research_tracks']['terraforming'] = 1
+        p['gaiaformers_in_gaia_area'] = 1
+        self.assertFalse(r1_reachable({'used_power_actions': [6, 2]}, p, academy))
+        # 148b dump: two labs, ore 1 credits 4 QIC 1, a free gaiaformer, bowl I 3, TF 1.
+        p = self._baltaks([{'hex': '-9,2', 'kind': 'ResearchLab'}], ore=1, credits=4, qic=1,
+                          power={'bowl1': 3})
+        p['research_tracks']['terraforming'] = 1
+        self.assertFalse(r1_reachable({'used_power_actions': [6, 2, 3, 4]}, p, academy))
+        # Same 147r stock with terraforming still at 0 and 4 knowledge: research 1 pays it.
+        p = self._baltaks([{'hex': '-9,2', 'kind': 'ResearchLab'}], ore=4, credits=9, knowledge=4)
+        p['gaiaformers_in_gaia_area'] = 1
+        self.assertTrue(r1_reachable({'used_power_actions': [6, 2]}, p, academy))
+
+    def test_r1_route_counts_the_whole_trading_station_lab_academy_chain(self):
+        from bgg_openings.fixed import chain_need, r1_reachable
+        s = node([], rnd=1)
+        p = self._baltaks([{'hex': '0,0', 'kind': 'TradingStation'}], ore=5, credits=11, knowledge=4)
+        p['gaiaformers_in_gaia_area'] = 1
+        s['state']['players'] = [p]
+        chain = chain_need(s, '0,0', 'Science')
+        self.assertEqual(chain['total'], {'ore': 9, 'credits': 11})
+        self.assertEqual(chain['next'], {'ore': 3, 'credits': 5})
+        self.assertTrue(chain['lab'])
+        # 5 ore + 2 (terraforming 1 by research or by the lab tile, only one of them) = 7 < 9.
+        self.assertFalse(r1_reachable(s['state'], p, chain))
+        p['resources']['qic'] = 2
+        self.assertTrue(r1_reachable(s['state'], p, chain))
+        p['resources'].update(qic=0, power={'bowl1': 0, 'bowl2': 0, 'bowl3': 4})
+        self.assertTrue(r1_reachable(s['state'], p, chain))  # power action: 4 power -> 2 ore
+        s['state']['used_power_actions'] = [3]
+        self.assertFalse(r1_reachable(s['state'], p, chain))  # only 4 power -> 1 ore by conversion
+
+    def test_r1_route_pushes_terraforming_research_and_blocks_second_lab_mine_pass(self):
+        research = {'type': 'ResearchAdvance', 'track': 'Terraforming'}
+        mine = {'type': 'Build', 'coord': '1,0'}
+        lab = {'type': 'Upgrade', 'coord': '2,0', 'to': 'ResearchLab', 'tech_tile_choice': None}
+        s = node([research, mine, lab, {'type': 'Pass'}], rnd=1)
+        p = self._baltaks([{'hex': '0,0', 'kind': 'ResearchLab'}, {'hex': '2,0', 'kind': 'TradingStation'}],
+                          faction='Xenos', ore=4, credits=9, knowledge=4)
+        p['gaiaformers_in_gaia_area'] = 1
+        s['state']['players'] = [p]
+        def child(**changes):
+            c = copy.deepcopy(s)
+            q = c['state']['players'][0]
+            for key, value in changes.items():
+                if key in q['resources']:
+                    q['resources'][key] = value
+                else:
+                    q[key] = value
+            return FakeEnv(c)
+        env = FakeEnv(s, {
+            0: child(ore=6, knowledge=0, research_tracks={'terraforming': 1}),
+            1: child(ore=3, credits=7, structures=p['structures']+[{'hex': '1,0', 'kind': 'Mine'}]),
+            2: child(ore=1, credits=4, structures=[p['structures'][0], {'hex': '2,0', 'kind': 'ResearchLab'}]),
+            3: FakeEnv(s)})
+        result, audit = enforce(env, s, [(1, 'research'), (9, 'mine'), (9, 'lab'), (0, 'pass')], {})
+        self.assertEqual(audit['mode'], 'fund-opening')
+        self.assertEqual(audit['r1_route'], ['0,0'])
+        self.assertFalse(blocked(result[0]))
+        self.assertTrue(all(blocked(r) for r in result[1:]))
+        # Without the knowledge the academy is out of reach this round: free choice (E392).
+        p['resources']['knowledge'] = 0
+        result, audit = enforce(env, s, [(1, 'research'), (9, 'mine'), (9, 'lab'), (0, 'pass')], {})
+        self.assertEqual(audit['r1_route'], [])
+        self.assertEqual(audit['mode'], 'no-funded-progress-found')
+        self.assertFalse(any(blocked(r) for r in result))
+
     def test_factory_enables_only_explicit_new_config_not_old_sessions(self):
         from coaching.server import teacher_factory
         config = {'seed': 'test', 'delta_factions': []}

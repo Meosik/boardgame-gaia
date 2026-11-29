@@ -6357,9 +6357,14 @@ def prune_indices(snapshot):
 
 
 def prune_scores(env, snapshot, scores):
-    from current_actions.conservation import BLOCKED, PREFIX
+    from current_actions.conservation import BLOCKED, PREFIX, blocked
     out = prune_indices(snapshot)
     if not out:
+        return scores
+    # Never empty the menu: prune_indices counts indices, not what earlier filters left live
+    # (147 · 147r · 148b `No eligible continuation`, E396).
+    live = [i for i, score in enumerate(scores) if not blocked(score)]
+    if live and all(i in out for i in live):
         return scores
     lifted = list(scores)
     for i in out:

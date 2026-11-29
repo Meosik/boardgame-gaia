@@ -120,6 +120,19 @@ class PayFilter(unittest.TestCase):
         snap = snapshot({'ore': 9, 'credits': 20, 'knowledge': 9, 'qic': 3}, [], [conv('OreToCredit')])
         self.assertEqual(tp.prune_indices(snap), set())
 
+    def test_scores_never_block_the_last_live_candidates(self):
+        # 147 · 147r · 148b: an earlier filter left only conversions live; the prune must not
+        # block those too (`No eligible continuation`, E396).
+        from current_actions.conservation import BLOCKED, PREFIX, blocked
+        snap = snapshot({'ore': 0, 'credits': 0, 'knowledge': 0, 'qic': 0}, [],
+                        [conv('PowerToOre'), {'type': 'Pass'}], bowl3=3)
+        self.assertEqual(tp.prune_indices(snap), {0})
+        kept = tp.prune_scores(None, snap, [(1.0, 'conv'), (BLOCKED, PREFIX+'earlier filter')])
+        self.assertFalse(blocked(kept[0]))
+        pruned = tp.prune_scores(None, snap, [(1.0, 'conv'), (0.0, 'pass')])
+        self.assertTrue(blocked(pruned[0]))
+        self.assertFalse(blocked(pruned[1]))
+
 
 if __name__ == '__main__':
     unittest.main()

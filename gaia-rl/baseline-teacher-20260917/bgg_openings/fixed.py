@@ -4,6 +4,7 @@ The target is a minimum milestone, not an instruction to pass or stop developing
 once it is built. BGG's aggregate AC count is deliberately NOT used: these three
 factions must build the Science academy.
 """
+import copy
 import json
 
 from current_actions.conservation import BLOCKED, PREFIX, blocked, identity
@@ -122,6 +123,104 @@ def _burn_funding_routes(env, snapshot, index):
     return proofs
 
 
+# Engine power actions (engine.rs power_action_cost / apply): id -> (power, resource, amount).
+POWER_FUNDING = {1: (7, 'knowledge', 3), 3: (4, 'ore', 2), 4: (4, 'credits', 7), 5: (4, 'knowledge', 2)}
+
+
+def chain_need(snapshot, coord, target):
+    """Cost of every remaining upgrade of the core site (mine -> TS -> lab -> academy),
+    not only the next one; `next` is the next step's cost, `lab` whether a lab (and its
+    tech tile with a free research step) is still ahead."""
+    from four_factions.preparation import Goal, funding_need, next_upgrade
+    actor, state = snapshot['player'], snapshot['state']
+    player = copy.deepcopy(state['players'][actor])
+    players = list(state['players'])
+    players[actor] = player
+    view = {**snapshot, 'state': {**state, 'players': players}}
+    goal = Goal('fixed-opening-core', 'upgrade', coord, target)
+    core = {'Academy': target} if target in ('Science', 'Qic') else target
+    total, first, lab = {'ore': 0, 'credits': 0}, None, False
+    for _ in range(4):
+        site = next(s for s in player['structures'] if s.get('hex') == coord)
+        if site['kind'] == core:
+            break
+        kind = next_upgrade(player, goal)
+        need = funding_need(view, goal)
+        first = need if first is None else first
+        for key in total:
+            total[key] += need.get(key, 0)
+        lab = lab or kind == 'ResearchLab'
+        site['kind'] = kind
+    return {'next': first or {}, 'total': total, 'lab': lab}
+
+
+def _spendable_power(power):
+    # Bowl III plus what burning bowl II can bring there (Brainstone not counted).
+    return power.get('bowl3', 0) + power.get('bowl2', 0)//2
+
+
+def _gaiaformer_qic(player):
+    if player['faction'] != 'BalTaks':
+        return 0
+    return max(0, player.get('gaiaformers_total', 0)-player.get('gaiaformers_deployed', 0)
+               - player.get('gaiaformers_in_gaia_area', 0)-player['resources'].get('spent_gaia_formers', 0))
+
+
+def _cover(player, need, res=None, power=None):
+    """Power left after paying `need` with free conversions only (QIC/BalTaks gaiaformer
+    -> ore, 3 power -> ore, knowledge/spare ore/power -> credits); None when impossible.
+    One shared power budget for ore and credits."""
+    res = res or player['resources']
+    power = _spendable_power(res['power']) if power is None else power
+    ore, credits = res['ore'], res['credits']
+    short_ore = max(0, need.get('ore', 0)-ore)
+    short_ore -= min(short_ore, res.get('qic', 0)+_gaiaformer_qic(player))
+    power -= 3*short_ore
+    short_credits = max(0, need.get('credits', 0)-credits)
+    short_credits -= min(short_credits, res.get('knowledge', 0))
+    short_credits -= min(short_credits, max(0, ore-need.get('ore', 0)))
+    power -= short_credits
+    return power if power >= 0 else None
+
+
+def r1_reachable(state, player, chain):
+    """Can the whole remaining chain be paid inside round 1 (no income)? Tries every set
+    of unused funding power actions, then terraforming 0->1 (+2 ore) by research (4
+    knowledge) or by the lab's tech tile, then free conversions on what power is left."""
+    res = player['resources']
+    power = _spendable_power(res['power'])
+    used = set(state.get('used_power_actions', []))
+    free = [a for a in POWER_FUNDING if a not in used]
+    tf0 = player.get('research_tracks', {}).get('terraforming', 0) == 0
+    for mask in range(1 << len(free)):
+        acts = [a for n, a in enumerate(free) if mask >> n & 1]
+        cost = sum(POWER_FUNDING[a][0] for a in acts)
+        if cost > power:
+            continue
+        base = {k: res.get(k, 0) for k in ('ore', 'credits', 'knowledge', 'qic')}
+        base['power'] = res['power']
+        for a in acts:
+            base[POWER_FUNDING[a][1]] += POWER_FUNDING[a][2]
+        options = [dict(base)]
+        if tf0 and base['knowledge'] >= 4:
+            options.append({**base, 'knowledge': base['knowledge']-4, 'ore': base['ore']+2})
+        if tf0 and chain['lab']:
+            options.append({**base, 'ore': base['ore']+2})
+        if any(_cover(player, chain['total'], option, power-cost) is not None for option in options):
+            return True
+    return False
+
+
+def _shortfall(player, need):
+    return sum(max(0, need.get(k, 0)-player['resources'][k]) for k in ('ore', 'credits'))
+
+
+def _knowledge_for_terraforming(before, after):
+    """Knowledge gained toward the terraforming 0->1 research (2 ore) while still short."""
+    tf0 = before.get('research_tracks', {}).get('terraforming', 0) == 0
+    return tf0 and before['resources']['knowledge'] < 4 and after['resources']['knowledge'] > before['resources']['knowledge']
+
+
 def enforce(env, snapshot, scores, memory):
     """Prefer real opening progress/funding; retain ordinary play when complete.
 
@@ -191,8 +290,10 @@ def enforce(env, snapshot, scores, memory):
                 audit.update(mode='extra-mine', eligible_indices=payable)
                 return _restrict(result, payable, 'one payable extra mine after the core'), audit
         return result, audit
+    after_states = {}
     for i in eligible:
-        previews[i] = _preview(env, snapshot, i)['players'][actor]
+        after_states[i] = _preview(env, snapshot, i)
+        previews[i] = after_states[i]['players'][actor]
 
     direct, funded, needs = [], [], []
     # Finish the most advanced existing core instead of opening more labs.
@@ -201,11 +302,17 @@ def enforce(env, snapshot, scores, memory):
              and s['kind'] in stages and not (target == 'PlanetaryInstitute' and s['kind'] == 'ResearchLab')]
     furthest = max((stages[s['kind']] for s in sites), default=-1)
     sites = [s for s in sites if stages[s['kind']] == furthest]
-    from four_factions.preparation import Goal, funding_need, next_upgrade
-    for site in sites:
+    from four_factions.preparation import Goal, next_upgrade
+    # E398 (user 2026-11-30): push the academy in round 1 whenever a round-1 funding
+    # route to the whole remaining chain exists (terraforming 0->1 for 2 ore included);
+    # without such a route, ordinary free choice (E392).
+    routes = [(site, chain_need(snapshot, site['hex'], target)) for site in sites]
+    routes = [(site, chain) for site, chain in routes if r1_reachable(state, player, chain)]
+    audit['r1_route'] = [site['hex'] for site, _ in routes]
+    for site, chain in routes:
         goal = Goal('fixed-opening-core', 'upgrade', site['hex'], target)
         next_kind = next_upgrade(player, goal)
-        need = funding_need(snapshot, goal)
+        need = chain['next']
         needs.append(need)
         missing = {k: v-resources[k] for k, v in need.items() if v > resources[k]}
         for i in eligible:
@@ -213,20 +320,29 @@ def enforce(env, snapshot, scores, memory):
             after = previews[i]
             if any(s['hex'] == site['hex'] and s['kind'] == next_kind for s in after['structures']):
                 direct.append(i)
-            elif missing and action['type'] != 'Pass':
+            elif action['type'] == 'Pass':
+                continue
+            elif action['type'] == 'FreeAction':
+                # A conversion only in the turn it pays the next upgrade; never stockpile.
                 gains = {k: after['resources'][k]-resources[k] for k in missing}
-                # Includes resource-granting research/tech actions, not only
-                # free conversions. Protected QIC routes stay protected.
-                if any(v > 0 for v in gains.values()) and all(
-                        after['resources'][k] >= min(resources[k], need[k]) for k in need):
+                if (action.get('kind') != 'BurnPower' and any(v > 0 for v in gains.values())
+                        and _cover(after, need) is not None):
                     funded.append(i)
-                elif action['type'] == 'TechTileSpecialAction' and 'ore' in missing:
-                    # Charge toward the shared ore action only while unused.
-                    # Actual useful funding is reconsidered after every turn.
-                    if 3 not in state.get('used_power_actions', []) and sum(
-                        n*after['resources']['power'][b] for n, b in ((1, 'bowl2'), (2, 'bowl3'))) > sum(
-                        n*resources['power'][b] for n, b in ((1, 'bowl2'), (2, 'bowl3'))):
-                        funded.append(i)
+            elif not r1_reachable(after_states[i], after, chain):
+                continue
+            elif (_shortfall(after, chain['total']) < _shortfall(player, chain['total'])
+                  or _knowledge_for_terraforming(player, after)):
+                # Research (terraforming 1 = 2 ore), power/tech actions that add ore,
+                # credits or the knowledge for that research. Spending elsewhere (a second
+                # lab, a mine) raises the shortfall and stays blocked.
+                funded.append(i)
+            elif action['type'] == 'TechTileSpecialAction' and 'ore' in missing:
+                # Charge toward the shared ore action only while unused.
+                # Actual useful funding is reconsidered after every turn.
+                if 3 not in state.get('used_power_actions', []) and sum(
+                    n*after['resources']['power'][b] for n, b in ((1, 'bowl2'), (2, 'bowl3'))) > sum(
+                    n*resources['power'][b] for n, b in ((1, 'bowl2'), (2, 'bowl3'))):
+                    funded.append(i)
 
     # A burn may fund a needed ore/credit action, but only with a paid-use proof.
     for i, targets in uses.items():
