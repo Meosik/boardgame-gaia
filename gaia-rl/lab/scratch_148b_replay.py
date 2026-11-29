@@ -34,19 +34,28 @@ def main(game_dir):
 
     inner = fixed.enforce
     log = []
+    counter = [0]
 
     def enforce(env, snapshot, scores, memory):
         out, audit = inner(env, snapshot, scores, memory)
         p = snapshot['state']['players'][snapshot['player']]
         if p['faction'] == 'BalTaks' and snapshot['state']['round'] == 1:
+            counter[0] += 1
             elig = audit.get('eligible_indices') or []
-            log.append({'d': snapshot['decision_id'], 'mode': audit.get('mode'), 'target': audit.get('target'),
+            live = [i for i, s in enumerate(out) if s[0] > -1e11]
+            top_i = max(live, key=lambda i: out[i][0]) if live else None
+            res = {k: p['resources'][k] for k in ('ore', 'credits', 'knowledge', 'qic')}
+            res['power'] = p['resources'].get('power')
+            log.append({'branch': id(env), 'call': counter[0], 'd': snapshot['decision_id'],
+                        'mode': audit.get('mode'), 'target': audit.get('target'),
                         'completed': audit.get('completed'),
                         'st': [(s['hex'], s['kind']) for s in p['structures']],
-                        'res': {k: p['resources'][k] for k in ('ore', 'credits', 'knowledge', 'qic')},
+                        'res': res,
                         'tiles': p['tech_tiles'],
-                        'eligible': [snapshot['candidates'][i]['action'] for i in elig][:6],
-                        'live_after': sum(1 for s in out if s[0] > -1e11)})
+                        'tracks': p.get('research_tracks'),
+                        'eligible': [snapshot['candidates'][i]['action'] for i in elig],
+                        'top': snapshot['candidates'][top_i]['action'] if top_i is not None else None,
+                        'live_after': len(live)})
         return out, audit
     fixed.enforce = enforce
 
@@ -66,17 +75,33 @@ def main(game_dir):
         print('choose OK (no crash)')
     except Exception as exc:
         print('EXC', type(exc).__name__, str(exc)[:200])
-    print('enforce calls', len(log))
-    seen = set()
+    last = {}
     for e in log:
-        key = json.dumps([e['st'], e['mode'], e['res'], e['eligible']], sort_keys=True, default=str)
-        if key in seen:
-            continue
-        seen.add(key)
-        if len(seen) > 40:
-            print('... more')
-            break
-        print(json.dumps(e, ensure_ascii=False, default=str))
+        prev = last.get(e['branch'])
+        if prev is not None:
+            prev['next_structures'] = e['st']
+            prev['next_resources'] = e['res']
+            prev['next_tiles'] = e['tiles']
+        last[e['branch']] = e
+    out_path = sys.argv[2] if len(sys.argv) > 2 else '/tmp/148b-baltaks-enforce.jsonl.gz'
+    with gzip.open(out_path, 'wt') as fh:
+        for e in log:
+            fh.write(json.dumps(e, ensure_ascii=False, default=str) + '\n')
+    print('enforce log', out_path, 'entries', len(log))
+
+    def labs(structs):
+        return sum(1 for _, kind in structs if kind == 'ResearchLab')
+
+    show = set()
+    for i, e in enumerate(log):
+        if 'next_structures' in e and labs(e['next_structures']) > labs(e['st']):
+            show.add(i)
+            for j in range(i - 1, -1, -1):
+                if log[j]['branch'] == e['branch']:
+                    show.add(j)
+                    break
+    for i in sorted(show):
+        print(json.dumps(log[i], ensure_ascii=False, default=str))
 
 
 if __name__ == '__main__':
