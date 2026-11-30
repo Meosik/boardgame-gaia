@@ -1,7 +1,8 @@
 """150b R1-3: main actions chosen while a mine was legal (now, or only earlier in the same turn's conversions).
 Per turn: category of the chosen action X, mine legal at the X decision itself, and whether X is still on the menu at
 the next own main turn in a fork that builds the first legal mine instead (other seats replay their recorded action
-when it is on the menu, else candidate 0 — proxy). Read only, lab build.
+when it is on the menu; a record not on the menu is consumed, candidate 0 is played and the comparison is reported
+'unknown'; extra decisions (charge offers from the mine) take candidate 0). Read only, lab build.
 
   scratch_150b_alt.py <game dir> [max_round]
 """
@@ -33,7 +34,7 @@ def category(a):
     if 'Upgrade' in t:
         return 'upgrade'
     if 'Research' in t or 'Advance' in t or 'research' in s:
-        return 'research-opens' if ('terraform' in s or 'navigation' in s) else 'research-other'
+        return 'research-terraform-nav' if ('terraform' in s or 'navigation' in s) else 'research-other'
     if t in ('PowerAction', 'QicAction') or 'tech' in s or 'Tile' in t:
         return 'contested-candidate'
     return 'unverified'
@@ -48,11 +49,14 @@ def same(a, b):
 def x_after_mine(env, did, mine_idx, seat, x, rows, i, actors):
     branch = env.fork(did, mine_idx)
     j = i + 1
+    subst = False
     for _ in range(120):
         snap = json.loads(branch.snapshot_json())
         if not snap.get('candidates'):
             return 'end'
         if snap['player'] == seat and main_turn(snap):
+            if subst:
+                return 'unknown'
             return 'yes' if any(isinstance(c['action'], dict) and same(x, c['action']) for c in snap['candidates']) else 'no'
         while j < len(rows) and actors[j] == seat:
             j += 1
@@ -61,7 +65,9 @@ def x_after_mine(env, did, mine_idx, seat, x, rows, i, actors):
             m = [k for k, c in enumerate(snap['candidates']) if c['action'] == rows[j]['chosen']['action']]
             if m:
                 pick = m[0]
-                j += 1
+            else:
+                subst = True
+            j += 1
         branch.step(snap['decision_id'], pick)
     return 'limit'
 
