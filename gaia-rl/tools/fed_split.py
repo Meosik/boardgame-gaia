@@ -147,6 +147,7 @@ def process_game(gdir, run, out_rows, factions_seen):
                         UNKNOWN.append((os.path.basename(gdir), step, d["seat"], s.faction, h))
                 inside = sum(power(s.st[h], s.tile6) for h in hexes if h in s.st)
                 s.fed.update(hexes)
+                s.fed.update(a.get("satellite_hexes") or [])
                 _, out = s.split()
                 s.feds.append((d["round"], len(hexes), inside, inside - 7,
                                len(a.get("satellite_hexes") or []), out))
@@ -165,7 +166,29 @@ def process_game(gdir, run, out_rows, factions_seen):
             "run": os.path.basename(run.rstrip("/")), "game": os.path.basename(gdir), "seat": i,
             "faction": s.faction, "feds": s.feds, "total": ins + out, "inside": ins,
             "outside": out, "in_added": s.in_added, "out_added": s.out_added,
+            "groups": outside_groups(s),
         })
+
+
+def outside_groups(s):
+    """Connected components (distance 1) of non-federated structures."""
+    left = [c for c in s.st if c not in s.fed]
+    groups = []
+    while left:
+        comp, stack = [], [left.pop()]
+        while stack:
+            c = stack.pop()
+            comp.append(c)
+            near = [o for o in left if dist(parse_q(c), parse_q(o)) == 1]
+            for o in near:
+                left.remove(o)
+            stack.extend(near)
+        groups.append(sorted(comp))
+    groups.sort()
+    res = [(len(g), sum(power(s.st[c], s.tile6) for c in g), g) for g in groups]
+    gaps = [min(dist(parse_q(a), parse_q(b)) for a in g1 for b in g2)
+            for i, (_, _, g1) in enumerate(res) for (_, _, g2) in res[i + 1:]]
+    return res, gaps
 
 
 def fmt(r):
@@ -220,6 +243,12 @@ def main():
     if not args.summary_only:
         for r in rows:
             print(fmt(r))
+    for r in rows:
+        if len(r["feds"]) == 1 and r["outside"] >= 7:
+            groups, gaps = r["groups"]
+            print("OUT7 %s %s s%d %s outside_groups=%s min_gap=%s" % (
+                r["run"], r["game"], r["seat"], r["faction"],
+                [(b, p, c) for b, p, c in groups], gaps))
     print("factions seen: %s" % sorted(facs))
     summary(rows)
     report_unknown()
