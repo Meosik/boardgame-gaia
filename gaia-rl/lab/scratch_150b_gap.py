@@ -218,7 +218,7 @@ def row_text(plan, rec, cands):
     if rec is None:
         return head + ' | no split (no matching rollout record)'
     return (head + f" [{rec['eval']}] | " + ' '.join(f"{k}={v:.1f}" for k, v in rec['terms'].items())
-            + f" opening_loss={rec['opening_loss']:.1f} | end R{rec['end_round']} building_power={rec['building_power']}"
+            + f" opening_loss={rec['opening_loss']:.1f} | leaf at R{rec['end_round']} action start (= R{rec['end_round']-1} end + income) building_power={rec['building_power']}"
             + f" mines={rec['mines']}\n    own moves: {' > '.join(rec['moves'])}")
 
 
