@@ -3506,6 +3506,21 @@ class CutBadTests(unittest.TestCase):
         snap = self.snap([self.adv('Terraforming', 'x'), self.adv('Terraforming', 'y'), self.std('y')])
         self.assertEqual(self.run_indices(snap), {1})    # per base action: x has only the bad one, y has a standard
 
+    def lf(self, tile):
+        action = {'type': 'Upgrade', 'coord': 'x', 'to': 'ResearchLab',
+                  'tech_tile_choice': {'kind': 'LostFleetAdvanced', 'covered_tile': 2}}
+        snap = self.snap([action, self.std()])
+        snap['state']['research_board']['lost_fleet_advanced_tech_tile'] = tile
+        return snap
+
+    def test_lost_fleet_bad_advanced_blocked(self):
+        tp._guide['cut_bad'] = True
+        self.assertEqual(self.run_indices(self.lf(5)), {0})
+
+    def test_lost_fleet_good_advanced_kept(self):
+        tp._guide['cut_bad'] = True
+        self.assertEqual(self.run_indices(self.lf(7)), set())
+
     def test_tile14_depends_on_eclipse(self):
         tp._guide['cut_bad'] = True
         actions = [self.adv('Navigation'), self.std()]

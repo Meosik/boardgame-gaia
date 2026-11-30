@@ -6318,7 +6318,8 @@ def _prune_convs(state, player, candidates):
 
 # cut_bad (user 2026-11-30 「그대로 빼자」, research/strategy/lf01-lf02-value-table.md §2, §4): LF02 C-grade
 # advanced tiles and the unlimited-range mine federation token. Tile 14 (2 VP per asteroid at pass) stays
-# with the Eclipse ship explored. Spaceship-sourced tokens are not looked at (kind not read from state).
+# with the Eclipse ship explored. The Lost Fleet 7th advanced tile (LostFleetAdvanced choice) is checked too.
+# Spaceship-sourced tokens are not looked at (kind not read from state).
 BAD_ADVANCED = frozenset({1, 5, 6, 9, 12, 15, 16})
 BAD_ADVANCED_ECLIPSE = 14
 BAD_FED_TOKEN = 15
@@ -6328,13 +6329,22 @@ def _bad_advanced(state, player, action):
     """True when the action takes a bad advanced tile (tile id read from research_board.advanced_tech_tiles
     at the track's column), False for another advanced tile, None when it takes no Advanced choice."""
     choice = action.get('tech_tile_choice') if isinstance(action, dict) else None
-    if not isinstance(choice, dict) or choice.get('kind') != 'Advanced':
+    kind = choice.get('kind') if isinstance(choice, dict) else None
+    if kind not in ('Advanced', 'LostFleetAdvanced'):
         return None
-    track = choice.get('track')
-    board = (state.get('research_board') or {}).get('advanced_tech_tiles') or []
-    if track not in TRACK_ORDER or len(board) <= TRACK_ORDER.index(track):
-        return False
-    tile = board[TRACK_ORDER.index(track)]
+    research = state.get('research_board') or {}
+    if kind == 'LostFleetAdvanced':
+        tile = research.get('lost_fleet_advanced_tech_tile')
+        if isinstance(tile, dict) and len(tile) == 1:
+            tile = next(iter(tile.values()))
+        if tile is None:
+            return False
+    else:
+        track = choice.get('track')
+        board = research.get('advanced_tech_tiles') or []
+        if track not in TRACK_ORDER or len(board) <= TRACK_ORDER.index(track):
+            return False
+        tile = board[TRACK_ORDER.index(track)]
     if tile == BAD_ADVANCED_ECLIPSE:
         return ECLIPSE_SHIP not in (player.get('explored_ships') or ())
     return tile in BAD_ADVANCED
