@@ -95,6 +95,32 @@ def apply(seat, a):
     return new
 
 
+def bonus_coords(o):
+    """All non-null bonus_build_coord values found anywhere in the action."""
+    found = []
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if k == "bonus_build_coord" and v:
+                found.append(v)
+            else:
+                found.extend(bonus_coords(v))
+    elif isinstance(o, list):
+        for v in o:
+            found.extend(bonus_coords(v))
+    return found
+
+
+def add_bonus(s, a):
+    for c in bonus_coords(a):
+        if c not in s.st:
+            s.st[c] = "Mine"
+            if s.fed and c not in s.fed and adjacent(c, s.fed):
+                s.fed.add(c)
+
+
+UNKNOWN = []
+
+
 def process_game(gdir, run, out_rows, factions_seen):
     try:
         res = json.load(open(os.path.join(gdir, "result.json")))
@@ -106,7 +132,7 @@ def process_game(gdir, run, out_rows, factions_seen):
     factions_seen.update(facs)
     seats = [Seat(f) for f in facs]
     with gzip.open(os.path.join(gdir, "decisions.jsonl.gz"), "rt") as fh:
-        for line in fh:
+        for step, line in enumerate(fh):
             d = json.loads(line)
             s = seats[d["seat"]]
             a = d["chosen"]["action"]
@@ -114,7 +140,11 @@ def process_game(gdir, run, out_rows, factions_seen):
                 continue
             before = s.split()
             if a.get("type") == "FormFederation":
+                add_bonus(s, a)
                 hexes = a.get("hexes") or []
+                for h in hexes:
+                    if h not in s.st:
+                        UNKNOWN.append((os.path.basename(gdir), step, d["seat"], s.faction, h))
                 inside = sum(power(s.st[h], s.tile6) for h in hexes if h in s.st)
                 s.fed.update(hexes)
                 _, out = s.split()
@@ -124,6 +154,7 @@ def process_game(gdir, run, out_rows, factions_seen):
             new = apply(s, a)
             if new and s.fed and new not in s.fed and adjacent(new, s.fed):
                 s.fed.add(new)
+            add_bonus(s, a)
             if s.feds:
                 after = s.split()
                 s.in_added += after[0] - before[0]
@@ -171,6 +202,12 @@ def summary(rows):
         sum(1 for r in one if 4 <= r["outside"] <= 6)))
 
 
+def report_unknown():
+    print("unknown fed hexes: %d" % len(UNKNOWN))
+    for u in UNKNOWN[:5]:
+        print("  game %s step %d seat %d %s coord %s" % u)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("runs", nargs="+")
@@ -185,6 +222,7 @@ def main():
             print(fmt(r))
     print("factions seen: %s" % sorted(facs))
     summary(rows)
+    report_unknown()
 
 
 if __name__ == "__main__":
