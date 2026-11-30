@@ -1,0 +1,100 @@
+11 decisions: [29, 31, 32, 63, 64, 82, 87, 94, 101, 103, 125]
+
+== step 29 R1 seat 1 Itars horizon_incomes=1 recorded=46 rechosen=46 selected=BGG-R1-1AC+1M via BGG-R1-1AC+1M rollouts=4
+ best:
+  BGG-R1-1AC+1M first=PowerAction value=261.7 [charge] | vp=12.0 research=64.0 stock=37.9 power=24.5 income=48.0 booster=6.3 structures=24.0 ships=15.2 expansion=0.0 research_opt=0.0 federation=6.9 leech=12.0 tiles=11.0 other=0.0 opening_loss=0.0 | end R4 building_power=9 mines=4
+    own moves: PowerAction > ChargePower > FreeAction > Upgrade > ResearchAdvance > ChargePower > TechTileSpecialAction > ExploreSpaceship
+ best mine:
+  current-choice first=PowerAction@5,-2 value=198.4 [charge] | vp=7.0 research=42.7 stock=22.7 power=30.7 income=32.0 booster=5.3 structures=16.0 ships=4.8 expansion=6.4 research_opt=0.0 federation=6.9 leech=10.0 tiles=14.0 other=0.0 opening_loss=0.0 | end R4 building_power=6 mines=2
+    own moves: PowerAction > ChargePower > ResearchAdvance > GaiaFormation > ChargePower > ExploreSpaceship > Pass > Upgrade
+ gap best-mine +63.3: research=+21.3 income=+16.0 stock=+15.2 ships=+10.4 structures=+8.0 expansion=-6.4 power=-6.1 vp=+5.0 tiles=-3.0 leech=+2.0 booster=+0.9 other=+0.0 research_opt=+0.0 federation=+0.0 opening_loss=+0.0
+
+== step 31 R1 seat 3 Xenos horizon_incomes=1 recorded=8 rechosen=2 (DIFFERS) selected=current-choice rollouts=8
+ best:
+  BGG-R1-1RL+5M first=Build@0,-4 value=232.9 [charge] | vp=4.0 research=53.3 stock=35.7 power=0.0 income=53.3 booster=3.2 structures=32.0 ships=30.8 expansion=2.4 research_opt=2.7 federation=3.4 leech=4.0 tiles=8.0 other=0.0 opening_loss=0.0 | end R4 building_power=10 mines=7
+    own moves: Build > ResearchAdvance > ChargePower > ExploreSpaceship > ChargePower > FreeAction > FreeAction > PowerAction
+ best mine:
+  BGG-R1-1RL+5M first=Build@0,-4 value=232.9 [charge] | vp=4.0 research=53.3 stock=35.7 power=0.0 income=53.3 booster=3.2 structures=32.0 ships=30.8 expansion=2.4 research_opt=2.7 federation=3.4 leech=4.0 tiles=8.0 other=0.0 opening_loss=0.0 | end R4 building_power=10 mines=7
+    own moves: Build > ResearchAdvance > ChargePower > ExploreSpaceship > ChargePower > FreeAction > FreeAction > PowerAction
+ gap best-mine +0.0: research_opt=+0.0 other=+0.0 power=+0.0 ships=+0.0 leech=+0.0 vp=+0.0 research=+0.0 federation=+0.0 expansion=+0.0 tiles=+0.0 booster=+0.0 structures=+0.0 stock=+0.0 income=+0.0 opening_loss=+0.0
+
+== step 32 R1 seat 0 Firaks horizon_incomes=1 recorded=3 rechosen=0 (DIFFERS) selected=root-0 rollouts=12
+ best:
+  root-0 first=Build@-3,-1 value=226.3 [charge] | vp=7.0 research=42.7 stock=41.6 power=13.9 income=48.0 booster=5.6 structures=28.0 ships=18.4 expansion=0.0 research_opt=0.0 federation=5.1 leech=8.0 tiles=8.0 other=0.0 opening_loss=0.0 | end R4 building_power=8 mines=6
+    own moves: Build > ExploreSpaceship > ExploreSpaceship > FreeAction > EclipseAsteroidMine > TechTileSpecialAction > PowerAction > Pass
+ best mine:
+  root-0 first=Build@-3,-1 value=226.3 [charge] | vp=7.0 research=42.7 stock=41.6 power=13.9 income=48.0 booster=5.6 structures=28.0 ships=18.4 expansion=0.0 research_opt=0.0 federation=5.1 leech=8.0 tiles=8.0 other=0.0 opening_loss=0.0 | end R4 building_power=8 mines=6
+    own moves: Build > ExploreSpaceship > ExploreSpaceship > FreeAction > EclipseAsteroidMine > TechTileSpecialAction > PowerAction > Pass
+ gap best-mine +0.0: research_opt=+0.0 other=+0.0 power=+0.0 ships=+0.0 leech=+0.0 vp=+0.0 research=+0.0 federation=+0.0 expansion=+0.0 tiles=+0.0 booster=+0.0 structures=+0.0 stock=+0.0 income=+0.0 opening_loss=+0.0
+
+== step 63 R2 seat 3 Xenos horizon_incomes=1 recorded=34 rechosen=34 selected=current-choice rollouts=12
+ best:
+  current-choice first=Upgrade@-1,-6 value=204.0 [charge] | vp=7.0 research=53.3 stock=32.5 power=13.3 income=37.3 booster=6.3 structures=24.0 ships=10.4 expansion=0.0 research_opt=2.7 federation=5.1 leech=4.0 tiles=8.0 other=0.0 opening_loss=0.0 | end R4 building_power=8 mines=4
+    own moves: Upgrade > ChargePower > TechTileSpecialAction > Build > PowerAction > Upgrade > ResearchAdvance > Pass
+ best mine:
+  three-federations-separate-cores first=Build@4,0 value=154.7 [charge] | vp=3.0 research=10.7 stock=42.7 power=15.3 income=38.9 booster=6.3 structures=20.0 ships=10.4 expansion=0.0 research_opt=0.0 federation=3.4 leech=4.0 tiles=0.0 other=0.0 opening_loss=0.0 | end R4 building_power=8 mines=2
+    own moves: Build > ChargePower > FreeAction > PowerAction > RebellionCreditsAndQic > Pass > Upgrade > Upgrade
+ gap best-mine +49.3: research=+42.7 stock=-10.1 tiles=+8.0 vp=+4.0 structures=+4.0 research_opt=+2.7 power=-2.0 federation=+1.7 income=-1.6 other=+0.0 ships=+0.0 leech=+0.0 expansion=+0.0 booster=+0.0 opening_loss=+0.0
+
+== step 64 R2 seat 2 BalTaks horizon_incomes=1 recorded=72 rechosen=72 selected=root-72 rollouts=20
+ best:
+  root-72 first=TwilightRangeExploreSpaceship value=290.7 [charge] | vp=4.0 research=74.7 stock=50.4 power=2.8 income=66.1 booster=5.6 structures=32.0 ships=20.4 expansion=13.3 research_opt=6.3 federation=5.1 leech=10.0 tiles=0.0 other=0.0 opening_loss=0.0 | end R4 building_power=11 mines=6
+    own moves: TwilightRangeExploreSpaceship > ChargePower > PowerAction > GaiaFormation > ResearchAdvance > FreeAction > PowerAction > Pass
+ best mine:
+  three-federations-separate-cores first=Build@3,-3 value=213.1 [charge] | vp=7.0 research=32.0 stock=38.4 power=0.0 income=47.5 booster=5.3 structures=32.0 ships=30.8 expansion=6.7 research_opt=2.2 federation=5.1 leech=6.0 tiles=0.0 other=0.0 opening_loss=0.0 | end R4 building_power=10 mines=6
+    own moves: Build > FormFederation > ChargePower > Build > ResearchAdvance > FreeAction > ExploreSpaceship > Pass
+ gap best-mine +77.7: research=+42.7 income=+18.7 stock=+12.0 ships=-10.4 expansion=+6.7 research_opt=+4.0 leech=+4.0 vp=-3.0 power=+2.8 booster=+0.3 other=-0.0 federation=+0.0 tiles=+0.0 structures=+0.0 opening_loss=+0.0
+
+== step 82 R2 seat 2 BalTaks horizon_incomes=1 recorded=9 rechosen=9 selected=current-choice rollouts=18
+ best:
+  current-choice first=FreeAction value=326.8 [charge] | vp=15.0 research=96.0 stock=55.5 power=0.0 income=54.9 booster=3.2 structures=28.0 ships=28.8 expansion=8.7 research_opt=0.0 federation=1.7 leech=8.0 tiles=27.0 other=0.0 opening_loss=0.0 | end R4 building_power=9 mines=6
+    own moves: FreeAction > RebellionGainTechTile > ResearchAdvance > ChargePower > FreeAction > Build > RebellionCreditsAndQic > Pass
+ best mine:
+  three-federations-separate-cores first=Build@-5,-2 value=259.6 [charge] | vp=9.0 research=53.3 stock=49.5 power=0.0 income=65.1 booster=5.3 structures=40.0 ships=20.4 expansion=0.0 research_opt=3.6 federation=3.4 leech=10.0 tiles=0.0 other=0.0 opening_loss=0.0 | end R4 building_power=12 mines=8
+    own moves: Build > Build > ChargePower > ResearchAdvance > FreeAction > FreeAction > Build > Pass
+ gap best-mine +67.2: research=+42.7 tiles=+27.0 structures=-12.0 income=-10.1 expansion=+8.7 ships=+8.4 vp=+6.0 stock=+6.0 research_opt=-3.6 booster=-2.1 leech=-2.0 federation=-1.7 other=+0.0 power=+0.0 opening_loss=+0.0
+
+== step 87 R2 seat 2 BalTaks horizon_incomes=1 recorded=26 rechosen=26 selected=current-choice rollouts=21
+ best:
+  current-choice first=ResearchAdvance value=326.8 [charge] | vp=15.0 research=96.0 stock=55.5 power=0.0 income=54.9 booster=3.2 structures=28.0 ships=28.8 expansion=8.7 research_opt=0.0 federation=1.7 leech=8.0 tiles=27.0 other=0.0 opening_loss=0.0 | end R4 building_power=9 mines=6
+    own moves: ResearchAdvance > ChargePower > FreeAction > Build > RebellionCreditsAndQic > Pass > FreeAction > RebellionGainTechTile
+ best mine:
+  three-federations-separate-cores first=Build@-5,-2 value=272.2 [charge] | vp=8.0 research=64.0 stock=46.1 power=0.0 income=65.1 booster=3.2 structures=40.0 ships=30.8 expansion=0.0 research_opt=3.6 federation=3.4 leech=8.0 tiles=0.0 other=0.0 opening_loss=0.0 | end R4 building_power=12 mines=8
+    own moves: Build > ChargePower > ResearchAdvance > FreeAction > FreeAction > Build > RebellionCreditsAndQic > Pass
+ gap best-mine +54.6: research=+32.0 tiles=+27.0 structures=-12.0 income=-10.1 stock=+9.3 expansion=+8.7 vp=+7.0 research_opt=-3.6 ships=-2.0 federation=-1.7 other=+0.0 power=+0.0 leech=+0.0 booster=+0.0 opening_loss=+0.0
+
+== step 94 R2 seat 2 BalTaks horizon_incomes=1 recorded=8 rechosen=8 selected=menu-tie track-plan-GaiaProject-4>colony@-8,1 rollouts=32
+ best:
+  current-choice first=FreeAction value=326.8 [charge] | vp=15.0 research=96.0 stock=55.5 power=0.0 income=54.9 booster=3.2 structures=28.0 ships=28.8 expansion=8.7 research_opt=0.0 federation=1.7 leech=8.0 tiles=27.0 other=0.0 opening_loss=0.0 | end R4 building_power=9 mines=6
+    own moves: FreeAction > Build > RebellionCreditsAndQic > Pass > FreeAction > RebellionGainTechTile > ChargePower > TwilightReplayFederationToken
+ best mine:
+  root-6 first=Build@3,-6 value=300.0 [charge] | vp=25.0 research=85.3 stock=37.9 power=0.0 income=54.9 booster=5.3 structures=32.0 ships=30.8 expansion=6.7 research_opt=9.6 federation=3.4 leech=6.0 tiles=3.0 other=0.0 opening_loss=0.0 | end R4 building_power=9 mines=7
+    own moves: Build > FreeAction > RebellionCreditsAndQic > Pass > FreeAction > RebellionGainTechTile > ChargePower > TwilightReplayFederationToken
+ gap best-mine +26.8: tiles=+24.0 stock=+17.6 research=+10.7 vp=-10.0 research_opt=-9.6 structures=-4.0 booster=-2.1 ships=-2.0 leech=+2.0 expansion=+2.0 federation=-1.7 other=+0.0 power=+0.0 income=+0.0 opening_loss=+0.0
+
+== step 101 R2 seat 2 BalTaks horizon_incomes=1 recorded=13 rechosen=13 selected=menu-tie track-plan-GaiaProject-4>colony@-8,1 rollouts=36
+ best:
+  current-choice first=Pass value=326.8 [charge] | vp=15.0 research=96.0 stock=55.5 power=0.0 income=54.9 booster=3.2 structures=28.0 ships=28.8 expansion=8.7 research_opt=0.0 federation=1.7 leech=8.0 tiles=27.0 other=0.0 opening_loss=0.0 | end R4 building_power=9 mines=6
+    own moves: Pass > FreeAction > RebellionGainTechTile > ChargePower > TwilightReplayFederationToken > ResearchAdvance > FreeAction > ExploreSpaceship
+ best mine:
+  root-0 first=Build@-7,-3 value=295.2 [charge] | vp=15.0 research=74.7 stock=62.1 power=0.0 income=54.9 booster=5.3 structures=32.0 ships=30.8 expansion=6.7 research_opt=6.0 federation=1.7 leech=6.0 tiles=0.0 other=0.0 opening_loss=0.0 | end R4 building_power=9 mines=7
+    own moves: Build > FreeAction > Pass > ResearchAdvance > ChargePower > FreeAction > RebellionGainTechTile > ExploreSpaceship
+ gap best-mine +31.5: tiles=+27.0 research=+21.3 stock=-6.7 research_opt=-6.0 structures=-4.0 booster=-2.1 ships=-2.0 leech=+2.0 expansion=+2.0 other=+0.0 power=+0.0 vp=+0.0 federation=+0.0 income=+0.0 opening_loss=+0.0
+
+== step 103 R3 seat 0 Firaks horizon_incomes=1 recorded=25 rechosen=26 (DIFFERS) selected=track-plan-Navigation-2>colony@-5,-4 rollouts=40
+ best:
+  track-plan-Navigation-2>colony@-5,-4 first=ResearchAdvance value=253.8 [charge] | vp=2.0 research=64.0 stock=36.3 power=13.2 income=53.3 booster=5.3 structures=32.0 ships=18.4 expansion=2.4 research_opt=0.0 federation=6.9 leech=12.0 tiles=8.0 other=0.0 opening_loss=0.0 | end R4 building_power=10 mines=6
+    own moves: ResearchAdvance > ChargePower > Build > FreeAction > PowerAction > Build > ChargePower > TechTileSpecialAction
+ best mine:
+  current-choice first=TwilightRangeBuild@-4,-5 value=238.7 [charge] | vp=2.0 research=64.0 stock=29.9 power=12.8 income=42.7 booster=3.2 structures=24.0 ships=18.4 expansion=11.5 research_opt=0.0 federation=10.3 leech=12.0 tiles=8.0 other=-0.0 opening_loss=0.0 | end R4 building_power=8 mines=4
+    own moves: TwilightRangeBuild > ChargePower > ResearchAdvance > FreeAction > EclipseResearchBoost > TechTileSpecialAction > ChargePower > PowerAction
+ gap best-mine +15.1: income=+10.7 expansion=-9.1 structures=+8.0 stock=+6.4 federation=-3.4 booster=+2.1 power=+0.4 other=+0.0 research_opt=+0.0 ships=+0.0 leech=+0.0 vp=+0.0 research=+0.0 tiles=+0.0 opening_loss=+0.0
+
+== step 125 R3 seat 1 Itars horizon_incomes=1 recorded=13 rechosen=13 selected=root-13 rollouts=44
+ best:
+  root-13 first=TechTileSpecialAction value=250.9 [charge] | vp=9.0 research=64.0 stock=34.1 power=23.1 income=48.0 booster=5.3 structures=24.0 ships=15.2 expansion=0.0 research_opt=0.0 federation=5.1 leech=12.0 tiles=11.0 other=0.0 opening_loss=0.0 | end R4 building_power=9 mines=4
+    own moves: TechTileSpecialAction > Build > SpaceshipCreditTerraform > PowerAction > Pass
+ best mine:
+  current-choice first=Build@-12,5 value=236.7 [charge] | vp=6.0 research=64.0 stock=35.5 power=12.8 income=42.7 booster=5.3 structures=20.0 ships=15.2 expansion=2.4 research_opt=0.0 federation=6.9 leech=12.0 tiles=14.0 other=0.0 opening_loss=0.0 | end R4 building_power=8 mines=3
+    own moves: Build > GaiaFormation > Pass
+ gap best-mine +14.2: power=+10.3 income=+5.3 structures=+4.0 vp=+3.0 tiles=-3.0 expansion=-2.4 federation=-1.7 stock=-1.3 research_opt=+0.0 other=+0.0 ships=+0.0 leech=+0.0 research=+0.0 booster=+0.0 opening_loss=+0.0
