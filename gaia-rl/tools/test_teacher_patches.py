@@ -3453,3 +3453,86 @@ class ChargePhaseTests(unittest.TestCase):
             spec.pop(key)
             base.pop(key)
         self.assertEqual(spec, base)
+
+
+class CutBadTests(unittest.TestCase):
+    """cut_bad (user 2026-11-30): bad advanced tiles and the unlimited-range mine federation token."""
+    BOARD = [1, 14, 2, 3, 4, 8]    # Terraforming..Science columns: 1 bad, 14 bad without Eclipse
+
+    def setUp(self):
+        self.saved = dict(tp._guide)
+        self.addCleanup(lambda: (tp._guide.clear(), tp._guide.update(self.saved)))
+        tp._guide.pop('cut_bad', None)
+
+    def snap(self, actions, explored=()):
+        player = {'faction': 'Taklons', 'explored_ships': list(explored), 'structures': [],
+                  'research_tracks': {}, 'resources': {'power': {}}}
+        state = {'phase': {'ActionPhase': {}}, 'round': 3, 'players': [player], 'board': {'hexes': {}},
+                 'research_board': {'advanced_tech_tiles': list(self.BOARD), 'tech_tile_slots': [2, 3, 4, 10, 6, 7, 5, 8, 9]}}
+        return {'state': state, 'player': 0, 'candidates': [{'action': a} for a in actions]}
+
+    def run_indices(self, snap, feds=frozenset()):
+        with mock.patch.object(tp, '_prune_mine', lambda *a: None), \
+                mock.patch.object(tp, '_prune_power_tf', lambda *a: None), \
+                mock.patch.object(tp, '_prune_feds', lambda *a: set(feds)), \
+                mock.patch.object(tp, '_prune_convs', lambda *a: set()), \
+                mock.patch.object(tp, '_prune_tile', lambda *a: None):
+            return tp.prune_indices(snap)
+
+    @staticmethod
+    def adv(track, coord='x'):
+        return {'type': 'Upgrade', 'coord': coord, 'to': 'ResearchLab',
+                'tech_tile_choice': {'kind': 'Advanced', 'track': track, 'covered_tile': 2}}
+
+    @staticmethod
+    def std(coord='x'):
+        return {'type': 'Upgrade', 'coord': coord, 'to': 'ResearchLab',
+                'tech_tile_choice': {'kind': 'Standard', 'tile': 5, 'advance_track': 'Economy'}}
+
+    @staticmethod
+    def fed(kind, source='Supply', hexes=('a', 'b')):
+        return {'type': 'FormFederation', 'hexes': list(hexes), 'satellite_hexes': [],
+                'token': {'source': source, 'kind': kind}}
+
+    def test_bad_advanced_blocked_when_standard_exists(self):
+        tp._guide['cut_bad'] = True
+        snap = self.snap([self.adv('Terraforming'), self.adv('Navigation'), self.adv('ArtificialIntelligence'),
+                          self.std()])
+        self.assertEqual(self.run_indices(snap), {0, 1})    # tiles 1 and 14 bad, tile 2 fine
+
+    def test_bad_advanced_kept_when_only_bad_choices(self):
+        tp._guide['cut_bad'] = True
+        self.assertEqual(self.run_indices(self.snap([self.adv('Terraforming'), self.adv('Navigation')])), set())
+        snap = self.snap([self.adv('Terraforming', 'x'), self.adv('Terraforming', 'y'), self.std('y')])
+        self.assertEqual(self.run_indices(snap), {1})    # per base action: x has only the bad one, y has a standard
+
+    def test_tile14_depends_on_eclipse(self):
+        tp._guide['cut_bad'] = True
+        actions = [self.adv('Navigation'), self.std()]
+        self.assertEqual(self.run_indices(self.snap(actions)), {0})
+        self.assertEqual(self.run_indices(self.snap(actions, explored=[3])), set())
+        self.assertEqual(self.run_indices(self.snap(actions, explored=[0, 1])), {0})
+
+    def test_unlimited_range_fed_token(self):
+        tp._guide['cut_bad'] = True
+        self.assertEqual(self.run_indices(self.snap([self.fed(15), self.fed(3, hexes=('a', 'c'))])), {0})
+        self.assertEqual(self.run_indices(self.snap([self.fed(15), self.fed(15, hexes=('a', 'c'))])), set())
+        self.assertEqual(self.run_indices(self.snap([self.fed(15)])), set())
+        self.assertEqual(self.run_indices(self.snap([self.fed(15, source='Spaceship'), self.fed(3)])), set())
+
+    def test_token_kept_when_other_feds_are_blocked_by_fed_rules(self):
+        tp._guide['cut_bad'] = True
+        snap = self.snap([self.fed(15), self.fed(3, hexes=('a', 'c'))])
+        self.assertEqual(self.run_indices(snap, feds={1}), {1})
+
+    def test_nothing_changes_without_cut_bad(self):
+        snap = self.snap([self.adv('Terraforming'), self.std(), self.fed(15), self.fed(3, hexes=('a', 'c'))])
+        self.assertEqual(self.run_indices(snap), set())
+
+    def test_factory_sets_flag(self):
+        name = 'guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav'
+        sentinel = object()
+        with mock.patch.dict(tp._guide), mock.patch.object(tp, name, return_value=sentinel) as base:
+            self.assertIs(getattr(tp, name + '_cutbad')('seed', x=1), sentinel)
+            base.assert_called_once_with('seed', x=1)
+            self.assertIs(tp._guide['cut_bad'], True)

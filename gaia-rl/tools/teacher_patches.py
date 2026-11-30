@@ -6316,6 +6316,30 @@ def _prune_convs(state, player, candidates):
     return {i for i, kind in convs.items() if kind not in allowed}
 
 
+# cut_bad (user 2026-11-30 「그대로 빼자」, research/strategy/lf01-lf02-value-table.md §2, §4): LF02 C-grade
+# advanced tiles and the unlimited-range mine federation token. Tile 14 (2 VP per asteroid at pass) stays
+# with the Eclipse ship explored. Spaceship-sourced tokens are not looked at (kind not read from state).
+BAD_ADVANCED = frozenset({1, 5, 6, 9, 12, 15, 16})
+BAD_ADVANCED_ECLIPSE = 14
+BAD_FED_TOKEN = 15
+
+
+def _bad_advanced(state, player, action):
+    """True when the action takes a bad advanced tile (tile id read from research_board.advanced_tech_tiles
+    at the track's column), False for another advanced tile, None when it takes no Advanced choice."""
+    choice = action.get('tech_tile_choice') if isinstance(action, dict) else None
+    if not isinstance(choice, dict) or choice.get('kind') != 'Advanced':
+        return None
+    track = choice.get('track')
+    board = (state.get('research_board') or {}).get('advanced_tech_tiles') or []
+    if track not in TRACK_ORDER or len(board) <= TRACK_ORDER.index(track):
+        return False
+    tile = board[TRACK_ORDER.index(track)]
+    if tile == BAD_ADVANCED_ECLIPSE:
+        return ECLIPSE_SHIP not in (player.get('explored_ships') or ())
+    return tile in BAD_ADVANCED
+
+
 def prune_indices(snapshot):
     """Candidate indices the pruning tables block in this snapshot (pure; also used by teacher_ab's
     decision log). A family left empty by the filter is restored whole; blocked conversions are not
@@ -6345,6 +6369,23 @@ def prune_indices(snapshot):
                     families[name][1].add(i)
     feds = {i for i, c in enumerate(candidates) if c['action'].get('type') == 'FormFederation'}
     families['fed'] = (feds, _prune_feds(state, player, candidates))
+    if _guide.get('cut_bad'):
+        adv, by_base = {}, {}
+        for i, c in enumerate(candidates):
+            if isinstance(c['action'], dict) and c['action'].get('tech_tile_choice') is not None:
+                base = {k: v for k, v in c['action'].items() if k != 'tech_tile_choice'}
+                by_base.setdefault(json.dumps(base, sort_keys=True, default=str), []).append(i)
+                if (v := _bad_advanced(state, player, c['action'])) is not None:
+                    adv[i] = v
+        adv_out = set()
+        for idxs in by_base.values():
+            if any(not adv.get(i) for i in idxs):    # a standard tile or a good advanced one remains
+                adv_out |= {i for i in idxs if adv.get(i)}
+        families['cut_adv'] = ({i for idxs in by_base.values() for i in idxs}, adv_out)
+        token_out = {i for i in feds if isinstance(candidates[i]['action'].get('token'), dict)
+                     and candidates[i]['action']['token'].get('source') == 'Supply'
+                     and candidates[i]['action']['token'].get('kind') == BAD_FED_TOKEN}
+        families['cut_fed_token'] = (feds - families['fed'][1], token_out)    # others that F1/F2/F5 leave
     blocked = set()
     for members, out in families.values():
         if members - out:
@@ -6616,6 +6657,15 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     known-bad 34–37, E383. Not in the base stack. + fed_group2 (user 2026-11-28, distance-2 groups from power 4)."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine(seed, **kwargs)
     _guide.update({'fed_absorb': True, 'fed_prep': True, 'nav_good': True, 'good_by_cost': True, 'fed_group2': True})
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad(seed, **kwargs):
+    """Teacher factory: ..._formedmine_fednav + cut_bad (user 2026-11-30 「그대로 빼자」): LF02 C-grade advanced tiles
+    and the unlimited-range mine federation token are dropped from the candidates (prune_indices; research/strategy/
+    lf01-lf02-value-table.md §2, §4). Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav(seed, **kwargs)
+    _guide['cut_bad'] = True
     return teacher
 
 
