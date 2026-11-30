@@ -84,6 +84,62 @@ def potential_split(state, actor, home=None, guide_tracks=False):
     return t
 
 
+def charge_split(state, actor):
+    """Term by term copy of teacher_patches.charge_value = guide_potential - standings (- vp) - booster_pass_vp
+    (teacher_patches.py:649-738, 1554-1571); the leaf in rounds 1-3 (install_charge_r3), in charges."""
+    import teacher_patches as tp
+    import guide_value as gv
+    from faction_teachers.profiles import profiles
+    v, g = tp._value, tp._guide
+    player = state['players'][actor]
+    home = None if player['faction'] in v.HOME else profiles()[player['faction']].home
+    h = max(0, 6-state['round'])
+    power = player['resources']['power']
+    t = {'vp': player['vp'] if g['charge_vp'] else 0}
+    if not h and (g['endgame_prices'] or tp._part(player, 'endgame_prices')):
+        t['stock'] = tp.endgame_stock_vp(player)
+    else:
+        t['research'] = gv.research_value(state, player)
+        t['stock'] = gv.materials(state, player['resources'])
+        t['power'] = tp.lf_power_value(state, player) if g['lf_frozen'] else gv.power_value(state, player)
+    if h:
+        t['power'] = t.get('power', 0) + {'Area1': .5, 'Area2': 1.5, 'Area3': 4.2, 'Gaia': 0, None: 0}[power['brainstone']]
+        if not g['lf_frozen']:
+            t['power'] += (.6 if player['faction'] == 'Terrans' else .2)*power['gaia_forming']
+    income = v.production(state, player, include_booster=False)
+    ti = g['track_income']
+    if ti is False and tp._part(player, 'track_income'):
+        ti = 'sweet'
+    if ti == 'sweet':
+        income = [a-b for a, b in zip(income, tp._track_income_excess(state, player))]
+    elif not ti:
+        income = [a-b for a, b in zip(income, tp._track_income(state, player))]
+    t['income'] = gv.incomes_value(state, income)
+    if h and (player['passed'] or state['round'] == 0):
+        t['booster'] = tp._booster_value(state, player, player['booster'])
+    elif h and tp._action_phase(state):
+        t['booster'] = max((tp._booster_value(state, player, b) for b in state['boosters']), default=0)
+    t['structures'] = gv.planet_value(state)*len(player['structures'])
+    t['ships'] = (gv.ships_value(state, player) + gv.green_tokens_value(state, player)) if g['lf_tables'] \
+        else gv.ship_value(state)*len(player['explored_ships'])
+    if g['lf_frozen']:
+        t['expansion'] = tp.colony_options(state, player, home=home)
+        t['research_opt'] = tp.lf_research_options(state, player)
+        t['federation'] = tp.federation_progress(state, player)
+        t['leech'] = tp.lf_leech_value(state, player)
+    else:
+        reach = player if g['qic_reach'] else {**player, 'resources': {**player['resources'], 'qic': 0}}
+        t['expansion'] = v.gaia_value(state, reach) + (v.expansion_value(state, reach, home=home) if h else 0)
+        if g['lf_more']:
+            t['research_opt'] = tp.lf_research_options(state, player)
+            t['federation'] = tp.federation_progress(state, player)
+            t['leech'] = tp.leech_value(state, player)
+        else:
+            t['research_opt'] = v.research_options(state, player)
+    t['tiles'] = tp._guide_tiles(state, player, h)
+    return t
+
+
 def endpoint_split(state, actor, reference):
     """Named terms of research_plans.value.endpoint_value; the rest falls into other."""
     from research_plans.value import standing_points
@@ -110,8 +166,11 @@ def install():
         state = snapshot['state']
         faction = state['players'][actor]['faction']
         try:
+            import teacher_patches as tp
             if 'Ended' in str(state['phase']):
                 t, kind_ = {}, 'ended'
+            elif getattr(tp, '_charge', {}).get('active'):
+                t, kind_ = charge_split(state, actor), 'charge'
             elif faction in FACTIONS[:2]:
                 t, kind_ = endpoint_split(state, actor, root_player), 'endpoint'
             elif faction not in FACTIONS:
