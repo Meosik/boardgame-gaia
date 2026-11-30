@@ -48,7 +48,9 @@ def main():
             blocked = tp.prune_indices(snap)
             live = [c['action'] for j, c in enumerate(cands) if is_mine(c['action']) and j not in blocked]
             goal = row.get('selected') or ''
-            info = {'goal': goal, 'live_coords': sorted({coord_key(m['coord']) for m in live})}
+            allm = [c['action'] for c in cands if is_mine(c['action'])]
+            info = {'goal': goal, 'live_coords': sorted({coord_key(m['coord']) for m in live}),
+                    'all_coords': sorted({coord_key(m['coord']) for m in allm})}
             if t == 'FreeAction':
                 pend.setdefault(seat, []).append(info)
             else:
@@ -59,7 +61,7 @@ def main():
                         mt = re.search(r'colony@(-?\d+,-?\d+)', g)
                         if mt:
                             x = mt.group(1)
-                            print(facs[seat], f'R{rnd}', t, g, 'target_legal=' + str(x in d['live_coords']),
+                            print(facs[seat], f'R{rnd}', t, g, 'target_legal=' + str(x in d['all_coords']), 'target_after_prune=' + str(x in d['live_coords']),
                                   'legal=', d['live_coords'])
         env.step(row['decision_id'], row['index'])
 
