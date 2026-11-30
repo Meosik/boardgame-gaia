@@ -6350,6 +6350,46 @@ def _bad_advanced(state, player, action):
     return tile in BAD_ADVANCED
 
 
+def _fed_spread_out(state, player, candidates):
+    """fed_spread (user 2026-11-30 「한번 연방 지으면 최대한 바로 인접한 건물 짓지 말고, 파워가 늘어나는 업그레이드도
+    하지 말아야」; rulebook p.14): a mine next to one of our federations (satellites included) joins it, and upgrading
+    a federated building adds power that is wasted for the next federation. Returns index sets
+    (mine_members, mine_out, up_members, up_out)."""
+    federated = {str(h) for h in player.get('federated_hexes') or []}
+    if not federated:
+        return set(), set(), set(), set()
+    touching = {n for h in federated for n in _hex_neighbors(h)} - federated
+    from economy.teacher import BUILD_TYPES
+    scores_fed = any(isinstance(t, dict) and t.get('condition') == 'StructuresInFederation'
+                     for t in state.get('final_scoring_tiles') or [])
+    mine_members, mine_out = set(), set()
+    up_targets = {}
+    for i, c in enumerate(candidates):
+        a = c['action']
+        if not isinstance(a, dict) or not a.get('coord'):
+            continue
+        kind = a.get('type')
+        if kind in BUILD_TYPES or kind == 'PowerAction':
+            mine_members.add(i)
+            if not scores_fed and str(a['coord']) in touching:
+                mine_out.add(i)
+        elif kind == 'Upgrade':
+            to = a.get('to')
+            to = next(iter(to)) if isinstance(to, dict) else to
+            up_targets[i] = to
+        elif kind == 'RebellionFreeTradingStation':
+            up_targets[i] = 'TradingStation'
+        elif kind == 'TwilightFreeResearchLab':
+            up_targets[i] = 'ResearchLab'
+    up_out = set()
+    for target in set(up_targets.values()):
+        idxs = [i for i, t in up_targets.items() if t == target]
+        inside = {i for i in idxs if str(candidates[i]['action']['coord']) in federated}
+        if inside != set(idxs):
+            up_out |= inside
+    return mine_members, mine_out, set(up_targets), up_out
+
+
 def prune_indices(snapshot):
     """Candidate indices the pruning tables block in this snapshot (pure; also used by teacher_ab's
     decision log). A family left empty by the filter is restored whole; blocked conversions are not
@@ -6396,6 +6436,12 @@ def prune_indices(snapshot):
                      and candidates[i]['action']['token'].get('source') == 'Supply'
                      and candidates[i]['action']['token'].get('kind') == BAD_FED_TOKEN}
         families['cut_fed_token'] = (feds - families['fed'][1], token_out)    # others that F1/F2/F5 leave
+    if _guide.get('fed_spread'):
+        # user 2026-11-30: no mine next to our federation, no power-adding upgrade of a federated building;
+        # the loop below restores a family whose members are all out ("최대한").
+        mm, mo, um, uo = _fed_spread_out(state, player, candidates)
+        families['fed_spread_mine'] = (mm, mo)
+        families['fed_spread_up'] = (um, uo)
     blocked = set()
     for members, out in families.values():
         if members - out:
@@ -6676,6 +6722,15 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     lf01-lf02-value-table.md §2, §4). Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav(seed, **kwargs)
     _guide['cut_bad'] = True
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread(seed, **kwargs):
+    """Teacher factory: ..._formedmine_fednav_cutbad + fed_spread (user 2026-11-30 「한번 연방 지으면 최대한 바로 인접한
+    건물 짓지 말고, 파워가 늘어나는 업그레이드도 하지 말아야」): a mine next to our federation and an upgrade of a federated
+    building are dropped while another choice remains (prune_indices; rulebook p.14). Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad(seed, **kwargs)
+    _guide['fed_spread'] = True
     return teacher
 
 

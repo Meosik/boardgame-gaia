@@ -3551,3 +3551,76 @@ class CutBadTests(unittest.TestCase):
             self.assertIs(getattr(tp, name + '_cutbad')('seed', x=1), sentinel)
             base.assert_called_once_with('seed', x=1)
             self.assertIs(tp._guide['cut_bad'], True)
+
+
+class FedSpreadTests(unittest.TestCase):
+    """fed_spread (user 2026-11-30): no mine next to our federation, no upgrade of a federated building."""
+
+    def setUp(self):
+        self.saved = dict(tp._guide)
+        self.addCleanup(lambda: (tp._guide.clear(), tp._guide.update(self.saved)))
+        tp._guide['fed_spread'] = True
+
+    def snap(self, actions, federated=('0,0',), final_tiles=()):
+        player = {'faction': 'Taklons', 'explored_ships': [], 'structures': [], 'federated_hexes': list(federated),
+                  'research_tracks': {}, 'resources': {'power': {}}}
+        state = {'phase': {'ActionPhase': {}}, 'round': 3, 'players': [player], 'board': {'hexes': {}},
+                 'final_scoring_tiles': list(final_tiles)}
+        return {'state': state, 'player': 0, 'candidates': [{'action': a} for a in actions]}
+
+    def run_indices(self, snap):
+        with mock.patch.object(tp, '_prune_mine', lambda *a: None), \
+                mock.patch.object(tp, '_prune_power_tf', lambda *a: None), \
+                mock.patch.object(tp, '_prune_feds', lambda *a: set()), \
+                mock.patch.object(tp, '_prune_convs', lambda *a: set()), \
+                mock.patch.object(tp, '_prune_tile', lambda *a: None):
+            return tp.prune_indices(snap)
+
+    @staticmethod
+    def build(coord):
+        return {'type': 'Build', 'coord': coord}
+
+    @staticmethod
+    def up(coord, to):
+        return {'type': 'Upgrade', 'coord': coord, 'to': to}
+
+    def test_mine_next_to_federation_blocked_when_other_mine_exists(self):
+        snap = self.snap([self.build('1,0'), self.build('5,5')])
+        self.assertEqual(self.run_indices(snap), {0})
+
+    def test_mine_next_to_federation_kept_when_only_choice(self):
+        self.assertEqual(self.run_indices(self.snap([self.build('1,0'), self.build('-1,0')])), set())
+        self.assertEqual(self.run_indices(self.snap([self.build('1,0')])), set())
+
+    def test_mines_kept_when_final_tile_scores_federation_structures(self):
+        snap = self.snap([self.build('1,0'), self.build('5,5')], final_tiles=[{'condition': 'StructuresInFederation'}])
+        self.assertEqual(self.run_indices(snap), set())
+
+    def test_federated_upgrade_blocked_only_with_outside_alternative(self):
+        snap = self.snap([self.up('0,0', 'ResearchLab'), self.up('5,5', 'ResearchLab')])
+        self.assertEqual(self.run_indices(snap), {0})
+        snap = self.snap([self.up('0,0', 'PlanetaryInstitute'), self.up('5,5', 'ResearchLab')])
+        self.assertEqual(self.run_indices(snap), set())
+        snap = self.snap([self.up('0,0', {'ResearchLab': {}}), self.up('5,5', 'ResearchLab')])
+        self.assertEqual(self.run_indices(snap), {0})
+
+    def test_free_upgrades_grouped_by_target(self):
+        snap = self.snap([{'type': 'RebellionFreeTradingStation', 'coord': '0,0'},
+                          {'type': 'RebellionFreeTradingStation', 'coord': '5,5'}])
+        self.assertEqual(self.run_indices(snap), {0})
+
+    def test_nothing_blocked_when_flag_off_or_no_federation(self):
+        actions = [self.build('1,0'), self.build('5,5'), self.up('0,0', 'ResearchLab'), self.up('5,5', 'ResearchLab')]
+        tp._guide.pop('fed_spread')
+        self.assertEqual(self.run_indices(self.snap(actions)), set())
+        tp._guide['fed_spread'] = True
+        self.assertEqual(self.run_indices(self.snap(actions, federated=())), set())
+
+    def test_factory_sets_flag(self):
+        name = 'guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad'
+        sentinel = object()
+        with mock.patch.dict(tp._guide), mock.patch.object(tp, name, return_value=sentinel) as base:
+            tp._guide.pop('fed_spread', None)
+            self.assertIs(getattr(tp, name + '_fedspread')('seed', x=1), sentinel)
+            base.assert_called_once_with('seed', x=1)
+            self.assertIs(tp._guide['fed_spread'], True)
