@@ -3654,6 +3654,46 @@ class FedSpreadTests(unittest.TestCase):
             self.assertIs(tp._guide['fed_spread'], True)
 
 
+class FedGatherTests(unittest.TestCase):
+    """fed_gather (user 2026-11-30, N=3): a mine far from our buildings outside federations is dropped when a near one remains."""
+
+    @staticmethod
+    def player(federated=('9,9',), outside=('0,0',)):
+        return {'federated_hexes': list(federated),
+                'structures': [{'hex': h} for h in list(federated) + list(outside)]}
+
+    @staticmethod
+    def cands(*coords):
+        return [{'action': {'type': 'Build', 'coord': c}} for c in coords]
+
+    def test_no_federation_nothing_out(self):
+        self.assertEqual(tp._fed_gather_out({}, self.player(federated=()), self.cands('2,0', '5,0'), 3), (set(), set()))
+
+    def test_no_outside_structure_nothing_out(self):
+        self.assertEqual(tp._fed_gather_out({}, self.player(outside=()), self.cands('2,0', '5,0'), 3), (set(), set()))
+
+    def test_far_mine_out_near_mine_kept(self):
+        self.assertEqual(tp._fed_gather_out({}, self.player(), self.cands('2,0', '5,0'), 3), ({0, 1}, {1}))
+
+    def test_all_far_nothing_out(self):
+        self.assertEqual(tp._fed_gather_out({}, self.player(), self.cands('5,0', '0,6'), 3), ({0, 1}, set()))
+
+    def test_distance_three_is_near(self):
+        self.assertEqual(tp._fed_gather_out({}, self.player(), self.cands('3,0', '4,0'), 3), ({0, 1}, {1}))
+
+    def test_only_near_mine_already_out_by_other_filters_keeps_everything(self):
+        self.assertEqual(tp._fed_gather_out({}, self.player(), self.cands('2,0', '5,0'), 3, {0}), ({0, 1}, set()))
+
+    def test_factory_sets_reach(self):
+        name = 'guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread'
+        sentinel = object()
+        with mock.patch.dict(tp._guide), mock.patch.object(tp, name, return_value=sentinel) as base:
+            tp._guide.pop('fed_gather', None)
+            self.assertIs(getattr(tp, name + '_gather3')('seed', x=1), sentinel)
+            base.assert_called_once_with('seed', x=1)
+            self.assertEqual(tp._guide['fed_gather'], 3)
+
+
 class PruneMineGaiaTests(unittest.TestCase):
     """P4 drops a mine on a natural Gaia planet without a QIC; a planet we formed pays no QIC (rulebook p.11)."""
 

@@ -1,0 +1,14 @@
+{
+ "kind": "command",
+ "note": "fed_gather(거리 3) 단위 테스트 — 봇 턴에서 python 실행이 막혀 lab에서 돌림(실험 아님, 판정 없음). 건강 기준: 종료 코드 0, test_teacher_patches 전부 통과(FedGatherTests · FedSpreadTests 포함). 실패하면 150b 결과는 쓰지 않는다. 예상 1분, 제한 0.25시간.",
+ "run": [
+  "env",
+  "PYTHONPATH=python:baseline-teacher-20260917:tools",
+  "{python}",
+  "-m",
+  "unittest",
+  "-v",
+  "test_teacher_patches"
+ ],
+ "timeout_hours": 0.25
+}

@@ -6399,6 +6399,31 @@ def _fed_spread_out(state, player, candidates, pre=frozenset()):
     return mine_members, mine_out, set(up_targets), up_out
 
 
+def _fed_gather_out(state, player, candidates, reach, pre=frozenset()):
+    """fed_gather (user 2026-11-30 「3으로 한번 해봐. 연방이 3개 만들어 지는지」): once we have a federation, gather the
+    next federation from our buildings outside our federations instead of scattering them (HANDOFF E405: one-federation
+    seats with outside power >= 7 had their outside buildings in 3-6 clusters, distances 2-17). A mine farther than
+    `reach` from every outside building is dropped while a nearer mine not in `pre` (out by other filters) remains. N=3 is an untested hypothesis;
+    satellite/power-token cost ranking is not included. Returns (members, out) index sets."""
+    federated = {str(h) for h in player.get('federated_hexes') or []}
+    if not federated:
+        return set(), set()
+    outside = [s['hex'] for s in player.get('structures') or [] if str(s['hex']) not in federated]
+    if not outside:
+        return set(), set()
+    from economy.teacher import BUILD_TYPES
+    members, near = set(), set()
+    for i, c in enumerate(candidates):
+        a = c['action']
+        if not isinstance(a, dict) or not a.get('coord'):
+            continue
+        if a.get('type') in BUILD_TYPES or a.get('type') == 'PowerAction':
+            members.add(i)
+            if i not in pre and any(_hex_distance(a['coord'], h) <= reach for h in outside):
+                near.add(i)
+    return members, (members - near if near else set())
+
+
 def prune_indices(snapshot):
     """Candidate indices the pruning tables block in this snapshot (pure; also used by teacher_ab's
     decision log). A family left empty by the filter is restored whole; blocked conversions are not
@@ -6455,6 +6480,12 @@ def prune_indices(snapshot):
         mm, mo, um, uo = _fed_spread_out(state, player, candidates, pre)
         families['fed_spread_mine'] = (mm, mo)
         families['fed_spread_up'] = (um, uo)
+    if _guide.get('fed_gather'):
+        pre = set()    # near mines must survive the filters above (fed_spread included), else nothing is dropped
+        for members, out in families.values():
+            if members - out:
+                pre |= out
+        families['fed_gather_mine'] = _fed_gather_out(state, player, candidates, _guide['fed_gather'], pre)
     blocked = set()
     for members, out in families.values():
         if members - out:
@@ -6744,6 +6775,16 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     building are dropped while another choice remains (prune_indices; rulebook p.14). Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad(seed, **kwargs)
     _guide['fed_spread'] = True
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3(seed, **kwargs):
+    """Teacher factory: ..._formedmine_fednav_cutbad_fedspread + fed_gather reach 3 (user 2026-11-30 「3으로 한번 해봐.
+    연방이 3개 만들어 지는지」): once we have a federation, a mine farther than 3 hexes from every building of ours
+    outside our federations is dropped while a nearer mine remains (prune_indices). N=3 is a hypothesis; no
+    satellite-cost ranking. Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread(seed, **kwargs)
+    _guide['fed_gather'] = 3
     return teacher
 
 

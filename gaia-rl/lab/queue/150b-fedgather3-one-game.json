@@ -1,0 +1,33 @@
+{
+ "kind": "command",
+ "note": "fed_gather 거리 3 한 판 관찰(사용자 11-30 「3으로 한번 해봐. 연방이 3개 만들어 지는지」, 이론 단계 한 판 예외). 149와 같은 시드 · 명령, 공장만 ..._cutbad_fedspread_gather3(fednav + cut_bad + fed_spread + 연방 밖 우리 건물에서 거리 3 넘는 광산은 가까운 광산이 있으면 뺌; 위성 비용 순위 없음, N=3 가설). 150a 테스트가 실패하면 이 판은 무효. 판정 없음(관찰). 볼 것(정리 턴): ① 완주 여부 ② 좌석별 연방 수(목표 좌석마다 ≥3, E406 게이트) · 남은 연방 토큰 · 라운드별 연방 시점 ③ 149와 나란히 연방 밖 건물 무리 수 · 무리 사이 거리(tools/fed_split.py) ④ fed_gather가 뺀 후보 수 ⑤ 최종 VP · 1–3R 충전(참고). 건강: 종료 코드 0, 오류 · 타임아웃 0, 최대 결정 시간. 예상 ≈2시간, 제한 4시간. 리플레이 게시는 정리 턴 제안.",
+ "run": [
+  "env",
+  "GAIA_ENGINE_FIXES_2=1",
+  "PYTHONPATH=python:baseline-teacher-20260917:tools",
+  "{python}",
+  "tools/teacher_ab.py",
+  "run",
+  "--teacher-a",
+  "tools/teacher-a-search4-h1-guide-r1-charge3-lf-more-vm-lf-ts-ships-menu1-all-tier-prune-fedplan-balance-formedmine-fednav-cutbad-fedspread-gather3-cap60-p2.json",
+  "--teacher-b",
+  "tools/teacher-a-search4-h1-guide-r1-charge3-lf-more-vm-lf-ts-ships-menu1-all-tier-prune-fedplan-balance-formedmine-fednav-cutbad-fedspread-gather3-cap60-p2.json",
+  "--games",
+  "1",
+  "--seeds",
+  "e362-20388@factions=Firaks,Itars,BalTaks,Xenos",
+  "--comparisons",
+  "4",
+  "--jobs",
+  "{jobs}",
+  "--fast-copy",
+  "--single",
+  "--output",
+  "runs/lab-150b-fedgather3-one-game"
+ ],
+ "metrics": "runs/lab-150b-fedgather3-one-game/results.json",
+ "seeds": [
+  "e362-20388@factions=Firaks,Itars,BalTaks,Xenos"
+ ],
+ "timeout_hours": 4
+}
