@@ -6350,7 +6350,7 @@ def _bad_advanced(state, player, action):
     return tile in BAD_ADVANCED
 
 
-def _fed_spread_out(state, player, candidates):
+def _fed_spread_out(state, player, candidates, pre=frozenset()):
     """fed_spread (user 2026-11-30 「한번 연방 지으면 최대한 바로 인접한 건물 짓지 말고, 파워가 늘어나는 업그레이드도
     하지 말아야」; rulebook p.14): a mine next to one of our federations (satellites included) joins it, and upgrading
     a federated building adds power that is wasted for the next federation. Returns index sets
@@ -6381,12 +6381,17 @@ def _fed_spread_out(state, player, candidates):
             up_targets[i] = 'TradingStation'
         elif kind == 'TwilightFreeResearchLab':
             up_targets[i] = 'ResearchLab'
+    if mine_out and not any(i not in mine_out and i not in pre and str(candidates[i]['action']['coord']) not in touching
+                            for i in mine_members):
+        mine_out = set()    # no mine outside the federation's reach survives the other filters
+    old_power = {str(s['hex']): _structure_power(s) for s in player.get('structures') or []}
     up_out = set()
     for target in set(up_targets.values()):
         idxs = [i for i, t in up_targets.items() if t == target]
         inside = {i for i in idxs if str(candidates[i]['action']['coord']) in federated}
-        if inside != set(idxs):
-            up_out |= inside
+        if inside and any(i not in inside and i not in pre for i in idxs):
+            up_out |= {i for i in inside
+                       if _POWER_VALUE.get(target, 0) > old_power.get(str(candidates[i]['action']['coord']), 0)}
     return mine_members, mine_out, set(up_targets), up_out
 
 
@@ -6439,7 +6444,11 @@ def prune_indices(snapshot):
     if _guide.get('fed_spread'):
         # user 2026-11-30: no mine next to our federation, no power-adding upgrade of a federated building;
         # the loop below restores a family whose members are all out ("최대한").
-        mm, mo, um, uo = _fed_spread_out(state, player, candidates)
+        pre = set()
+        for members, out in families.values():
+            if members - out:
+                pre |= out
+        mm, mo, um, uo = _fed_spread_out(state, player, candidates, pre)
         families['fed_spread_mine'] = (mm, mo)
         families['fed_spread_up'] = (um, uo)
     blocked = set()

@@ -3596,21 +3596,49 @@ class FedSpreadTests(unittest.TestCase):
         snap = self.snap([self.build('1,0'), self.build('5,5')], final_tiles=[{'condition': 'StructuresInFederation'}])
         self.assertEqual(self.run_indices(snap), set())
 
+    @staticmethod
+    def with_structures(snap, **by_hex):
+        snap['state']['players'][0]['structures'] = [{'hex': h, 'kind': k} for h, k in by_hex.items()]
+        return snap
+
     def test_federated_upgrade_blocked_only_with_outside_alternative(self):
-        snap = self.snap([self.up('0,0', 'ResearchLab'), self.up('5,5', 'ResearchLab')])
+        snap = self.with_structures(self.snap([self.up('0,0', 'PlanetaryInstitute'), self.up('5,5', 'PlanetaryInstitute')]),
+                                    **{'0,0': 'TradingStation', '5,5': 'TradingStation'})
         self.assertEqual(self.run_indices(snap), {0})
-        snap = self.snap([self.up('0,0', 'PlanetaryInstitute'), self.up('5,5', 'ResearchLab')])
+        snap = self.with_structures(self.snap([self.up('0,0', 'PlanetaryInstitute'), self.up('5,5', 'ResearchLab')]),
+                                    **{'0,0': 'TradingStation', '5,5': 'TradingStation'})
         self.assertEqual(self.run_indices(snap), set())
-        snap = self.snap([self.up('0,0', {'ResearchLab': {}}), self.up('5,5', 'ResearchLab')])
+        snap = self.with_structures(self.snap([self.up('0,0', {'TradingStation': {}}), self.up('5,5', 'TradingStation')]),
+                                    **{'0,0': 'Mine', '5,5': 'Mine'})
         self.assertEqual(self.run_indices(snap), {0})
+
+    def test_non_power_adding_upgrade_not_blocked(self):
+        snap = self.with_structures(self.snap([self.up('0,0', 'ResearchLab'), self.up('5,5', 'ResearchLab')]),
+                                    **{'0,0': 'TradingStation', '5,5': 'TradingStation'})
+        self.assertEqual(self.run_indices(snap), set())
+        snap = self.with_structures(self.snap([{'type': 'TwilightFreeResearchLab', 'coord': '0,0'},
+                                               {'type': 'TwilightFreeResearchLab', 'coord': '5,5'}]),
+                                    **{'0,0': 'TradingStation', '5,5': 'TradingStation'})
+        self.assertEqual(self.run_indices(snap), set())
 
     def test_free_upgrades_grouped_by_target(self):
-        snap = self.snap([{'type': 'RebellionFreeTradingStation', 'coord': '0,0'},
-                          {'type': 'RebellionFreeTradingStation', 'coord': '5,5'}])
+        snap = self.with_structures(self.snap([{'type': 'RebellionFreeTradingStation', 'coord': '0,0'},
+                                               {'type': 'RebellionFreeTradingStation', 'coord': '5,5'}]),
+                                    **{'0,0': 'Mine', '5,5': 'Mine'})
         self.assertEqual(self.run_indices(snap), {0})
 
+    def test_adjacent_mine_kept_when_other_filters_block_the_alternative(self):
+        snap = self.snap([self.build('1,0'), self.build('9,9'), self.up('5,5', 'ResearchLab')])
+        prune_mine = lambda state, player, action: (action['coord'] == '9,9') if action['type'] == 'Build' else None
+        with mock.patch.object(tp, '_prune_mine', prune_mine), \
+                mock.patch.object(tp, '_prune_power_tf', lambda *a: None), \
+                mock.patch.object(tp, '_prune_feds', lambda *a: set()), \
+                mock.patch.object(tp, '_prune_convs', lambda *a: set()), \
+                mock.patch.object(tp, '_prune_tile', lambda *a: None):
+            self.assertEqual(tp.prune_indices(snap), {1})
+
     def test_nothing_blocked_when_flag_off_or_no_federation(self):
-        actions = [self.build('1,0'), self.build('5,5'), self.up('0,0', 'ResearchLab'), self.up('5,5', 'ResearchLab')]
+        actions = [self.build('1,0'), self.build('5,5'), self.up('0,0', 'TradingStation'), self.up('5,5', 'TradingStation')]
         tp._guide.pop('fed_spread')
         self.assertEqual(self.run_indices(self.snap(actions)), set())
         tp._guide['fed_spread'] = True
