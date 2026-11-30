@@ -11,6 +11,7 @@
      R3 n0 c0 f3 EclipseResearchBoost
      R3 n0 c1 f2 GaiaFormation
      R3 n0 c0 f2 chose_mine
+   PRE-PRUNE decisions with any mine 11 neigh+cont Counter({1: 4, 0: 4, 2: 1, 3: 1, 5: 1})
    actions R1-3 {'mine': 4, 'Upgrade': 3, 'Pass': 3, 'ResearchAdvance': 2, 'ExploreSpaceship': 2, 'TechTileSpecialAction': 2, 'EclipseResearchBoost': 2, 'PowerAction': 1, 'TwilightFreeResearchLab': 1, 'GaiaFormation': 1}
    power R1->R4 2 -> 8  research 0 -> 6
 == Itars decisions with legal mine: 15
@@ -30,6 +31,7 @@
      R3 n1 c0 f2 TechTileSpecialAction
      R3 n1 c0 f2 chose_mine
      R3 n1 c0 f0 chose_mine
+   PRE-PRUNE decisions with any mine 15 neigh+cont Counter({0: 6, 1: 5, 2: 4})
    actions R1-3 {'Upgrade': 4, 'mine': 4, 'PowerAction': 3, 'ResearchAdvance': 3, 'TechTileSpecialAction': 3, 'Pass': 3, 'ExploreSpaceship': 2, 'RebellionFreeTradingStation': 1, 'RoundBoosterImmediateGaiaFormation': 1}
    power R1->R4 2 -> 9  research 0 -> 6
 == BalTaks decisions with legal mine: 19
@@ -53,6 +55,7 @@
      R3 n0 c0 f1 Upgrade
      R3 n1 c0 f1 TechTileSpecialAction
      R3 n0 c0 f1 Pass
+   PRE-PRUNE decisions with any mine 19 neigh+cont Counter({2: 5, 3: 4, 1: 3, 0: 2, 9: 2, 4: 1, 10: 1, 6: 1})
    actions R1-3 {'mine': 5, 'Upgrade': 3, 'Pass': 3, 'ExploreSpaceship': 2, 'RebellionGainTechTile': 2, 'ResearchAdvance': 2, 'RebellionCreditsAndQic': 2, 'TwilightRangeExploreSpaceship': 1, 'FormFederation': 1, 'TwilightReplayFederationToken': 1, 'TechTileSpecialAction': 1}
    power R1->R4 2 -> 9  research 1 -> 9
 == Xenos decisions with legal mine: 6
@@ -63,5 +66,6 @@
      R2 n0 c0 f2 Upgrade
      R2 n0 c0 f2 chose_mine
      R3 n1 c0 f1 chose_mine
+   PRE-PRUNE decisions with any mine 6 neigh+cont Counter({1: 3, 5: 1, 4: 1, 0: 1})
    actions R1-3 {'Upgrade': 4, 'mine': 3, 'Pass': 3, 'PowerAction': 3, 'ExploreSpaceship': 2, 'TechTileSpecialAction': 2, 'ResearchAdvance': 2, 'RebellionCreditsAndQic': 1}
    power R1->R4 3 -> 8  research 1 -> 5

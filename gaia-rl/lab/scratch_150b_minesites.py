@@ -71,6 +71,7 @@ def main():
 
     dists = {f: [] for f in facs}
     acts = {f: Counter() for f in facs}
+    pre = {f: [] for f in facs}
     start, end = {}, {}
     for i, row in enumerate(rows):
         snap = json.loads(env.snapshot_json())
@@ -93,6 +94,14 @@ def main():
                 acts[f]['mine' if is_mine(a) else t] += 1
                 blocked = tp.prune_indices(snap)
                 coords = {cands[j]['action']['coord'] for j, c in enumerate(cands) if is_mine(c['action']) and j not in blocked}
+                allc = {c['action']['coord'] for c in cands if is_mine(c['action'])}    # before pruning (debate 1/1)
+                if allc:
+                    mine0 = tp._sites(me)
+                    opps0 = [p for k, p in enumerate(state['players']) if k != seat]
+                    tg0 = [s['hex'] for p in opps0 for s in p['structures'] if kind(s) in ('Mine', 'TradingStation')
+                           and s.get('hex') and not any(dist(m, s['hex']) <= 2 for m in mine0)]
+                    pre[f].append(sum(1 for c in allc if any(dist(c, h) <= 2 for h in tg0)
+                                      or any(contested(state, p, c) for p in opps0)))
                 if coords:
                     mine = tp._sites(me)
                     opps = [p for k, p in enumerate(state['players']) if k != seat]
@@ -117,6 +126,7 @@ def main():
               'far', Counter(x[3] for x in d), 'neigh+cont', Counter(x[1]+x[2] for x in d))
         for x in d:
             print('     R%d n%d c%d f%d %s' % x)
+        print('   PRE-PRUNE decisions with any mine', len(pre[f]), 'neigh+cont', Counter(pre[f]))
         print('   actions R1-3', dict(acts[f].most_common()))
         print('   power R1->R4', start.get(f, ('?',))[0], '->', end.get(f, ('?',))[0],
               ' research', start.get(f, (0, '?'))[1], '->', end.get(f, (0, '?'))[1])
