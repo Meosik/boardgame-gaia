@@ -3652,3 +3652,23 @@ class FedSpreadTests(unittest.TestCase):
             self.assertIs(getattr(tp, name + '_fedspread')('seed', x=1), sentinel)
             base.assert_called_once_with('seed', x=1)
             self.assertIs(tp._guide['fed_spread'], True)
+
+
+class PruneMineGaiaTests(unittest.TestCase):
+    """P4 drops a mine on a natural Gaia planet without a QIC; a planet we formed pays no QIC (rulebook p.11)."""
+
+    @staticmethod
+    def check(owner, faction='Ambas'):
+        state = {'board': {'hexes': {'3,3': {'planet': {'planet_type': 'Gaia', 'owner': owner}}}}}
+        player = {'player_id': 0, 'faction': faction, 'structures': [], 'resources': {'qic': 0}}
+        return tp._prune_mine(state, player, {'type': 'Build', 'coord': '3,3'})
+
+    def test_own_formed_gaia_planet_kept_without_qic(self):
+        self.assertIs(self.check(0), False)
+
+    def test_natural_gaia_planet_dropped_without_qic(self):
+        self.assertIs(self.check(None), True)
+
+    def test_opponent_owned_or_gleens_natural_unchanged(self):
+        self.assertIs(self.check(1), True)
+        self.assertIs(self.check(None, 'Gleens'), False)

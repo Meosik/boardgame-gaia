@@ -6089,6 +6089,10 @@ def _prune_mine(state, player, action):
     starts = [s['hex'] for s in player['structures']]
     qic = max(0, (path_distance(state, starts, coord)-navigation(player)+1)//2) if starts else 0
     if kind == 'Gaia':
+        # P4 is for natural Gaia planets only: a planet we formed (our Gaiaformer on it) pays no QIC (rulebook p.11)
+        owner = hexes[coord]['planet'].get('owner')
+        if owner is not None and owner == player.get('player_id'):
+            return False
         # P4: no QIC to pay the Gaia QIC (Gleens pay ore)
         return player['resources']['qic'] < qic+1 and player['faction'] != 'Gleens'
     if qic >= 2:
