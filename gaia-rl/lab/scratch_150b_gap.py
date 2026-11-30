@@ -1,13 +1,14 @@
 """150b: why did the mine-first plan lose? For each R1-3 decision where a mine-first plan reached the comparison
 complete and the move played was not a mine, re-run that seat's teacher (run manifest spec, like explain_decision)
-and split each plan's forecast value into endpoint_value terms. Read only; no game is played.
+and split each plan's forecast value into its leaf-value terms. Read only; no game is played.
 
   scratch_150b_gap.py <game dir> [max_round] > out.txt
 
-Value split (research_plans.value.endpoint_value, forecast end = income of round+2): vp, standing (final-tile
-standings), tracks, stock (resources at root prices), income (.7*horizon*ore/credit income), knowledge, power_bowls
-(.8*(bowl2+2*bowl3)), circulation (penalty), other = value - sum (tech tiles, econ overlay). Also end building power
-(mine 1, TS/RL 2, PI/AC 3) and mine count — diagnostics, not value terms. Opponents in the forecast play uniform random.
+Search path (debate 1/1): four_factions.preparation.rollout -> leaf_value -> potential (four_factions/value.py:196)
+for most factions, endpoint_value only for FACTIONS[:2]. Opponents in the rollout play their best-ranked move
+(preparation.py:552), not random. The horizon follows the spec (150b: horizon_incomes 1 = next income,
+budget_teacher.set_horizon). Instrumented: preparation.leaf_value (exact term split, other = leaf - sum) and
+preparation.rollout (first move, plan value). Also end building power (mine 1, TS/RL 2, PI/AC 3) and mine count.
 Caveat: the teacher starts without the game's plan memory (explain_decision), so its choice may differ; printed.
 """
 import gzip
@@ -23,7 +24,8 @@ sys.path[:0] = [str(LAB/'python'), str(LAB/'baseline-teacher-20260917'), str(LAB
 MINE_TYPES = {'Build', 'RoundBoosterRangeBuild', 'RoundBoosterTerraformBuild', 'TwilightRangeBuild',
               'SpaceshipCreditTerraform', 'EclipseAsteroidMine'}
 BASE_POWER = {'Mine': 1, 'TradingStation': 2, 'ResearchLab': 2, 'PlanetaryInstitute': 3, 'Academy': 3}
-TERMS = ('vp', 'standing', 'tracks', 'stock', 'income', 'knowledge', 'power_bowls', 'circulation')
+RECORDS = []      # (first index, plan value, split) per finished rollout of the current decision
+_LEAF = []        # split of the last leaf_value call (rollout calls it right before returning)
 
 
 def is_mine(a):
@@ -42,83 +44,135 @@ def targets(game, last):
         cands, state = snap['candidates'], snap['state']
         if 1 <= (state.get('round') or 0) <= last and 'ActionPhase' in str(state.get('phase')) \
                 and not is_mine(cands[row['index']]['action']):
-            mine_first = [c for c in row.get('compared') or [] if c.get('complete') and c.get('value') is not None
-                          and isinstance(c.get('first'), int) and c['first'] < len(cands)
-                          and is_mine(cands[c['first']]['action'])]
-            if mine_first:
+            if any(c.get('complete') and c.get('value') is not None and isinstance(c.get('first'), int)
+                   and c['first'] < len(cands) and is_mine(cands[c['first']]['action'])
+                   for c in row.get('compared') or []):
                 out.append(i)
         env.step(row['decision_id'], row['index'])
     return out
 
 
-def split(reference):
-    """summarize() for forecast_many: endpoint_value terms at the forecast end (reference = root player)."""
+def potential_split(state, actor, home=None, guide_tracks=False):
+    """Term by term copy of four_factions.value.potential (lines 196-240)."""
+    import four_factions.value as fv
+    player = state['players'][actor]
+    h = max(0, 6-state['round'])
+    inc = fv.production(state, player, include_booster=False)
+    future = dict(zip(fv.RESOURCE_KEYS, inc[:4]))
+    res, power = player['resources'], player['resources']['power']
+    t = {'vp': player['vp'], 'standing': fv.standings(state, actor),
+         'tracks': 4*sum(max(0, v-2) for v in player['research_tracks'].values())}
+    if h:
+        t['stock'] = fv.materials(res)
+        t['power'] = fv.power_value(power) + (.6 if player['faction'] == 'Terrans' else .2)*power['gaia_forming']
+    else:
+        t['stock'] = sum(res[k] for k in ('ore', 'credits', 'knowledge'))/3
+        t['power'] = (power['bowl3'] + 3*(power['brainstone'] == 'Area3'))/3
+    t['income'] = .7*h*(fv.materials(future) + .5*inc[4] + .4*inc[5] + inc[6])
+    if h and (player['passed'] or state['round'] == 0):
+        b = fv.INCOME['boosters'].get(str(player['booster']), [0]*7)
+        t['income'] += .7*(fv.materials(dict(zip(fv.RESOURCE_KEYS, b[:4]))) + .5*b[4] + .4*b[5])
+    t['structures'] = min(h, 2)*2*len(player['structures'])
+    t['ships'] = min(h, 2)*2*len(player['explored_ships'])
+    if guide_tracks:
+        from four_factions.track_guidance import expansion_potential
+        t['gaia'], t['expansion'] = fv.gaia_value(state, player), expansion_potential(state, player)
+    else:
+        t['gaia'] = fv.gaia_value(state, player)
+        t['expansion'] = fv.expansion_value(state, player, home=home) if h else 0
+    t['research_opt'] = fv.research_options(state, player)
+    return t
+
+
+def endpoint_split(state, actor, reference):
+    """Named terms of research_plans.value.endpoint_value; the rest falls into other."""
     from research_plans.value import standing_points
     from integrated.features import remaining, resource_value, income
-    from research_context.teacher import knowledge_stream, material_capacity, track_room
-    from strategy_teacher import kind
-
-    def summarize(state, actor, frames):
-        p = next(q for q in state['players'] if q['player_id'] == actor)
-        horizon = remaining(state)
-        rec = income(p, state)
-        power = p['resources']['power']
-        circ = sum(power[k] for k in ('bowl1', 'bowl2', 'bowl3'))
-        kinds = [kind(s['kind']) for s in p['structures']]
-        return {'vp': p['vp'], 'standing': standing_points(state, actor),
-                'tracks': 4*sum(max(0, min(5, v)-2) for v in p['research_tracks'].values()),
-                'stock': resource_value(reference, {k: p['resources'][k] for k in ('ore', 'credits', 'qic')}),
-                'income': .7*horizon*resource_value(reference, {k: rec[k] for k in ('ore', 'credits')}),
-                'knowledge': knowledge_stream(p['resources']['knowledge'], rec['knowledge'], horizon,
-                                              track_room(state, p))*material_capacity(state, p),
-                'power_bowls': .8*(power['bowl2']+2*power['bowl3']),
-                'circulation': -(3*max(0, (6 if horizon >= 3 else 4)-circ)+5*max(0, 4-circ)) if horizon else 0,
-                'building_power': sum(BASE_POWER.get(k, 0) for k in kinds), 'mines': kinds.count('Mine'),
-                'end_round': state['round']}
-    return summarize
+    p = next(q for q in state['players'] if q['player_id'] == actor)
+    h, rec, power = remaining(state), income(p, state), p['resources']['power']
+    return {'vp': p['vp'], 'standing': standing_points(state, actor),
+            'tracks': 4*sum(max(0, min(5, v)-2) for v in p['research_tracks'].values()),
+            'stock': resource_value(reference, {k: p['resources'][k] for k in ('ore', 'credits', 'qic')}),
+            'income': .7*h*resource_value(reference, {k: rec[k] for k in ('ore', 'credits')}),
+            'power': .8*(power['bowl2']+2*power['bowl3'])}
 
 
 def install():
-    """Wrap every loaded forecast_many so plans carry the split (only when the caller passes no summarize)."""
-    import conditional_plans.forecast as fm
-    original = fm.forecast_many
+    import four_factions.preparation as fp
+    from four_factions import FACTIONS
+    from strategy_teacher import kind
+    if getattr(fp.leaf_value, '_gap', False):
+        return
+    leaf, roll = fp.leaf_value, fp.rollout
 
-    def wrapped(env, snapshot, tasks, selector, achieved, **kw):
-        if kw.get('summarize') is None:
-            kw['summarize'] = split(snapshot['state']['players'][snapshot['player']])
-        return original(env, snapshot, tasks, selector, achieved, **kw)
+    def leaf_value(snapshot, actor, root_player, *, guide_tracks=False):
+        value = leaf(snapshot, actor, root_player, guide_tracks=guide_tracks)
+        state = snapshot['state']
+        faction = state['players'][actor]['faction']
+        try:
+            if 'Ended' in str(state['phase']):
+                t, kind_ = {}, 'ended'
+            elif faction in FACTIONS[:2]:
+                t, kind_ = endpoint_split(state, actor, root_player), 'endpoint'
+            elif faction not in FACTIONS:
+                from faction_teachers.profiles import profiles
+                t, kind_ = potential_split(state, actor, home=profiles()[faction].home), 'potential'
+            else:
+                t, kind_ = potential_split(state, actor, guide_tracks=guide_tracks), 'potential'
+        except Exception as e:      # diagnostics only: keep the search untouched
+            t, kind_ = {}, f'split failed: {e!r}'
+        t['other'] = value - sum(t.values())
+        kinds = [kind(s['kind']) for s in state['players'][actor]['structures']]
+        _LEAF[:] = [{'terms': t, 'eval': kind_, 'end_round': state['round'],
+                     'building_power': sum(BASE_POWER.get(k, 0) for k in kinds), 'mines': kinds.count('Mine')}]
+        return value
+    leaf_value._gap = True
+
+    def rollout(env, snapshot, first, goal, policies, deadline, *args, **kw):
+        _LEAF.clear()
+        result = roll(env, snapshot, first, goal, policies, deadline, *args, **kw)
+        if result.get('complete') and _LEAF:
+            RECORDS.append((first, result['value'], {**_LEAF[0], 'opening_loss': result.get('fixed_opening_utility_loss', 0),
+                            'moves': [a['action'].get('type', '?') if isinstance(a['action'], dict) else str(a['action'])
+                                      for a in result.get('actions', [])[:8]]}))
+        return result
     for mod in list(sys.modules.values()):
-        if getattr(mod, 'forecast_many', None) is original:
-            mod.forecast_many = wrapped
+        if getattr(mod, 'leaf_value', None) is leaf:
+            mod.leaf_value = leaf_value
+        if getattr(mod, 'rollout', None) is roll:
+            mod.rollout = rollout
 
 
-def row_text(plan, cands):
-    d = plan.get('diagnostics') or {}
-    if not d:
-        return f"  {plan.get('goal')}: value {plan.get('value')} — no split (caller passed its own summarize?)"
-    other = plan['value'] - sum(d[t] for t in TERMS)
+def split_for(plan):
+    """Match an audit plan to a recorded rollout by first move and value."""
+    for first, value, rec in RECORDS:
+        if first == plan.get('first') and abs(value - plan['value']) < 1e-3:
+            return rec
+    return None
+
+
+def row_text(plan, rec, cands):
     first = plan.get('first')
-    what = cands[first]['action'] if isinstance(first, int) and first < len(cands) else '?'
-    what = what.get('type', '?') + ('@'+str(what.get('coord')) if isinstance(what, dict) and what.get('coord') else '') \
-        if isinstance(what, dict) else str(what)
-    acts = ' > '.join((a['action'].get('type', '?') if isinstance(a['action'], dict) else str(a['action']))
-                      for a in plan.get('actions', [])[:8])
-    return (f"  {plan.get('goal')} first={what} value={plan['value']:.1f} | "
-            + ' '.join(f"{t}={d[t]:.1f}" for t in TERMS) + f" other={other:.1f}"
-            + f" | end R{d['end_round']} building_power={d['building_power']} mines={d['mines']}\n    own moves: {acts}")
+    a = cands[first]['action'] if isinstance(first, int) and first < len(cands) else '?'
+    what = a.get('type', '?') + ('@'+str(a.get('coord')) if a.get('coord') else '') if isinstance(a, dict) else str(a)
+    head = f"  {plan.get('goal')} first={what} value={plan['value']:.1f}"
+    if rec is None:
+        return head + ' | no split (no matching rollout record)'
+    return (head + f" [{rec['eval']}] | " + ' '.join(f"{k}={v:.1f}" for k, v in rec['terms'].items())
+            + f" opening_loss={rec['opening_loss']:.1f} | end R{rec['end_round']} building_power={rec['building_power']}"
+            + f" mines={rec['mines']}\n    own moves: {' > '.join(rec['moves'])}")
 
 
 def main():
     game = Path(sys.argv[1]).expanduser()
     last = int(sys.argv[2]) if len(sys.argv) > 2 else 3
-    import explain_decision as ed
-    steps = targets(game, last)
-    print(f'{len(steps)} decisions: {steps}')
     import importlib
+    import explain_decision as ed
     import fast_teacher
     import budget_teacher
+    steps = targets(game, last)
+    print(f'{len(steps)} decisions: {steps}')
     fast_teacher.install()
-    install()
     for step in steps:
         actor, seed, a_seats = ed.actor_at(game, step)
         arm = 'A' if actor in a_seats else 'B'
@@ -127,7 +181,9 @@ def main():
         budget_teacher.set_horizon(spec.get('horizon_incomes', 1))
         module, _, name = spec['factory'].partition(':')
         teacher = getattr(importlib.import_module(module), name)(seed, **spec.get('kwargs', {}))
+        install()
         result, snap, recorded = ed.rebuild(game, step, teacher)
+        RECORDS.clear()
         _, chosen = teacher.choose(snap)
         audit = teacher.last_audit or {}
         cands, state = snap['candidates'], snap['state']
@@ -136,16 +192,20 @@ def main():
         best = max(plans, key=lambda p: p['value'], default=None)
         best_mine = max(mines, key=lambda p: p['value'], default=None)
         print(f"\n== step {step} R{state['round']} seat {actor} {state['players'][actor]['faction']} "
-              f"recorded={recorded} rechosen={chosen}{' (DIFFERS)' if chosen != recorded else ''} "
-              f"selected={audit.get('selected')}")
+              f"horizon_incomes={spec.get('horizon_incomes', 1)} recorded={recorded} rechosen={chosen}"
+              f"{' (DIFFERS)' if chosen != recorded else ''} selected={audit.get('selected')} rollouts={len(RECORDS)}")
+        recs = {}
         for label, p in (('best', best), ('best mine', best_mine)):
-            print(f" {label}:" if p else f" {label}: none complete in this re-run")
-            if p:
-                print(row_text(p, cands))
-        if best and best_mine and best.get('diagnostics') and best_mine.get('diagnostics'):
-            a, b = best['diagnostics'], best_mine['diagnostics']
-            diff = {t: a[t]-b[t] for t in TERMS}
-            diff['other'] = (best['value']-sum(a[t] for t in TERMS))-(best_mine['value']-sum(b[t] for t in TERMS))
+            if not p:
+                print(f" {label}: none complete in this re-run")
+                continue
+            recs[label] = split_for(p)
+            print(f" {label}:\n" + row_text(p, recs[label], cands))
+        a, b = recs.get('best'), recs.get('best mine')
+        if a and b:
+            keys = set(a['terms']) | set(b['terms'])
+            diff = {k: a['terms'].get(k, 0)-b['terms'].get(k, 0) for k in keys}
+            diff['opening_loss'] = b['opening_loss']-a['opening_loss']
             print(f" gap best-mine {best['value']-best_mine['value']:+.1f}: "
                   + ' '.join(f"{k}={v:+.1f}" for k, v in sorted(diff.items(), key=lambda kv: -abs(kv[1]))))
 
