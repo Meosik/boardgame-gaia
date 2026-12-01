@@ -35,6 +35,11 @@ def main():
                 out = [str(s['hex']) for s in p['structures'] if str(s['hex']) not in fed]
                 print(f"{facs[seat]} R{state['round']} row{i}: start {start.get(seat)} -> inside {len(inside)}/{len(start.get(seat, []))}, "
                       f"fed buildings {len([s for s in p['structures'] if str(s['hex']) in fed])}, outside {len(out)}")
+                if len(sys.argv) > 2 and facs[seat] in sys.argv[2:]:
+                    import teacher_patches as tp
+                    st = start.get(seat, [])
+                    print('  start distances', {f'{a}~{b}': tp._hex_distance(a, b) for k, a in enumerate(st) for b in st[k+1:]})
+                    print('  federated hexes', sorted(fed), '| buildings', {str(s['hex']): s['kind'] for s in p['structures']})
 
 
 if __name__ == '__main__':
