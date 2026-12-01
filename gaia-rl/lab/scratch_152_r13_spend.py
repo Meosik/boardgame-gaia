@@ -18,6 +18,7 @@ def main():
     global want
     game = Path(sys.argv[1])
     want = sys.argv[2] if len(sys.argv) > 2 else 'Xenos'
+    last_round = int(sys.argv[3]) if len(sys.argv) > 3 else 3
     result = json.loads((game/'result.json').read_text())
     import teacher_patches as tp
     from gaia_rl import Environment
@@ -31,7 +32,7 @@ def main():
     for row in rows:
         snap = json.loads(env.snapshot_json())
         st = snap['state']
-        if st['round'] > 3:
+        if st['round'] > last_round:
             break
         seat = snap.get('player')
         if seat is None or 'ActionPhase' not in str(st['phase']):
@@ -62,15 +63,19 @@ def main():
         if want in ('all', name):
             short = {k: v for k, v in a.items() if k != 'type'}
             print(f"R{st['round']} row{rows.index(row)} {name} {kind} {json.dumps(short)[:90]} {delta}")
-    for name in ([] if want != 'all' else []):
+    for name in (sorted(count) if want == 'summary' else []):
         print(name)
-        print('  actions', sorted(count[name].items()))
+        byk = Counter()
+        for (_, k), v in count[name].items():
+            byk[k] += v
+        print('  actions', dict(byk.most_common()))
         print('  spent', {k: dict(v) for k, v in spent[name].items()})
     snap = json.loads(env.snapshot_json())
     for p in snap['state']['players']:
         r = p['resources']
         print('R4 start', p['faction'], {k: r.get(k) for k in ('credits', 'ore', 'knowledge', 'qic')},
-              'power', sum(tp._structure_power(s) for s in p['structures']), 'n', len(p['structures']))
+              'power', sum(tp._structure_power(s) for s in p['structures']), 'n', len(p['structures']),
+              dict(Counter(next(iter(s['kind'])) if isinstance(s['kind'], dict) else s['kind'] for s in p['structures'])))
 
 
 main()
