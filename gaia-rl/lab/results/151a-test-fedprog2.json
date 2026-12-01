@@ -1,0 +1,20 @@
+{
+ "name": "151a-test-fedprog2",
+ "kind": "command",
+ "status": "done",
+ "note": "fed_progress3(연방 진척 3연방 목표, 가중치 2) 단위 테스트 — 봇 턴에서 python 실행이 막혀 lab에서 돌림(실험 아님, 판정 없음). 건강 기준: 종료 코드 0, test_teacher_patches 전부 통과(test_fed_progress3_* 6개 포함). 실패하면 fedprog2 교사는 쓰지 않는다. 예상 1분, 제한 0.25시간.",
+ "host": "agentmaco",
+ "commit": "0560c68",
+ "started_at": "2026-12-01T12:23:28+09:00",
+ "finished_at": "2026-12-01T12:23:39+09:00",
+ "command": [
+  "env",
+  "PYTHONPATH=python:baseline-teacher-20260917:tools",
+  "/home/sohegi/projects/gaia-lab/gaia-rl/.venv/bin/python",
+  "-m",
+  "unittest",
+  "-v",
+  "test_teacher_patches"
+ ],
+ "exit_code": 0
+}
