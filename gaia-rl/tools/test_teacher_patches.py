@@ -622,6 +622,7 @@ class OpeningBudgetTests(unittest.TestCase):
         self.assertNotIn('opening_only', tp._faction_parts('Terrans'))
 
     def test_resolved_parts_qic_academy_and_rebellion_institute_exception(self):
+        from current_actions.conservation import BLOCKED
         import bgg_openings.fixed as fixed
         saved_targets, saved_kind = dict(fixed.TARGETS), fixed.target_kind
         self.addCleanup(lambda: (fixed.TARGETS.clear(), fixed.TARGETS.update(saved_targets)))
@@ -648,7 +649,7 @@ class OpeningBudgetTests(unittest.TestCase):
         snapshot = {'player': 0, 'state': state, 'candidates': [{'action': a} for a in actions]}
         scores = [(4.0, 'ac'), (9.0, 'pi')]
         self.assertFalse(tp.rebellion_reachable(snapshot))
-        self.assertEqual([s[0] for s in tp.building_limits_scores(None, snapshot, scores)], [9.0, 4.0])
+        self.assertEqual([s[0] for s in tp.building_limits_scores(None, snapshot, scores)], [4.0, BLOCKED])
         state['board']['spaceship_tiles'] = {'Rebellion': '2,0'}
         self.assertTrue(tp.rebellion_reachable(snapshot))                           # rival not explored
         self.assertIs(tp.building_limits_scores(None, snapshot, scores), scores)   # exception: institute allowed
@@ -698,6 +699,7 @@ class OpeningBudgetTests(unittest.TestCase):
         self.assertIsNone(tp.replay_first_goal(snapshot))                           # HadschHallas only
 
     def test_itars_academy_kind_and_hadsch_hallas_track_by_neighbour(self):
+        from current_actions.conservation import BLOCKED
         tp._guide.update(byfaction=True, faction_guide=True, source_parts=True, resolved_parts=True)   # setUp restores
         player = {'faction': 'Itars', 'research_tracks': {}, 'structures': [{'kind': 'TradingStation', 'hex': '0,0'}]}
         state = {'round': 2, 'phase': {'ActionPhase': {}}, 'players': [player]}
@@ -707,10 +709,11 @@ class OpeningBudgetTests(unittest.TestCase):
         snapshot = {'player': 0, 'state': state, 'candidates': [{'action': a} for a in actions]}
         scores = [(9.0, 'qic ac'), (5.0, 'science ac'), (7.0, 'mine')]
         lifted = tp.academy_kind_scores(None, snapshot, scores)
-        self.assertEqual([s[0] for s in lifted], [7.0, 5.0, 9.0])                   # the mine leads, not the QIC academy
-        self.assertIn('academy_kind', lifted[2][1])
+        self.assertEqual([s[0] for s in lifted], [BLOCKED, 5.0, 7.0])               # the QIC academy is out
+        self.assertIn('academy_kind', lifted[0][1])
         scores = [(5.0, 'qic ac'), (9.0, 'science ac'), (7.0, 'mine')]
-        self.assertIs(tp.academy_kind_scores(None, snapshot, scores), scores)       # Science academy already best
+        self.assertEqual([s[0] for s in tp.academy_kind_scores(None, snapshot, scores)],
+                         [BLOCKED, 9.0, 7.0])                                        # out even when not the best
         player['faction'] = 'BalTaks'
         scores = [(9.0, 'qic ac'), (5.0, 'science ac'), (7.0, 'mine')]
         self.assertIs(tp.academy_kind_scores(None, snapshot, scores), scores)       # no such rule for BalTaks
@@ -1522,7 +1525,8 @@ class OpeningBudgetTests(unittest.TestCase):
         snapshot = {'player': 0, 'state': {'round': 1, 'phase': {'ActionPhase': {}}, 'players': [player]},
                     'candidates': [{'action': up({'Academy': 'Science'})}, {'action': up('ResearchLab')}]}
         scores = [(9.0, 'ac'), (4.0, 'rl')]
-        self.assertEqual([s[0] for s in tp.building_limits_scores(None, snapshot, scores)], [4.0, 9.0])
+        from current_actions.conservation import BLOCKED
+        self.assertEqual([s[0] for s in tp.building_limits_scores(None, snapshot, scores)], [BLOCKED, 4.0])
         snapshot['state']['round'] = 2
         self.assertIs(tp.building_limits_scores(None, snapshot, scores), scores)
 
@@ -2046,23 +2050,29 @@ class OpeningBudgetTests(unittest.TestCase):
         levels['science'] = 0
         self.assertIs(tp.track_steps_scores(None, snapshot, scores), scores)    # byfaction alone: off
 
-    def test_building_limits_swap_the_limited_upgrade_away(self):
+    def test_building_limits_block_every_limited_upgrade(self):
+        from current_actions.conservation import BLOCKED, blocked
         tp._guide.update(byfaction=True, faction_guide=True)   # restored by setUp's cleanup
         player = {'faction': 'Firaks', 'research_tracks': {}}
-        state = {'round': 4, 'phase': {'ActionPhase': {}}, 'players': [player]}
+        state = {'round': 3, 'phase': {'ActionPhase': {}}, 'players': [player]}
         actions = [{'type': 'Upgrade', 'coord': '0,0', 'to': {'Academy': 'Science'}},
                    {'type': 'Upgrade', 'coord': '0,0', 'to': 'PlanetaryInstitute'},
                    {'type': 'Build', 'coord': '2,0'}]
         snapshot = {'player': 0, 'state': state, 'candidates': [{'action': a} for a in actions]}
-        scores = [(9.0, 'ac'), (4.0, 'pi'), (7.0, 'mine')]
-        lifted = tp.building_limits_scores(None, snapshot, scores)
-        self.assertEqual([s[0] for s in lifted], [7.0, 4.0, 9.0])
-        self.assertIn('building_limits', lifted[2][1])
-        player['faction'] = 'Ambas'
-        self.assertIs(tp.building_limits_scores(None, snapshot, scores), scores)   # Ambas: academy allowed
-        state['round'] = 2
         scores = [(4.0, 'ac'), (9.0, 'pi'), (7.0, 'mine')]
-        self.assertEqual([s[0] for s in tp.building_limits_scores(None, snapshot, scores)], [4.0, 7.0, 9.0])
+        lifted = tp.building_limits_scores(None, snapshot, scores)
+        # Not the top move, still blocked: the search cannot compare it (152 R3 root-74, E431).
+        self.assertEqual([s[0] for s in lifted], [BLOCKED, 9.0, 7.0])
+        self.assertTrue(blocked(lifted[0]) and 'building_limits' in lifted[0][1])
+        state['round'] = 4
+        self.assertIs(tp.building_limits_scores(None, snapshot, scores), scores)   # Firaks academy from round 4
+        state['round'] = 3
+        only = {**snapshot, 'candidates': snapshot['candidates'][:1]}
+        alone = scores[:1]
+        self.assertIs(tp.building_limits_scores(None, only, alone), alone)         # never empties the menu
+        player['faction'] = 'Ambas'
+        state['round'] = 2
+        self.assertEqual([s[0] for s in tp.building_limits_scores(None, snapshot, scores)], [4.0, BLOCKED, 7.0])
         state['round'] = 3
         self.assertIs(tp.building_limits_scores(None, snapshot, scores), scores)   # Ambas institute from round 3
         player['faction'] = 'BalTaks'
@@ -2072,7 +2082,7 @@ class OpeningBudgetTests(unittest.TestCase):
         state['round'] = 2
         self.assertIs(tp.building_limits_scores(None, snapshot, scores), scores)   # weak_factions off
         tp._guide['weak_factions'] = True
-        self.assertEqual([s[0] for s in tp.building_limits_scores(None, snapshot, scores)], [4.0, 7.0, 9.0])
+        self.assertEqual([s[0] for s in tp.building_limits_scores(None, snapshot, scores)], [4.0, BLOCKED, 7.0])
         state['round'] = 3
         self.assertIs(tp.building_limits_scores(None, snapshot, scores), scores)   # institute from round 3
 

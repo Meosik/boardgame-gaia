@@ -2988,11 +2988,24 @@ def install_ambas_nav2():
     planning.select_action = select_action
 
 
-# building_limits: buildings the guide says a faction does not build, through a round. Firaks never an
-# academy ("아카데미 안 지음", B09), BalTaks no planetary institute before round 6 ("의회 안 지음(6R 티어 외)",
-# B11), Ambas the institute in rounds 3–4 ("의회 3–4R", B06), so not in rounds 1–2. When the best move
-# builds one, it swaps scores with the best move that does not (order only).
-BUILDING_LIMITS = {'Firaks': (('Academy', 6),),
+def _block_out(scores, out, why):
+    """Hard ban: mark every index in `out` BLOCKED, so the search (root-N, plans, rollouts) cannot pick it — an
+    order-only swap only moves the top score and the search still compared and played the banned move (152
+    Firaks academies R3 root-74 and R6 Qic@-3,-3, E431). Never empties the menu: when nothing outside `out` is
+    live, the scores are returned unchanged."""
+    from current_actions.conservation import BLOCKED, PREFIX, blocked
+    out = {i for i in out if not blocked(scores[i])}
+    if not out or all(i in out for i, s in enumerate(scores) if not blocked(s)):
+        return scores
+    return [(BLOCKED, PREFIX+why, *s[2:]) if i in out else s for i, s in enumerate(scores)]
+
+
+# building_limits: buildings the guide says a faction does not build, through a round. Firaks no academy in
+# rounds 1-3 (weak-factions.md 1 "1–3R 합의(금지)", later conditional: B09-S02, B18-S42, BGGO1-S07·S20; 6 until
+# 12-02), BalTaks no planetary institute before round 6 ("의회 안 지음(6R 티어 외)", B11), Ambas the institute in
+# rounds 3–4 ("의회 3–4R", B06), so not in rounds 1–2. Hard ban (_block_out) since 12-02 (user "최적화 한번 해");
+# order-only swap before.
+BUILDING_LIMITS = {'Firaks': (('Academy', 3),),
                    'BalTaks': (('PlanetaryInstitute', 5),),
                    'Ambas': (('PlanetaryInstitute', 2),),
                    # weak_factions: no institute in rounds 1-2 (BGG PI openings 110-127 vs 141 without, BGGO1-S10,
@@ -3031,7 +3044,6 @@ def _upgrade_target(action):
 
 
 def building_limits_scores(env, snapshot, scores):
-    from current_actions.conservation import blocked
     state, actor = snapshot['state'], snapshot.get('player')
     if actor is None or 'ActionPhase' not in state['phase']:
         return scores
@@ -3043,30 +3055,17 @@ def building_limits_scores(env, snapshot, scores):
         limited.discard('PlanetaryInstitute')
     if not limited:
         return scores
-    candidates = snapshot['candidates']
-    open_ = [i for i in range(len(candidates)) if not blocked(scores[i])]
-    if not open_:
-        return scores
-    best = max(open_, key=lambda i: scores[i][0])
-    if _upgrade_target(candidates[best]['action']) not in limited:
-        return scores
-    others = [i for i in open_ if _upgrade_target(candidates[i]['action']) not in limited]
-    if not others:
-        return scores
-    lifted = list(scores)
-    _swap(lifted, list(scores), max(others, key=lambda i: scores[i][0]), best,
-          f'{player["faction"]} does not build this (building_limits)')
-    return lifted
+    out = [i for i, c in enumerate(snapshot['candidates']) if _upgrade_target(c['action']) in limited]
+    return _block_out(scores, out, f'{player["faction"]} does not build this (building_limits)')
 
 
 # academy_kind (RESOLVED_FACTION_PARTS): the only academy kind the guide allows a faction — Itars Science
 # ("아카데미는 지식만": PG23-S01, B07-S07, SH04-S45; the QIC academy only to press Rebellion's 3 QIC, which Itars
-# values low: LF4-06, C027). When the best move builds the other kind, it swaps with the best move that does not.
+# values low: LF4-06, C027). The other kind is a hard ban (_block_out) since 12-02; order-only swap before.
 ACADEMY_ONLY = {'Itars': 'Science'}
 
 
 def academy_kind_scores(env, snapshot, scores):
-    from current_actions.conservation import blocked
     state, actor = snapshot['state'], snapshot.get('player')
     if actor is None or 'ActionPhase' not in state['phase']:
         return scores
@@ -3074,22 +3073,12 @@ def academy_kind_scores(env, snapshot, scores):
     allowed = ACADEMY_ONLY.get(player['faction'])
     if allowed is None or not _part(player, 'academy_kind'):
         return scores
-    candidates = snapshot['candidates']
 
-    def wrong(i):
-        target = candidates[i]['action'].get('to') if candidates[i]['action'].get('type') == 'Upgrade' else None
+    def wrong(action):
+        target = action.get('to') if action.get('type') == 'Upgrade' else None
         return isinstance(target, dict) and 'Academy' in target and target['Academy'] != allowed
-    open_ = [i for i in range(len(candidates)) if not blocked(scores[i])]
-    if not open_:
-        return scores
-    best = max(open_, key=lambda i: scores[i][0])
-    others = [i for i in open_ if not wrong(i)]
-    if not wrong(best) or not others:
-        return scores
-    lifted = list(scores)
-    _swap(lifted, list(scores), max(others, key=lambda i: scores[i][0]), best,
-          f'{player["faction"]} academy is {allowed} only (academy_kind)')
-    return lifted
+    out = [i for i, c in enumerate(snapshot['candidates']) if wrong(c['action'])]
+    return _block_out(scores, out, f'{player["faction"]} academy is {allowed} only (academy_kind)')
 
 
 # building_due (SOURCE_FACTION_PARTS): from the due round, while the faction has no such building, an upgrade to
@@ -6800,18 +6789,12 @@ def prune_indices(snapshot):
 
 
 def prune_scores(env, snapshot, scores):
-    from current_actions.conservation import BLOCKED, PREFIX, blocked
     out = prune_indices(snapshot)
-    if not out:
-        return scores
-    # Never empty the menu: prune_indices counts indices, not what earlier filters left live
+    # Never empty the menu (_block_out): prune_indices counts indices, not what earlier filters left live
     # (147 · 147r · 148b `No eligible continuation`, E396).
-    live = [i for i, score in enumerate(scores) if not blocked(score)]
-    if live and all(i in out for i in live):
+    lifted = _block_out(scores, out, 'prune: pruning tables (E362)')
+    if lifted is scores:
         return scores
-    lifted = list(scores)
-    for i in out:
-        lifted[i] = (BLOCKED, PREFIX+'prune: pruning tables (E362)', *scores[i][2:])
     # The prune wrapper sits outside fed_remember_scores, so the root ranking the federation-N / flip-N goals read
     # was the unpruned one: flip-48 played a pruned federated lab (fed_up_cap debate 1/1). Keep it pruned too.
     remembered = _fed_scores.get(id(snapshot))
