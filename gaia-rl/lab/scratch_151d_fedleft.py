@@ -15,7 +15,7 @@ sys.path[:0] = [str(LAB/'python'), str(LAB/'baseline-teacher-20260917'), str(LAB
 
 def bowls(p):
     pw = p['resources']['power']
-    return pw['bowl1'], pw['bowl2'], pw['bowl3']
+    return pw['bowl1'], pw['bowl2'], pw['bowl3'], pw['gaia_bowl'] + pw['gaia_forming']
 
 
 def main():
