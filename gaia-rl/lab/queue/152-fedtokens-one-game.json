@@ -1,0 +1,33 @@
+{
+ "kind": "command",
+ "note": "fed_tokens(E414, a8b5556) 한 판 관찰(사용자 12-01 「일단 한판 더 돌려. 모두 2연방이 될 때쯤 한번 보지」, 이론 단계 한 판 예외). 151d와 같은 시드 · 명령, 공장만 ..._gather3_fedprog2_fedfirst_fedtokens(151d 대비 fedfirst 메뉴 1번 자리 + fed_tokens 두 가지가 다름 — 토큰 규칙만 단독 공장은 없음). 테스트 215/215 OK(봇 턴). 판정 없음(관찰). 볼 것(정리 턴): ① 완주 ② 좌석별 연방 수 · 결성 라운드(151d 첫 연방 R4–5, 연방 7) ③ 결성 뒤 남은 토큰(그릇 1–3 · 가이아 구역 따로; 151d 0개 4/7) ④ 광석→토큰 · 소각 차단 발동 결정 수 ⑤ R4 시작 · 최종 건물 전력(151d Firaks · Itars 최종 15) ⑥ 모든 좌석이 2연방이 된 첫 행 — 사용자에게 그 프레임 리플레이(없으면 가장 가까운 행과 좌석별 연방 수) ⑦ 최종 VP · 1–3R 충전(참고). 건강: 종료 코드 0, 오류 · 타임아웃 0, 최대 결정 시간(결성 후보 미리보기 비용). 예상 ≈1–2시간, 제한 4시간.",
+ "run": [
+  "env",
+  "GAIA_ENGINE_FIXES_2=1",
+  "PYTHONPATH=python:baseline-teacher-20260917:tools",
+  "{python}",
+  "tools/teacher_ab.py",
+  "run",
+  "--teacher-a",
+  "tools/teacher-a-search4-h1-guide-r1-charge3-lf-more-vm-lf-ts-ships-menu1-all-tier-prune-fedplan-balance-formedmine-fednav-cutbad-fedspread-gather3-fedprog2-fedfirst-fedtokens-cap60-p2.json",
+  "--teacher-b",
+  "tools/teacher-a-search4-h1-guide-r1-charge3-lf-more-vm-lf-ts-ships-menu1-all-tier-prune-fedplan-balance-formedmine-fednav-cutbad-fedspread-gather3-fedprog2-fedfirst-fedtokens-cap60-p2.json",
+  "--games",
+  "1",
+  "--seeds",
+  "e362-20388@factions=Firaks,Itars,BalTaks,Xenos",
+  "--comparisons",
+  "4",
+  "--jobs",
+  "{jobs}",
+  "--fast-copy",
+  "--single",
+  "--output",
+  "runs/lab-152-fedtokens-one-game"
+ ],
+ "metrics": "runs/lab-152-fedtokens-one-game/results.json",
+ "seeds": [
+  "e362-20388@factions=Firaks,Itars,BalTaks,Xenos"
+ ],
+ "timeout_hours": 4
+}
