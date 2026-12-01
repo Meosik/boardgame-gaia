@@ -1,0 +1,33 @@
+{
+ "kind": "command",
+ "note": "fed_progress3(가중치 2) + 결성 손해 보정(8f8676d) 한 판 관찰(사용자 12-01 「그렇게 해」, 이론 단계 한 판 예외; 151b는 보정 전이라 시작 전에 뺌). 150b와 같은 시드 · 명령, 공장만 ..._gather3_fedprog2. 151c 테스트가 실패하면 이 판은 무효. 광산 비교 보장 없음. 판정 없음(관찰). 볼 것(정리 턴): ① 완주 ② 좌석별 연방 수(목표 ≥3, E406; 150b 1 · 2 · 1 · 2) · 결성 라운드 ③ R1–3 광산 수 · R4 시작 건물 전력(150b 8 · 9 · 9 · 8) ④ 4파워 타일 선택 ⑤ 최종 VP · 1–3R 충전(참고). 건강: 종료 코드 0, 오류 · 타임아웃 0, 최대 결정 시간. 예상 ≈1–2시간, 제한 4시간.",
+ "run": [
+  "env",
+  "GAIA_ENGINE_FIXES_2=1",
+  "PYTHONPATH=python:baseline-teacher-20260917:tools",
+  "{python}",
+  "tools/teacher_ab.py",
+  "run",
+  "--teacher-a",
+  "tools/teacher-a-search4-h1-guide-r1-charge3-lf-more-vm-lf-ts-ships-menu1-all-tier-prune-fedplan-balance-formedmine-fednav-cutbad-fedspread-gather3-fedprog2-cap60-p2.json",
+  "--teacher-b",
+  "tools/teacher-a-search4-h1-guide-r1-charge3-lf-more-vm-lf-ts-ships-menu1-all-tier-prune-fedplan-balance-formedmine-fednav-cutbad-fedspread-gather3-fedprog2-cap60-p2.json",
+  "--games",
+  "1",
+  "--seeds",
+  "e362-20388@factions=Firaks,Itars,BalTaks,Xenos",
+  "--comparisons",
+  "4",
+  "--jobs",
+  "{jobs}",
+  "--fast-copy",
+  "--single",
+  "--output",
+  "runs/lab-151d-fedform-one-game"
+ ],
+ "metrics": "runs/lab-151d-fedform-one-game/results.json",
+ "seeds": [
+  "e362-20388@factions=Firaks,Itars,BalTaks,Xenos"
+ ],
+ "timeout_hours": 4
+}
