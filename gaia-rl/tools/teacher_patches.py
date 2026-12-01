@@ -486,6 +486,8 @@ def federation_progress(state, player):
     # fed_plan (user 2026-11-27): a set holds at most FED_PLAN_TWO_POWER two-power buildings, so a third one in
     # a group adds nothing here (the TSx3 + mine exception is a plan fallback only, see fed_plan_goals).
     capped = _part(player, 'fed_plan')
+    if _guide.get('fed_progress3'):
+        return _federation_progress3(state, player, left, capped, float(_guide['fed_progress3']))
     best, seen = 0, set()
     for i in range(len(left)):
         if i in seen:
@@ -505,6 +507,76 @@ def federation_progress(state, player):
                     todo.append(k)
         best = max(best, group)
     return gv.to_vp(state, gv.FEDERATION_TOKEN*min(best, gv.FEDERATION_POWER)/gv.FEDERATION_POWER)
+
+
+FED_PROGRESS_GOAL = 3       # fed_progress3: federations a seat aims for (E406 PPO start gate)
+BIG_POWER_TILE = 6          # standard tech tile: planetary institute and academies have power value 4
+
+
+def _fed_threshold(player):
+    """Rulebook p.14: power value 7; Xenos with their planetary institute need 6 (faction board)."""
+    institute = any(_structure_kind(s) == 'PlanetaryInstitute' for s in player['structures'])
+    return 6 if player['faction'] == 'Xenos' and institute else 7
+
+
+def _structure_kind(structure):
+    kind = structure['kind']
+    return next(iter(kind)) if isinstance(kind, dict) else kind
+
+
+def _fed_power(player, structure):
+    """_structure_power plus the power-4 tech tile (rulebook p.13/24: every big building — the institute and both
+    academies — while the tile is not covered by an advanced tile)."""
+    active = set(player.get('tech_tiles') or ()) - set(player.get('covered_tech_tiles') or ())
+    big = _structure_kind(structure) in ('PlanetaryInstitute', 'Academy')
+    return _structure_power(structure) + int(big and BIG_POWER_TILE in active)
+
+
+def _federations_formed(player):
+    """Federation tokens held minus the ones not won by forming (terraforming level 5; Gleens institute)."""
+    tokens = len(player.get('federation_tokens') or ()) + len(player.get('gray_federation_tokens') or ())
+    tokens -= int(player['research_tracks'].get('terraforming') == 5)
+    tokens -= int(player['faction'] == 'Gleens'
+                  and any(_structure_kind(s) == 'PlanetaryInstitute' for s in player['structures']))
+    return max(0, tokens)
+
+
+def _federation_progress3(state, player, left, capped, weight):
+    """fed_progress3 (user 2026-12-01 「그걸 바꾸고 전력 가중치를 조정해보자」 → w 2, debate 1/1): progress toward
+    FED_PROGRESS_GOAL federations, not only the next one. Buildings directly adjacent to each other cannot be split
+    into two federations and a new federation may not touch an old one (rulebook p.14), so every directly adjacent
+    component counts its power only up to the threshold; the sum is capped at the federations still to form.
+    The weight is split so forming a federation stays neutral: the first share (weight 1) is the old term and is
+    paid out by the token when the federation forms; the extra (weight-1) share counts formed federations as full
+    thresholds and so is kept after forming."""
+    import guide_value as gv
+    threshold = _fed_threshold(player)
+    formed = _federations_formed(player)
+    remaining = max(0, FED_PROGRESS_GOAL - formed)
+    hexes = [str(s['hex']) for s in left]
+    total, seen = 0, set()
+    for i in range(len(left)):
+        if i in seen:
+            continue
+        group, two, todo = 0, 0, [i]
+        seen.add(i)
+        while todo:
+            j = todo.pop()
+            p = _fed_power(player, left[j])
+            if capped and p == 2:
+                two += 1
+                p = p if two <= FED_PLAN_TWO_POWER else 0
+            group += p
+            near = set(_hex_neighbors(hexes[j]))
+            for k in range(len(left)):
+                if k not in seen and hexes[k] in near:
+                    seen.add(k)
+                    todo.append(k)
+        total += min(group, threshold)
+    open_share = min(total, remaining*threshold)
+    goal_share = min(formed*threshold + total, FED_PROGRESS_GOAL*threshold)
+    charges = gv.FEDERATION_TOKEN*(open_share + (weight-1)*goal_share)/threshold
+    return gv.to_vp(state, charges)
 
 
 def _coming_mines(state, player, federated):
@@ -6785,6 +6857,15 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     satellite-cost ranking. Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread(seed, **kwargs)
     _guide['fed_gather'] = 3
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2(seed, **kwargs):
+    """Teacher factory: ..._fedspread_gather3 + fed_progress3 weight 2 (user 2026-12-01 「2 ㄱㄱ」): federation progress
+    toward three federations, per directly adjacent component up to the threshold, power-4 tile and Xenos institute
+    (_federation_progress3). Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3(seed, **kwargs)
+    _guide['fed_progress3'] = 2.0
     return teacher
 
 

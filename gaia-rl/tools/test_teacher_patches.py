@@ -1011,6 +1011,62 @@ class OpeningBudgetTests(unittest.TestCase):
         on = tp.federation_progress(state, player)
         self.assertLess(on, off)                                            # 2+2+0+1 = 5 against 7
 
+    def _fed_progress3(self, structures, weight=1.0, federated=(), **player):
+        snapshot = self._fed_plan_fixture(structures, federated=federated)
+        state = snapshot['state']
+        state['players'][0].update(player)
+        self.addCleanup(tp._guide.pop, 'fed_progress3', None)               # a new key: setUp's update would keep it
+        tp._guide['fed_progress3'] = weight
+        return tp.federation_progress(state, state['players'][0])
+
+    def test_fed_progress3_counts_every_federation_to_come_not_only_the_largest_group(self):
+        two = [('PlanetaryInstitute', '0,0'), ('Academy', '1,0'), ('Mine', '2,0'),
+               ('Academy', '8,8'), ('TradingStation', '9,8'), ('TradingStation', '10,8')]
+        self.assertAlmostEqual(self._fed_progress3(two), 2*18/1.5)           # 7 + 7 power, two tokens
+        tp._guide['fed_progress3'] = False
+        state = self._fed_plan_fixture(two)['state']
+        self.assertAlmostEqual(tp.federation_progress(state, state['players'][0]), 18/1.5)   # old term: largest only
+
+    def test_fed_progress3_caps_a_directly_adjacent_component_at_the_threshold(self):
+        # Rulebook p.14: directly adjacent buildings cannot be split into two federations.
+        cluster = [('PlanetaryInstitute', '0,0'), ('Academy', '1,0'), ('Academy', '2,0'),
+                   ('TradingStation', '3,0'), ('TradingStation', '4,0')]                # 13 power, one component
+        self.assertAlmostEqual(self._fed_progress3(cluster), 18/1.5)
+        # One hex apart (a satellite between) they are two components and may form two federations.
+        split = [('PlanetaryInstitute', '0,0'), ('Academy', '1,0'), ('Mine', '2,0'),
+                 ('Academy', '4,0'), ('TradingStation', '5,0'), ('TradingStation', '6,0')]
+        self.assertAlmostEqual(self._fed_progress3(split), 2*18/1.5)
+
+    def test_fed_progress3_power_four_tile_counts_every_big_building_until_covered(self):
+        big = [('PlanetaryInstitute', '0,0'), ('Academy', '3,3'), ('Academy', '6,6')]   # three components of 3
+        self.assertAlmostEqual(self._fed_progress3(big), 18*9/7/1.5)
+        self.assertAlmostEqual(self._fed_progress3(big, tech_tiles=[6]), 18*12/7/1.5)   # +1 on all three
+        self.assertAlmostEqual(self._fed_progress3(big, tech_tiles=[6], covered_tech_tiles=[6]), 18*9/7/1.5)
+
+    def test_fed_progress3_xenos_institute_threshold_is_six(self):
+        six = [('PlanetaryInstitute', '0,0'), ('TradingStation', '1,0'), ('Mine', '2,0')]
+        self.assertAlmostEqual(self._fed_progress3(six, faction='Xenos'), 18/1.5)
+        self.assertAlmostEqual(self._fed_progress3(six), 18*6/7/1.5)
+
+    def test_fed_progress3_weight_keeps_forming_a_federation_neutral(self):
+        seven = [('PlanetaryInstitute', '0,0'), ('Academy', '1,0'), ('Mine', '2,0')]
+        before = self._fed_progress3(seven, weight=2.0)
+        self.assertAlmostEqual(before, 2*18/1.5)
+        after = self._fed_progress3(seven, weight=2.0, federated=['0,0', '1,0', '2,0'], federation_tokens=[3])
+        self.assertAlmostEqual(before-after, 18/1.5)                        # exactly what the token pays (LF01 18)
+
+    def test_fed_progress3_stops_counting_after_the_goal(self):
+        done = dict(weight=2.0, federated=['0,0'], federation_tokens=[3, 4, 5])
+        base = self._fed_progress3([('PlanetaryInstitute', '0,0')], **done)
+        more = self._fed_progress3([('PlanetaryInstitute', '0,0'), ('Mine', '5,5')], **done)
+        self.assertAlmostEqual(base, more)
+        # Terraforming level 5 gives a token without forming: it does not count as a federation.
+        tracks = {k: 0 for k in ('terraforming', 'navigation', 'ai', 'gaia', 'economy', 'science')}
+        tracks['terraforming'] = 5
+        self.assertLess(self._fed_progress3([('PlanetaryInstitute', '0,0')], research_tracks=tracks, **done),
+                        self._fed_progress3([('PlanetaryInstitute', '0,0'), ('Mine', '5,5')],
+                                            research_tracks=tracks, **done))
+
     def test_endgame_prices_value_the_round_six_stock_at_the_final_scoring_rates(self):
         import copy
         import guide_value as gv
