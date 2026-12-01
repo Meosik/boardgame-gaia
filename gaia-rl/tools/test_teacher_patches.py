@@ -3025,6 +3025,26 @@ class OpeningBudgetTests(unittest.TestCase):
         self.assertEqual((result['index'], result['selected']), (3, 'current-choice'))
         self.assertNotIn('menu_tie', result)
 
+    def test_menu_tie_record_follows_the_final_selection(self):
+        """A stale record is dropped when the current selection is not a tie; a later replacement overwrites."""
+        plain = [{'goal': 'current-choice', 'family': 'current', 'first': 3, 'complete': True, 'value': 10.0}]
+        result = {'index': 3, 'selected': 'local-baseline', 'plans': plain, 'memory': {},
+                  'menu_tie': {'replaced': 'current-choice', 'replaced_index': 3}}
+        tp.menu_tie_break({'player': 2}, result)
+        self.assertNotIn('menu_tie', result)
+        spec = {'name': 'Geodens-new-type@-3,-1', 'family': 'ordered', 'first': 9, 'steps': ()}
+        result = {'memory': {}}
+        for normal in (3, 5):                                                          # publish_current() reset
+            plans = [{'goal': 'current-choice', 'family': 'current', 'first': normal, 'complete': True, 'value': 10.0},
+                     {'goal': 'Geodens-new-type@-3,-1', 'family': 'ordered', 'first': 9, 'complete': True,
+                      'value': 10.0, 'goal_spec': spec}]
+            result.update(index=normal, selected='current-choice', plans=plans)
+            tp.menu_tie_break({'player': 2}, result)
+            self.assertEqual(result['selected'], 'menu-tie Geodens-new-type@-3,-1')
+        self.assertEqual(result['menu_tie'], {'replaced': 'current-choice', 'replaced_index': 5})
+        tp.menu_tie_break({'player': 2}, result)                                       # final call keeps it
+        self.assertEqual(result['menu_tie']['replaced_index'], 5)
+
     def test_mine_cost_lost_fleet_terraforming_steps(self):
         # Lost Fleet p.7: Darkanians 1, SpaceGiants 2, Tinkeroids/Moweyds 3 on expensive colours else 1 (108 crash: x not in tuple).
         from economy.teacher import RING, ORE_PER_STEP

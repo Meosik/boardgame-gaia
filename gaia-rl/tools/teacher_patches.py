@@ -4937,8 +4937,10 @@ def menu_tie_break(snapshot, result):
     order, so nothing was remembered and the ability plan's second half (the colony after the institute)
     never guided the next decisions. "규칙이 제안, 롤아웃이 결정": when the rollout is indifferent the proposal
     stands — its first move is played and the plan is remembered like a winner. Exact ties only, no value
-    changes; the decision log keeps the replaced choice under `menu_tie`."""
+    changes; the decision log keeps the replaced choice of the final selection under `menu_tie`."""
     import math
+    if not str(result.get('selected', '')).startswith('menu-tie '):
+        result.pop('menu_tie', None)
     plans = [p for p in result.get('plans') or [] if p.get('complete')
              and isinstance(p.get('value'), (int, float)) and math.isfinite(p['value'])]
     if not plans:
@@ -4951,8 +4953,11 @@ def menu_tie_break(snapshot, result):
         return
     pick = tied[0]
     # publish_current() rewrites index/selected after every comparison, so this runs again on each
-    # publish and at the end (like _value_max); the first replaced choice is the one kept.
-    result.setdefault('menu_tie', {'replaced': result.get('selected'), 'replaced_index': result.get('index')})
+    # publish and at the end (like _value_max); publish_current() resets index/selected to the normal choice
+    # before each publish, so the record is rewritten for the latest replacement and dropped when the current
+    # selection is not a tie; the final call keeps the record of the published tie (it returns early on an
+    # already-replaced selection).
+    result['menu_tie'] = {'replaced': result.get('selected'), 'replaced_index': result.get('index')}
     result.update(index=pick['first'], selected=f'menu-tie {pick["goal"]}')
     memory, spec, actor = result.get('memory'), pick.get('goal_spec'), snapshot.get('player')
     # Family 'root' (federation-N / flip-N) is a single move: played, not remembered (as in preparation.search).
