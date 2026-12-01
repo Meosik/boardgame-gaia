@@ -281,5 +281,19 @@ class StopAfterSetupTests(unittest.TestCase):
         self.assertEqual(result['steps'], 3)
 
 
+class BlockedReasonsTests(unittest.TestCase):
+    def test_none(self):
+        self.assertEqual(ab._blocked_reasons(None), {})
+
+    def test_mixed(self):
+        scores = [(1.0, 'ok'), (-1e12, 'conservation blocked: building_limits Firaks Academy'),
+                  (-1e12, 'conservation blocked: building_limits Firaks Academy'),
+                  (-1e12, 'conservation blocked: prune: x')]
+        self.assertEqual(ab._blocked_reasons(scores), {'building_limits Firaks Academy': 2, 'prune: x': 1})
+
+    def test_malformed(self):
+        self.assertIsInstance(ab._blocked_reasons([None, 5]), dict)
+
+
 if __name__ == '__main__':
     unittest.main()

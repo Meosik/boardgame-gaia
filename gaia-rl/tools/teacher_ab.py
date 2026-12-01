@@ -310,7 +310,9 @@ def worker(args):
                    'selected': audit.get('selected'),
                    'stop_reason': audit.get('stop_reason'),
                    'compared': compared_plans(audit), 'menu': menu_slots(), 'menu_pool': menu_slots('_menu_pool'),
-                   'menu_dropped': menu_slots('_menu_dropped'), 'menu_forgot': audit.get('menu_forgot')})
+                   'menu_dropped': menu_slots('_menu_dropped'), 'menu_forgot': audit.get('menu_forgot'),
+                   'menu_tie': audit.get('menu_tie'),
+                   'blocked_reasons': _blocked_reasons(audit.get('scores'))})
         elif command['op'] == 'step':
             before = snapshot
             env.step(command['decision_id'], command['index'])
@@ -465,6 +467,23 @@ def _prune_blocked(snapshot):
         return None
 
 
+def _blocked_reasons(scores):
+    """Count of blocked root candidates per reason (the teacher's final scores; {} if unavailable)."""
+    try:
+        if not isinstance(scores, (list, tuple)):
+            return {}
+        prefix = 'conservation blocked: '
+        counts = {}
+        for score in scores:
+            reason = str(score[1])
+            if reason.startswith(prefix):
+                key = reason[len(prefix):][:80]
+                counts[key] = counts.get(key, 0) + 1
+        return counts
+    except Exception:
+        return {}
+
+
 def play(output, seed, teachers, a_seats, clock, stop_round=None, state=None, max_steps=None, script=None,
          seat_scripts=None, stop_after_setup=False):
     """One game. With stop_round, the game ends when round stop_round+1 starts and 'scores' are the
@@ -566,6 +585,8 @@ def play(output, seed, teachers, a_seats, clock, stop_round=None, state=None, ma
                                             'menu_pool': reply.get('menu_pool', []),
                                             'menu_dropped': reply.get('menu_dropped', []),
                                             'menu_forgot': reply.get('menu_forgot'),
+                                            'menu_tie': reply.get('menu_tie'),
+                                            'blocked_reasons': reply.get('blocked_reasons'),
                                             'candidates': len(snapshot['candidates']),
                                             'prune_blocked': _prune_blocked(snapshot)})+'\n')
                     env.step(snapshot['decision_id'], index)
