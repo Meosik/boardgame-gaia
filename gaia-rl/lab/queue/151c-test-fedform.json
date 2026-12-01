@@ -1,6 +1,6 @@
 {
  "kind": "command",
- "note": "fed_progress3 결성 손해 보정(8f8676d: 연방 안 건물의 덩어리 상한 평가 진척 − 연방 수 × 문턱을 진척으로 유지) 단위 테스트 — 봇 턴 python 불가로 lab 실행(실험 아님, 판정 없음). 건강 기준: 종료 코드 0, test_teacher_patches 전부 통과(201개, 새 test_fed_progress3_forming_* 3개 포함). 실패하면 151d는 무효. 예상 1분, 제한 0.25시간.",
+ "note": "fed_progress3 결성 손해 보정(8f8676d + 토론 1/1 수정: 연방마다 덩어리 상한 평가 진척 − 문턱의 초과분을 진척으로 유지, 문턱 미만 옛 연방이 새 초과분을 먹지 않음) 단위 테스트 — 봇 턴 python 불가로 lab 실행(실험 아님, 판정 없음). 건강 기준: 종료 코드 0, test_teacher_patches 전부 통과(202개, 새 결성 중립 테스트 4개 포함). 실패하면 151d는 무효. 예상 1분, 제한 0.25시간.",
  "run": [
   "env",
   "PYTHONPATH=python:baseline-teacher-20260917:tools",

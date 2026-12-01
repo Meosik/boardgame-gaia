@@ -1084,6 +1084,19 @@ class OpeningBudgetTests(unittest.TestCase):
                                     '4,0', '5,0', '6,0'], federation_tokens=[3, 4, 5])
         self.assertAlmostEqual(before-after, 18/1.5)
 
+    def test_fed_progress3_an_old_federation_under_the_threshold_does_not_eat_a_new_excess(self):
+        # Debate 1/1: fed_plan evaluates TS x3 + mine as 5; summed over federations it hid the new 3 · 3 · 2 excess.
+        tp._guide['fed_plan'] = True                                        # restored by setUp's cleanup
+        old = [('TradingStation', '10,10'), ('TradingStation', '11,10'), ('TradingStation', '12,10'),
+               ('Mine', '12,11')]
+        old_hexes = ['10,10', '11,10', '12,10', '12,11']
+        spread = [('PlanetaryInstitute', '0,0'), ('Academy', '2,0'), ('TradingStation', '4,0')]
+        before = self._fed_progress3(old+spread, weight=2.0, federated=old_hexes, federation_tokens=[3])
+        self.assertAlmostEqual(before, 18*23/7/1.5)                        # open 8 + goal 7+8
+        after = self._fed_progress3(old+spread, weight=2.0, federated=old_hexes+['0,0', '1,0', '2,0', '3,0', '4,0'],
+                                    federation_tokens=[3, 4])
+        self.assertAlmostEqual(before-after, 18/1.5)
+
     def test_fed_progress3_stops_counting_after_the_goal(self):
         done = dict(weight=2.0, federated=['0,0'], federation_tokens=[3, 4, 5])
         base = self._fed_progress3([('PlanetaryInstitute', '0,0')], **done)

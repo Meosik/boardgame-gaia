@@ -566,6 +566,29 @@ def _capped_components(player, structures, capped, threshold):
     return total
 
 
+def _formed_excess(player, federated, capped, threshold):
+    """Per formed federation, its evaluated progress above the threshold (debate 1/1: summed over all federations an
+    old one under the threshold, e.g. TS x3 + mine evaluated 5 with fed_plan, ate a new one's excess). A federation is
+    a connected set of federated hexes, satellites included (engine federated_hexes); federations do not touch
+    (rulebook p.14)."""
+    excess, seen = 0, set()
+    for start in federated:
+        if start in seen:
+            continue
+        part, todo = {start}, [start]
+        seen.add(start)
+        while todo:
+            for n in _hex_neighbors(todo.pop()):
+                n = str(n)
+                if n in federated and n not in seen:
+                    seen.add(n)
+                    part.add(n)
+                    todo.append(n)
+        inside = [s for s in player['structures'] if str(s['hex']) in part and _structure_power(s)]
+        excess += max(0, _capped_components(player, inside, capped, threshold) - threshold)
+    return excess
+
+
 def _federation_progress3(state, player, left, capped, weight, federated=frozenset()):
     """fed_progress3 (user 2026-12-01 「그걸 바꾸고 전력 가중치를 조정해보자」 → w 2, debate 1/1): progress toward
     FED_PROGRESS_GOAL federations, not only the next one. Buildings directly adjacent to each other cannot be split
@@ -576,7 +599,7 @@ def _federation_progress3(state, player, left, capped, weight, federated=frozens
     thresholds and so is kept after forming.
     Forming above the threshold (user 2026-12-01 「그렇게 해」, debate 1/1): separate components 3 · 3 · 2 joined by
     satellites counted 8 before forming and only the token's 7 after, so forming lost progress. The evaluated
-    progress of the federated buildings (the same per-component cap) above formed × threshold is kept as progress:
+    progress of each federation's buildings (the same per-component cap) above the threshold is kept as progress:
     3 · 3 · 2 keeps 1, a directly adjacent 8 (already counted 7) keeps 0. Read from the state, no record: buildings
     absorbed or upgraded later in a component under the threshold also count (approximation)."""
     import guide_value as gv
@@ -584,8 +607,7 @@ def _federation_progress3(state, player, left, capped, weight, federated=frozens
     formed = _federations_formed(player)
     remaining = max(0, FED_PROGRESS_GOAL - formed)
     total = _capped_components(player, left, capped, threshold)
-    inside = [s for s in player['structures'] if str(s['hex']) in federated and _structure_power(s)]
-    total += max(0, _capped_components(player, inside, capped, threshold) - formed*threshold)
+    total += _formed_excess(player, federated, capped, threshold)
     open_share = min(total, remaining*threshold)
     goal_share = min(formed*threshold + total, FED_PROGRESS_GOAL*threshold)
     charges = gv.FEDERATION_TOKEN*(open_share + (weight-1)*goal_share)/threshold
