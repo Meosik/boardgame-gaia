@@ -3856,3 +3856,76 @@ class PruneMineGaiaTests(unittest.TestCase):
     def test_opponent_owned_or_gleens_natural_unchanged(self):
         self.assertIs(self.check(1), True)
         self.assertIs(self.check(None, 'Gleens'), False)
+
+
+class FedTokensTests(unittest.TestCase):
+    """fed_tokens (user 2026-12-01, cycle 151d): the engine is a fake — FormFederation is legal from `legal_at`
+    tokens and places `sats` satellites, `reward` tokens come back with the federation token."""
+
+    class FakeEnv:
+        def __init__(self, tokens, ore, legal_at, sats, reward=0):
+            self.tokens, self.ore, self.legal_at, self.sats, self.reward = tokens, ore, legal_at, sats, reward
+
+        def actions(self):
+            out = [{'type': 'Pass', 'booster_id': 1}, {'type': 'FreeAction', 'kind': 'BurnPower', 'count': 1}]
+            out += [{'type': 'FreeAction', 'kind': 'OreToPower', 'count': n} for n in range(1, self.ore+1)]
+            if self.tokens >= self.legal_at:
+                out.append({'type': 'FormFederation', 'token': {'source': 'Supply', 'kind': 3 if self.reward else 2}})
+            return out
+
+        def snapshot_json(self):
+            return json.dumps({'decision_id': 1, 'candidates': [{'action': a} for a in self.actions()]})
+
+        def preview_state_json(self, decision_id, index):
+            assert self.actions()[index]['type'] == 'FormFederation'
+            left = self.tokens - self.sats + self.reward
+            return json.dumps({'players': [{'resources': {'power': {'bowl1': left, 'bowl2': 0, 'bowl3': 0}}}]})
+
+        def fork(self, decision_id, index):
+            assert self.actions()[index] == {'type': 'FreeAction', 'kind': 'OreToPower', 'count': 1}
+            return type(self)(self.tokens+1, self.ore-1, self.legal_at, self.sats, self.reward)
+
+    def check(self, tokens, ore, legal_at, sats, reward=0, rnd=3, flag=True):
+        env = self.FakeEnv(tokens, ore, legal_at, sats, reward)
+        state = {'round': rnd, 'players': [{
+            'faction': 'Firaks', 'structures': [{'kind': 'Mine', 'hex': f'{i},0'} for i in range(7)],
+            'resources': {'ore': ore, 'power': {'bowl1': tokens, 'bowl2': 0, 'bowl3': 0}}}]}
+        candidates = json.loads(env.snapshot_json())['candidates']
+        fake = mock.Mock()
+        fake.Environment.from_state_json = lambda *_: env
+        tp._fed_tokens_cache.clear()
+        with mock.patch.dict(tp._guide, {'fed_tokens': flag}), mock.patch.dict('sys.modules', {'gaia_rl': fake}):
+            block, keep = tp._fed_tokens_out(state, 0, candidates)
+        names = [f"{a['action'].get('kind', a['action']['type'])}{a['action'].get('count', '')}" for a in candidates]
+        return {names[i] for i in block}, {names[i] for i in keep}
+
+    def test_flag_off_changes_nothing(self):
+        self.assertEqual(self.check(4, 2, 5, 3, flag=False), (set(), set()))
+
+    def test_ore_kept_when_two_conversions_reach_a_federation_leaving_two(self):
+        self.assertEqual(self.check(4, 2, 5, 4),({'BurnPower1'}, {'OreToPower1'}))    # 6 tokens - 4 sats = 2
+
+    def test_ore_blocked_when_more_than_two_conversions_are_needed(self):
+        self.assertEqual(self.check(4, 6, 7, 5), ({'BurnPower1'}, set()))              # 3 ore needed
+
+    def test_ore_blocked_when_the_player_lacks_the_ore(self):
+        self.assertEqual(self.check(4, 1, 5, 4), ({'BurnPower1'}, set()))
+
+    def test_stops_once_a_federation_leaves_two(self):
+        self.assertEqual(self.check(6, 2, 5, 4), (set(), set()))
+
+    def test_federation_leaving_fewer_than_two_is_blocked_reward_counts(self):
+        self.assertEqual(self.check(5, 0, 5, 4), ({'BurnPower1', 'FormFederation'}, set()))
+        self.assertEqual(self.check(5, 0, 5, 4, reward=2), (set(), set()))             # 5 - 4 + 2 = 3
+
+    def test_last_round_has_no_floor(self):
+        self.assertEqual(self.check(5, 0, 5, 5, rnd=6), (set(), set()))
+
+    def test_factory_sets_fed_tokens(self):
+        name = 'guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst'
+        sentinel = object()
+        with mock.patch.dict(tp._guide), mock.patch.object(tp, name, return_value=sentinel) as base:
+            tp._guide.pop('fed_tokens', None)
+            self.assertIs(getattr(tp, name + '_fedtokens')('seed', x=1), sentinel)
+            base.assert_called_once_with('seed', x=1)
+            self.assertIs(tp._guide['fed_tokens'], True)

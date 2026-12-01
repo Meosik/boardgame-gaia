@@ -6431,6 +6431,82 @@ def _prune_convs(state, player, candidates):
     return {i for i, kind in convs.items() if kind not in allowed}
 
 
+# fed_tokens (user 2026-12-01 「광석 그리 많이 쓰지는 말고, 3파워 2토큰 추가나 부스터를 활용해야지. 소각을 최대한 하지
+# 말고」 · 「2개로 하자」; cycle 151d: extra tokens made a federation legal in 48/48 blocked turns, ore→token did in 23 but
+# E368 always pruned OreToPower). Before our first federation, building power at the threshold: a FormFederation must
+# leave FED_TOKENS_LEFT power tokens (bowls 1-3 + gaia area) once it and its reward are applied (engine preview; no
+# floor in the last round). While no such federation exists, BurnPower is blocked and OreToPower (count 1, one per
+# decision) stays when at most FED_TOKENS_ORE single conversions (engine forks) make one exist. Power action 7
+# (3 power → 2 tokens) and booster 2 (ore + 2 tokens) are ordinary candidates already.
+FED_TOKENS_LEFT = 2
+FED_TOKENS_ORE = 2
+FED_TOKENS_LAST_ROUND = 6
+_fed_tokens_cache = {}
+
+
+def _power_tokens(player):
+    power = player['resources']['power']
+    return sum(power.get(k) or 0 for k in ('bowl1', 'bowl2', 'bowl3', 'gaia_bowl', 'gaia_forming'))
+
+
+def _free_kind(action, kind, count=None):
+    return isinstance(action, dict) and action.get('type') == 'FreeAction' and action.get('kind') == kind \
+        and (count is None or action.get('count', 1) == count)
+
+
+def _passing_feds(env, actor, last):
+    """(snapshot, indices of FormFederation candidates that leave FED_TOKENS_LEFT tokens after the engine applies them)."""
+    snap = json.loads(env.snapshot_json())
+    ok = []
+    for i, c in enumerate(snap['candidates']):
+        if isinstance(c['action'], dict) and c['action'].get('type') == 'FormFederation':
+            if last or _power_tokens(json.loads(env.preview_state_json(snap['decision_id'], i))['players'][actor]) \
+                    >= FED_TOKENS_LEFT:
+                ok.append(i)
+    return snap, ok
+
+
+def _fed_tokens_out(state, actor, candidates):
+    """fed_tokens: (indices to block, OreToPower indices kept from the E368 conversion prune)."""
+    player = state['players'][actor]
+    if not _guide.get('fed_tokens') or player.get('federated_hexes') \
+            or sum(_structure_power(s) for s in player['structures']) < _fed_threshold(player):
+        return set(), set()
+    key = json.dumps(state, sort_keys=True, default=str)
+    if key in _fed_tokens_cache:
+        return _fed_tokens_cache[key]
+    if len(_fed_tokens_cache) > 64:
+        _fed_tokens_cache.clear()
+    result = (set(), set())
+    try:
+        from gaia_rl import Environment
+        last = (state.get('round') or 0) >= FED_TOKENS_LAST_ROUND
+        env = Environment.from_state_json(json.dumps(state), 2000)
+        snap, ok = _passing_feds(env, actor, last)
+        if [c['action'] for c in snap['candidates']] == [c['action'] for c in candidates]:
+            block = {i for i, c in enumerate(candidates)
+                     if isinstance(c['action'], dict) and c['action'].get('type') == 'FormFederation'} - set(ok)
+            keep = set()
+            if not ok:
+                block |= {i for i, c in enumerate(candidates) if _free_kind(c['action'], 'BurnPower')}
+                ore1 = {i for i, c in enumerate(candidates) if _free_kind(c['action'], 'OreToPower', 1)}
+                fork = env
+                for _ in range(FED_TOKENS_ORE if ore1 else 0):
+                    s = json.loads(fork.snapshot_json())
+                    js = [j for j, c in enumerate(s['candidates']) if _free_kind(c['action'], 'OreToPower', 1)]
+                    if not js:
+                        break
+                    fork = fork.fork(s['decision_id'], js[0])
+                    if _passing_feds(fork, actor, last)[1]:
+                        keep = ore1
+                        break
+            result = (block, keep)
+    except Exception:  # noqa: BLE001 — a failed engine check leaves the menu as E368 had it
+        result = (set(), set())
+    _fed_tokens_cache[key] = result
+    return result
+
+
 # cut_bad (user 2026-11-30 「그대로 빼자」, research/strategy/lf01-lf02-value-table.md §2, §4): LF02 C-grade
 # advanced tiles and the unlimited-range mine federation token. Tile 14 (2 VP per asteroid at pass) stays
 # with the Eclipse ship explored. The Lost Fleet 7th advanced tile (LostFleetAdvanced choice) is checked too.
@@ -6601,8 +6677,11 @@ def prune_indices(snapshot):
     for members, out in families.values():
         if members - out:
             blocked |= out
+    fed_block, ore_keep = _fed_tokens_out(state, actor, candidates)
+    if fed_block and len(blocked | fed_block) < len(candidates):
+        blocked |= fed_block
     if _guide.get('prune_convs', True):
-        convs = _prune_convs(state, player, candidates)
+        convs = _prune_convs(state, player, candidates) - ore_keep
         if len(blocked | convs) < len(candidates):
             blocked |= convs
     return blocked
@@ -6913,6 +6992,15 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     federation takes menu slot 1 (plan_menu_goals). Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2(seed, **kwargs)
     _guide['fed_first_slot'] = True
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens(seed, **kwargs):
+    """Teacher factory: ..._fedprog2_fedfirst + fed_tokens (user 2026-12-01, cycle 151d): before our first federation
+    no burning while no federation leaves 2 tokens, ore→token up to 2 when it makes one, federations leave 2 tokens
+    (not in the last round). Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst(seed, **kwargs)
+    _guide['fed_tokens'] = True
     return teacher
 
 
