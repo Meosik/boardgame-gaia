@@ -3863,7 +3863,8 @@ class FedTokensTests(unittest.TestCase):
     tokens and places `sats` satellites, `reward` tokens come back with the federation token."""
 
     class FakeEnv:
-        def __init__(self, tokens, ore, legal_at, sats, reward=0, fed_sats=0):
+        def __init__(self, tokens, ore, legal_at, sats, reward=0, fed_sats=0, plain=False):
+            self.plain = plain
             self.tokens, self.ore, self.legal_at, self.sats, self.reward = tokens, ore, legal_at, sats, reward
             self.fed_sats = fed_sats
 
@@ -3873,6 +3874,8 @@ class FedTokensTests(unittest.TestCase):
             if self.tokens >= self.legal_at:
                 fed = {'type': 'FormFederation', 'token': {'source': 'Supply', 'kind': 3 if self.reward else 2}}
                 if self.fed_sats:
+                    if self.plain:    # an unpruned federation with `sats` satellites besides the pruned one
+                        out.append(dict(fed))
                     fed.update({'hexes': ['0,0', '1,0'], 'satellite_hexes': [f'{k},5' for k in range(self.fed_sats)]})
                 out.append(fed)
             return out
@@ -3881,16 +3884,19 @@ class FedTokensTests(unittest.TestCase):
             return json.dumps({'decision_id': 1, 'candidates': [{'action': a} for a in self.actions()]})
 
         def preview_state_json(self, decision_id, index):
-            assert self.actions()[index]['type'] == 'FormFederation'
-            left = self.tokens - self.sats + self.reward
+            a = self.actions()[index]
+            assert a['type'] == 'FormFederation'
+            left = self.tokens - len(a.get('satellite_hexes', [None]*self.sats)) + self.reward
             return json.dumps({'players': [{'resources': {'power': {'bowl1': left, 'bowl2': 0, 'bowl3': 0}}}]})
 
         def fork(self, decision_id, index):
             assert self.actions()[index] == {'type': 'FreeAction', 'kind': 'OreToPower', 'count': 1}
-            return type(self)(self.tokens+1, self.ore-1, self.legal_at, self.sats, self.reward, self.fed_sats)
+            return type(self)(self.tokens+1, self.ore-1, self.legal_at, self.sats, self.reward, self.fed_sats,
+                              self.plain)
 
-    def check(self, tokens, ore, legal_at, sats, reward=0, rnd=3, flag=True, fed_sats=0, state_patch=None):
-        env = self.FakeEnv(tokens, ore, legal_at, sats, reward, fed_sats)
+    def check(self, tokens, ore, legal_at, sats, reward=0, rnd=3, flag=True, fed_sats=0, state_patch=None,
+              plain=False):
+        env = self.FakeEnv(tokens, ore, legal_at, sats, reward, fed_sats, plain)
         state = {'round': rnd, 'players': [{
             'faction': 'Firaks', 'structures': [{'kind': 'Mine', 'hex': f'{i},0'} for i in range(7)],
             'resources': {'ore': ore, 'power': {'bowl1': tokens, 'bowl2': 0, 'bowl3': 0}}}]}
@@ -3925,8 +3931,15 @@ class FedTokensTests(unittest.TestCase):
         self.assertEqual(self.check(5, 0, 5, 4, reward=2), (set(), set()))             # 5 - 4 + 2 = 3
 
     def test_federation_cut_by_prune_does_not_count(self):
-        # F5 (4+ satellites before round 6) drops the federation from the menu, so it is no way out of the block
-        self.assertEqual(self.check(6, 2, 5, 4, fed_sats=4), ({'BurnPower1', 'FormFederation'}, set()))
+        # F5 (4+ satellites before round 6) drops the 4-satellite federation (6-4=2 left) while a 5-satellite one
+        # (6-5=1 left) stays on the menu, so nothing passes; one ore makes the 5-satellite one leave 2
+        self.assertEqual(self.check(6, 0, 5, 5, fed_sats=4, plain=True), ({'BurnPower1', 'FormFederation'}, set()))
+        self.assertEqual(self.check(6, 1, 5, 5, fed_sats=4, plain=True),
+                         ({'BurnPower1', 'FormFederation'}, {'OreToPower1'}))
+
+    def test_federation_pruned_alone_is_restored_and_counts(self):
+        # the menu restores a family it would empty (prune_indices), so a lone F5 federation stays and passes
+        self.assertEqual(self.check(6, 2, 5, 4, fed_sats=4), (set(), set()))
 
     def test_power_tile_counts_toward_threshold(self):
         # 3 mines + institute = 3 + 3 = 6 < 7; the power-4 tile makes the institute 4, so 7 and the rule engages

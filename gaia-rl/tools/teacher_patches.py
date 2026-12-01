@@ -6456,11 +6456,18 @@ def _free_kind(action, kind, count=None):
 
 def _menu_fed_out(state, player, candidates):
     """FormFederation indices the menu filters drop anyway: _prune_feds (F1/F2/F5) and, with cut_bad, the bad supply token."""
-    out = set(_prune_feds(state, player, candidates))
+    # Mirrors prune_indices: a family whose members would all be dropped is restored, so no drop then.
+    feds = {i for i, c in enumerate(candidates)
+            if isinstance(c['action'], dict) and c['action'].get('type') == 'FormFederation'}
+    pruned = set(_prune_feds(state, player, candidates))
+    out = pruned if feds - pruned else set()
     if _guide.get('cut_bad'):
-        out |= {i for i, c in enumerate(candidates) if isinstance(c['action'], dict) and c['action'].get('type') == 'FormFederation'
-                and isinstance(c['action'].get('token'), dict) and c['action']['token'].get('source') == 'Supply'
-                and c['action']['token'].get('kind') == BAD_FED_TOKEN}
+        rest = feds - pruned
+        bad = {i for i in rest if isinstance(candidates[i]['action'].get('token'), dict)
+               and candidates[i]['action']['token'].get('source') == 'Supply'
+               and candidates[i]['action']['token'].get('kind') == BAD_FED_TOKEN}
+        if rest - bad:
+            out |= bad
     return out
 
 
