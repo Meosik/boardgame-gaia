@@ -3863,14 +3863,18 @@ class FedTokensTests(unittest.TestCase):
     tokens and places `sats` satellites, `reward` tokens come back with the federation token."""
 
     class FakeEnv:
-        def __init__(self, tokens, ore, legal_at, sats, reward=0):
+        def __init__(self, tokens, ore, legal_at, sats, reward=0, fed_sats=0):
             self.tokens, self.ore, self.legal_at, self.sats, self.reward = tokens, ore, legal_at, sats, reward
+            self.fed_sats = fed_sats
 
         def actions(self):
             out = [{'type': 'Pass', 'booster_id': 1}, {'type': 'FreeAction', 'kind': 'BurnPower', 'count': 1}]
             out += [{'type': 'FreeAction', 'kind': 'OreToPower', 'count': n} for n in range(1, self.ore+1)]
             if self.tokens >= self.legal_at:
-                out.append({'type': 'FormFederation', 'token': {'source': 'Supply', 'kind': 3 if self.reward else 2}})
+                fed = {'type': 'FormFederation', 'token': {'source': 'Supply', 'kind': 3 if self.reward else 2}}
+                if self.fed_sats:
+                    fed.update({'hexes': ['0,0', '1,0'], 'satellite_hexes': [f'{k},5' for k in range(self.fed_sats)]})
+                out.append(fed)
             return out
 
         def snapshot_json(self):
@@ -3883,13 +3887,15 @@ class FedTokensTests(unittest.TestCase):
 
         def fork(self, decision_id, index):
             assert self.actions()[index] == {'type': 'FreeAction', 'kind': 'OreToPower', 'count': 1}
-            return type(self)(self.tokens+1, self.ore-1, self.legal_at, self.sats, self.reward)
+            return type(self)(self.tokens+1, self.ore-1, self.legal_at, self.sats, self.reward, self.fed_sats)
 
-    def check(self, tokens, ore, legal_at, sats, reward=0, rnd=3, flag=True):
-        env = self.FakeEnv(tokens, ore, legal_at, sats, reward)
+    def check(self, tokens, ore, legal_at, sats, reward=0, rnd=3, flag=True, fed_sats=0, state_patch=None):
+        env = self.FakeEnv(tokens, ore, legal_at, sats, reward, fed_sats)
         state = {'round': rnd, 'players': [{
             'faction': 'Firaks', 'structures': [{'kind': 'Mine', 'hex': f'{i},0'} for i in range(7)],
             'resources': {'ore': ore, 'power': {'bowl1': tokens, 'bowl2': 0, 'bowl3': 0}}}]}
+        if state_patch:
+            state['players'][0].update(state_patch)
         candidates = json.loads(env.snapshot_json())['candidates']
         fake = mock.Mock()
         fake.Environment.from_state_json = lambda *_: env
@@ -3917,6 +3923,17 @@ class FedTokensTests(unittest.TestCase):
     def test_federation_leaving_fewer_than_two_is_blocked_reward_counts(self):
         self.assertEqual(self.check(5, 0, 5, 4), ({'BurnPower1', 'FormFederation'}, set()))
         self.assertEqual(self.check(5, 0, 5, 4, reward=2), (set(), set()))             # 5 - 4 + 2 = 3
+
+    def test_federation_cut_by_prune_does_not_count(self):
+        # F5 (4+ satellites before round 6) drops the federation from the menu, so it is no way out of the block
+        self.assertEqual(self.check(6, 2, 5, 4, fed_sats=4), ({'BurnPower1', 'FormFederation'}, set()))
+
+    def test_power_tile_counts_toward_threshold(self):
+        # 3 mines + institute = 3 + 3 = 6 < 7; the power-4 tile makes the institute 4, so 7 and the rule engages
+        structures = [{'kind': 'Mine', 'hex': f'{i},0'} for i in range(3)] + [{'kind': 'PlanetaryInstitute', 'hex': '9,0'}]
+        self.assertEqual(self.check(5, 0, 5, 4, state_patch={'structures': structures}), (set(), set()))
+        self.assertEqual(self.check(5, 0, 5, 4, state_patch={'structures': structures, 'tech_tiles': [tp.BIG_POWER_TILE]}),
+                         ({'BurnPower1', 'FormFederation'}, set()))
 
     def test_last_round_has_no_floor(self):
         self.assertEqual(self.check(5, 0, 5, 5, rnd=6), (set(), set()))

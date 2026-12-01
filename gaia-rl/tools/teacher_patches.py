@@ -6454,11 +6454,25 @@ def _free_kind(action, kind, count=None):
         and (count is None or action.get('count', 1) == count)
 
 
-def _passing_feds(env, actor, last):
-    """(snapshot, indices of FormFederation candidates that leave FED_TOKENS_LEFT tokens after the engine applies them)."""
+def _menu_fed_out(state, player, candidates):
+    """FormFederation indices the menu filters drop anyway: _prune_feds (F1/F2/F5) and, with cut_bad, the bad supply token."""
+    out = set(_prune_feds(state, player, candidates))
+    if _guide.get('cut_bad'):
+        out |= {i for i, c in enumerate(candidates) if isinstance(c['action'], dict) and c['action'].get('type') == 'FormFederation'
+                and isinstance(c['action'].get('token'), dict) and c['action']['token'].get('source') == 'Supply'
+                and c['action']['token'].get('kind') == BAD_FED_TOKEN}
+    return out
+
+
+def _passing_feds(env, actor, last, state):
+    """(snapshot, indices of FormFederation candidates that leave FED_TOKENS_LEFT tokens after the engine applies them
+    and survive the menu filters; Codex debate 2026-12-01: a pruned federation is no way out of the block)."""
     snap = json.loads(env.snapshot_json())
+    drop = _menu_fed_out(state, state['players'][actor], snap['candidates'])
     ok = []
     for i, c in enumerate(snap['candidates']):
+        if i in drop:
+            continue
         if isinstance(c['action'], dict) and c['action'].get('type') == 'FormFederation':
             if last or _power_tokens(json.loads(env.preview_state_json(snap['decision_id'], i))['players'][actor]) \
                     >= FED_TOKENS_LEFT:
@@ -6470,7 +6484,7 @@ def _fed_tokens_out(state, actor, candidates):
     """fed_tokens: (indices to block, OreToPower indices kept from the E368 conversion prune)."""
     player = state['players'][actor]
     if not _guide.get('fed_tokens') or player.get('federated_hexes') \
-            or sum(_structure_power(s) for s in player['structures']) < _fed_threshold(player):
+            or sum(_fed_power(player, s) for s in player['structures']) < _fed_threshold(player):
         return set(), set()
     key = json.dumps(state, sort_keys=True, default=str)
     if key in _fed_tokens_cache:
@@ -6482,7 +6496,7 @@ def _fed_tokens_out(state, actor, candidates):
         from gaia_rl import Environment
         last = (state.get('round') or 0) >= FED_TOKENS_LAST_ROUND
         env = Environment.from_state_json(json.dumps(state), 2000)
-        snap, ok = _passing_feds(env, actor, last)
+        snap, ok = _passing_feds(env, actor, last, state)
         if [c['action'] for c in snap['candidates']] == [c['action'] for c in candidates]:
             block = {i for i, c in enumerate(candidates)
                      if isinstance(c['action'], dict) and c['action'].get('type') == 'FormFederation'} - set(ok)
@@ -6497,7 +6511,9 @@ def _fed_tokens_out(state, actor, candidates):
                     if not js:
                         break
                     fork = fork.fork(s['decision_id'], js[0])
-                    if _passing_feds(fork, actor, last)[1]:
+                    # the original state is right for the fork: OreToPower changes neither structures nor round,
+                    # which is all the menu filters read (Codex debate 2026-12-01)
+                    if _passing_feds(fork, actor, last, state)[1]:
                         keep = ore1
                         break
             result = (block, keep)
