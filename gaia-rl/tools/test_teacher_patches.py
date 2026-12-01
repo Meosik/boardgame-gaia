@@ -2657,6 +2657,43 @@ class OpeningBudgetTests(unittest.TestCase):
                 self.assertEqual(len(tp._menu_front), expected, first)
                 self.assertEqual(menu[0].name, 'colony@3,0')
 
+    def test_plan_menu_fed_first_slot_puts_the_legal_first_federation_in_front(self):
+        """fed_first_slot: before our first federation the legal one takes slot 1; order only."""
+        from four_factions.preparation import Goal
+        state = self.track_plan_state()
+        state['round_tiles'] = [{'condition': 'BuildMineOnGaia', 'vp_per_unit': 3}]*6
+        state['board']['hexes']['3,0'] = {**state['board']['hexes']['3,0'],
+                                          'planet': {'planet_type': 'Gaia', 'owner': None, 'is_gaia_formed': False}}
+        snapshot = {'player': 0, 'state': state, 'candidates': []}
+        goals = [Goal('colony@3,0', 'colony', '3,0'), Goal('Science@0,0', 'upgrade', '0,0', 'Science')]
+        fed = Goal('federation-7', 'root', first=7)
+        tp._guide['plan_menu'] = True
+        self.addCleanup(tp._guide.pop, 'fed_first_slot', None)
+        self.addCleanup(tp._guide.pop, 'menu_first', None)
+        with mock.patch.object(tp, 'track_plan_goals', return_value=[]), \
+                mock.patch.object(tp, 'fed_compare_goal', return_value=fed) as fed_mock, \
+                mock.patch.object(tp, 'token_compare_goal', return_value=None):
+            menu = tp.plan_menu_goals(snapshot, goals)                                   # a) part off
+            self.assertEqual(menu[0].name, 'colony@3,0')
+            slots_off = len(tp._menu_slots)
+            tp._guide['fed_first_slot'] = True
+            menu = tp.plan_menu_goals(snapshot, goals)                                   # b) on, no federation yet
+            self.assertEqual(menu[0].name, 'federation-7')
+            self.assertEqual(len(tp._menu_slots), slots_off)
+            self.assertIn('colony@3,0', [g.name for g in menu])
+            tp._guide['menu_first'] = 1                                                  # c) one slot
+            menu = tp.plan_menu_goals(snapshot, goals)
+            self.assertEqual(menu[0].name, 'federation-7')
+            self.assertEqual(len(tp._menu_slots), 1)
+            del tp._guide['menu_first']
+            state['players'][0]['federated_hexes'] = ['0,0']                             # d) already federated
+            menu = tp.plan_menu_goals(snapshot, goals)
+            self.assertEqual(menu[0].name, 'colony@3,0')
+            del state['players'][0]['federated_hexes']
+            fed_mock.return_value = None                                                 # e) no legal federation
+            menu = tp.plan_menu_goals(snapshot, goals)
+            self.assertEqual(menu[0].name, 'colony@3,0')
+
     def test_install_plan_menu_spreads_the_front_over_the_three_task_lists(self):
         """E82 (ㄱ): search compares control, goals[0], roots[0], paired[0], goals[1], ... — in 102 the menu's second
         slot entered at position 3 (federation ×2–23 per faction) and the third never (four comparisons). The front
@@ -3790,6 +3827,15 @@ class FedGatherTests(unittest.TestCase):
             self.assertIs(getattr(tp, name + '_gather3')('seed', x=1), sentinel)
             base.assert_called_once_with('seed', x=1)
             self.assertEqual(tp._guide['fed_gather'], 3)
+
+    def test_factory_sets_fed_first_slot(self):
+        name = 'guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2'
+        sentinel = object()
+        with mock.patch.dict(tp._guide), mock.patch.object(tp, name, return_value=sentinel) as base:
+            tp._guide.pop('fed_first_slot', None)
+            self.assertIs(getattr(tp, name + '_fedfirst')('seed', x=1), sentinel)
+            base.assert_called_once_with('seed', x=1)
+            self.assertIs(tp._guide['fed_first_slot'], True)
 
 
 class PruneMineGaiaTests(unittest.TestCase):

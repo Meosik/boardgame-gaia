@@ -4920,6 +4920,10 @@ def plan_menu_goals(snapshot, goals):
             pick = next((g for g in pool if g not in front and _menu_family(snapshot, g) == family), None)
         if pick is not None:
             front.append(pick)
+    # fed_first_slot (user 2026-12-01 「첫 연방은 3R 전이 좋겠는데」, 151d: a legal first federation was not compared in
+    # 11/17 turns): before our first federation the legal one takes slot 1. Order only; the rollout judges.
+    if _guide.get('fed_first_slot') and not player.get('federated_hexes') and fed_now is not None and fed_now in pool:
+        front = [fed_now] + [g for g in front if g is not fed_now][:max(0, _guide.get('menu_first', MENU_FIRST) - 1)]
     _menu_front.update(id(g) for g in front)
     _menu_slots.extend(front)
     # Debate 2026-10-22 (Codex): the front alone cannot tell "never generated" from "generated, behind the third
@@ -6901,6 +6905,14 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     (_federation_progress3). Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3(seed, **kwargs)
     _guide['fed_progress3'] = 2.0
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst(seed, **kwargs):
+    """Teacher factory: ..._gather3_fedprog2 + fed_first_slot (user 2026-12-01): before our first federation a legal
+    federation takes menu slot 1 (plan_menu_goals). Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2(seed, **kwargs)
+    _guide['fed_first_slot'] = True
     return teacher
 
 
