@@ -3789,6 +3789,94 @@ class FedSpreadTests(unittest.TestCase):
             self.assertIs(tp._guide['fed_spread'], True)
 
 
+class FedUpCapTests(unittest.TestCase):
+    """fed_up_cap (user 2026-12-01, E419): federated upgrades only TradingStation→ResearchLab, at most 2 per game."""
+
+    def setUp(self):
+        self.saved = dict(tp._guide)
+        self.addCleanup(lambda: (tp._guide.clear(), tp._guide.update(self.saved)))
+        self.addCleanup(tp._fed_up_used.clear)
+        tp._guide['fed_up_cap'] = 2
+        tp._fed_up_used.clear()
+
+    @staticmethod
+    def snap(actions, federated=('0,0', '1,0', '2,0'), **kinds):
+        kinds = kinds or {'0,0': 'TradingStation', '1,0': 'Mine', '2,0': 'TradingStation', '5,5': 'TradingStation'}
+        player = {'faction': 'Taklons', 'federated_hexes': list(federated),
+                  'structures': [{'hex': h, 'kind': k} for h, k in kinds.items()]}
+        return {'state': {'phase': {'ActionPhase': {}}, 'players': [player]}, 'player': 0,
+                'candidates': [{'action': a} for a in actions]}
+
+    @staticmethod
+    def up(coord, to):
+        return {'type': 'Upgrade', 'coord': coord, 'to': to}
+
+    def out(self, snap):
+        return tp._fed_up_out(snap['state'], 0, snap['candidates'])
+
+    def test_only_trading_station_to_lab_inside(self):
+        acts = [self.up('0,0', 'ResearchLab'), self.up('0,0', 'PlanetaryInstitute'), self.up('1,0', {'TradingStation': {}}),
+                {'type': 'RebellionFreeTradingStation', 'coord': '1,0'}, {'type': 'TwilightFreeResearchLab', 'coord': '2,0'},
+                self.up('5,5', 'PlanetaryInstitute'), {'type': 'Build', 'coord': '9,9'}]
+        self.assertEqual(self.out(self.snap(acts)), {1, 2, 3})
+
+    def test_cap_reached_blocks_inside_labs(self):
+        acts = [self.up('0,0', 'ResearchLab'), self.up('5,5', 'ResearchLab')]
+        tp._fed_up_used['0'] = 1
+        self.assertEqual(self.out(self.snap(acts)), set())
+        tp._fed_up_used['0'] = 2
+        self.assertEqual(self.out(self.snap(acts)), {0})
+        tp._fed_up_used['1'] = 0     # another seat's count does not open ours
+        self.assertEqual(self.out(self.snap(acts)), {0})
+
+    def test_off_or_no_federation(self):
+        acts = [self.up('0,0', 'PlanetaryInstitute')]
+        self.assertEqual(self.out(self.snap(acts, federated=())), set())
+        tp._guide.pop('fed_up_cap')
+        self.assertEqual(self.out(self.snap(acts)), set())
+
+    def test_prune_indices_never_empties_menu(self):
+        snap = self.snap([self.up('0,0', 'PlanetaryInstitute')])
+        with mock.patch.object(tp, '_prune_mine', lambda *a: None), \
+                mock.patch.object(tp, '_prune_power_tf', lambda *a: None), \
+                mock.patch.object(tp, '_prune_feds', lambda *a: set()), \
+                mock.patch.object(tp, '_prune_convs', lambda *a: set()), \
+                mock.patch.object(tp, '_prune_tile', lambda *a: None), \
+                mock.patch.object(tp, '_fed_tokens_out', lambda *a: (set(), set())):
+            self.assertEqual(tp.prune_indices(snap), set())
+            snap['candidates'].append({'action': {'type': 'Pass'}})
+            self.assertEqual(tp.prune_indices(snap), {0})
+
+    def test_observe_counts_played_inside_labs_and_search_loads_them(self):
+        from four_factions.timed import TimedPreparationTeacher
+        import four_factions.preparation as p
+        seen = []
+        with mock.patch.object(TimedPreparationTeacher, 'observe', lambda self, b, i, a: None), \
+                mock.patch.object(p, 'search', lambda env, snapshot, memory, publish, **k: seen.append(dict(tp._fed_up_used))):
+            tp.install_fed_up_cap()
+            teacher = TimedPreparationTeacher.__new__(TimedPreparationTeacher)
+            teacher.memory = {}
+            snap = self.snap([self.up('0,0', 'ResearchLab'), self.up('5,5', 'ResearchLab'), self.up('2,0', 'Academy')])
+            for index in (0, 1, 2, 0):
+                teacher.observe(snap, index, snap)
+            self.assertEqual(teacher.memory['_fed_up'], {'0': 2})
+            p.search(None, snap, teacher.memory, None)
+            self.assertEqual(seen, [{'0': 2}])
+            self.assertTrue(p.search._fed_up)
+
+    def test_factory_sets_cap(self):
+        name = ('guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_'
+                'fedspread_gather3_fedprog2_fedfirst_fedtokens')
+        sentinel = object()
+        with mock.patch.dict(tp._guide), mock.patch.object(tp, name, return_value=sentinel) as base, \
+                mock.patch.object(tp, 'install_fed_up_cap') as install:
+            tp._guide.pop('fed_up_cap', None)
+            self.assertIs(getattr(tp, name + '_fedup2')('seed', x=1), sentinel)
+            base.assert_called_once_with('seed', x=1)
+            install.assert_called_once_with()
+            self.assertEqual(tp._guide['fed_up_cap'], 2)
+
+
 class FedGatherTests(unittest.TestCase):
     """fed_gather (user 2026-11-30, N=3): a mine far from our buildings outside federations is dropped when a near one remains."""
 

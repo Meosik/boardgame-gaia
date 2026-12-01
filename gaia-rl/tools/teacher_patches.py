@@ -6634,6 +6634,90 @@ def _fed_gather_out(state, player, candidates, reach, pre=frozenset()):
     return members, (members - near if near else set())
 
 
+_fed_up_used = {}    # str(seat) -> federated TradingStation→ResearchLab upgrades so far (fed_up_cap; from the memory)
+
+
+def _fed_up_target(action):
+    """(coord, target kind) of an upgrade-like action, or None (fed_up_cap; not the building_limits _upgrade_target)."""
+    if not isinstance(action, dict) or not action.get('coord'):
+        return None
+    kind = action.get('type')
+    if kind == 'Upgrade':
+        to = action.get('to')
+        return str(action['coord']), (next(iter(to)) if isinstance(to, dict) else to)
+    if kind == 'RebellionFreeTradingStation':
+        return str(action['coord']), 'TradingStation'
+    if kind == 'TwilightFreeResearchLab':
+        return str(action['coord']), 'ResearchLab'
+    return None
+
+
+def _structure_kinds(player):
+    return {str(s['hex']): (next(iter(s['kind'])) if isinstance(s['kind'], dict) else s['kind'])
+            for s in player.get('structures') or []}
+
+
+def _fed_inside_lab(player, action):
+    """True when the action upgrades a federated TradingStation to a ResearchLab."""
+    target = _fed_up_target(action)
+    federated = {str(h) for h in player.get('federated_hexes') or []}
+    return (target is not None and target[0] in federated and target[1] == 'ResearchLab'
+            and _structure_kinds(player).get(target[0]) == 'TradingStation')
+
+
+def _fed_up_out(state, actor, candidates):
+    """fed_up_cap (user 2026-12-01 「연방 업그레이드는 교역소 > 연구소만 허용. 너무 많이도 안돼 … 전체 2번. 2번까지 하라는게
+    아닌거 알지?」): once we have a federation, a federated building may only be upgraded TradingStation→ResearchLab, and
+    only while fewer than _guide['fed_up_cap'] such upgrades were played this game (a ceiling, not a target; counted by
+    the observe hook, install_fed_up_cap). Not restored as a family: only the whole-menu guard in prune_indices."""
+    cap = _guide.get('fed_up_cap')
+    if cap is None:
+        return set()
+    player = state['players'][actor]
+    federated = {str(h) for h in player.get('federated_hexes') or []}
+    if not federated:
+        return set()
+    room = _fed_up_used.get(str(actor), 0) < cap
+    out = set()
+    for i, c in enumerate(candidates):
+        target = _fed_up_target(c['action'])
+        if target is not None and target[0] in federated and not (room and _fed_inside_lab(player, c['action'])):
+            out.add(i)
+    return out
+
+
+def install_fed_up_cap():
+    """Count federated TradingStation→ResearchLab upgrades actually played (TimedPreparationTeacher.observe → memory
+    '_fed_up', which the search request carries) and load the count for prune_indices at each search."""
+    from four_factions.timed import TimedPreparationTeacher
+    import four_factions.preparation as p
+    inner_observe = TimedPreparationTeacher.observe
+    if not getattr(inner_observe, '_fed_up', False):
+        def observe(self, before, index, after):
+            actor = before.get('player')
+            if actor is not None and 0 <= index < len(before.get('candidates') or ()):
+                player = before['state']['players'][actor]
+                if _fed_inside_lab(player, before['candidates'][index]['action']):
+                    counts = self.memory.setdefault('_fed_up', {})
+                    counts[str(actor)] = counts.get(str(actor), 0) + 1
+            return inner_observe(self, before, index, after)
+        observe._fed_up = True
+        observe.__wrapped__ = inner_observe
+        TimedPreparationTeacher.observe = observe
+    inner_search = p.search
+    if not getattr(inner_search, '_fed_up', False):
+        def search(env, snapshot, memory, publish, *args, **kwargs):
+            _fed_up_used.clear()
+            _fed_up_used.update((memory or {}).get('_fed_up') or {})
+            return inner_search(env, snapshot, memory, publish, *args, **kwargs)
+        for name, value in vars(inner_search).items():
+            if name.startswith('_') and isinstance(value, bool):
+                setattr(search, name, value)
+        search._fed_up = True
+        search.__wrapped__ = inner_search
+        p.search = search
+
+
 def prune_indices(snapshot):
     """Candidate indices the pruning tables block in this snapshot (pure; also used by teacher_ab's
     decision log). A family left empty by the filter is restored whole; blocked conversions are not
@@ -6703,6 +6787,9 @@ def prune_indices(snapshot):
     fed_block, ore_keep = _fed_tokens_out(state, actor, candidates)
     if fed_block and len(blocked | fed_block) < len(candidates):
         blocked |= fed_block
+    up_block = _fed_up_out(state, actor, candidates)
+    if up_block and len(blocked | up_block) < len(candidates):
+        blocked |= up_block
     if _guide.get('prune_convs', True):
         convs = _prune_convs(state, player, candidates) - ore_keep
         if len(blocked | convs) < len(candidates):
@@ -7024,6 +7111,16 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     (not in the last round). Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst(seed, **kwargs)
     _guide['fed_tokens'] = True
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2(seed, **kwargs):
+    """Teacher factory: ..._fedfirst_fedtokens + fed_up_cap 2 (user 2026-12-01, E419): after our first federation a
+    federated building is only upgraded TradingStation→ResearchLab, at most twice per game (_fed_up_out). Not in the
+    base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens(seed, **kwargs)
+    install_fed_up_cap()
+    _guide['fed_up_cap'] = 2
     return teacher
 
 
