@@ -1055,6 +1055,35 @@ class OpeningBudgetTests(unittest.TestCase):
         after = self._fed_progress3(seven, weight=2.0, federated=['0,0', '1,0', '2,0'], federation_tokens=[3])
         self.assertAlmostEqual(before-after, 18/1.5)                        # exactly what the token pays (LF01 18)
 
+    def test_fed_progress3_forming_above_the_threshold_from_separate_components_stays_neutral(self):
+        # Debate 1/1: 3 · 3 · 2 one hex apart, joined by satellites, counted 8 and lost 1 when formed.
+        spread = [('PlanetaryInstitute', '0,0'), ('Academy', '2,0'), ('TradingStation', '4,0')]
+        before = self._fed_progress3(spread, weight=2.0)
+        self.assertAlmostEqual(before, 18*16/7/1.5)
+        after = self._fed_progress3(spread, weight=2.0, federated=['0,0', '1,0', '2,0', '3,0', '4,0'],
+                                    federation_tokens=[3])
+        self.assertAlmostEqual(before-after, 18/1.5)                        # exactly the token
+
+    def test_fed_progress3_forming_a_directly_adjacent_eight_keeps_no_bonus(self):
+        # Already counted 7 before forming, so nothing above the threshold is kept (debate 1/1).
+        eight = [('PlanetaryInstitute', '0,0'), ('Academy', '1,0'), ('TradingStation', '2,0')]
+        before = self._fed_progress3(eight, weight=2.0)
+        self.assertAlmostEqual(before, 18*14/7/1.5)
+        after = self._fed_progress3(eight, weight=2.0, federated=['0,0', '1,0', '2,0'], federation_tokens=[3])
+        self.assertAlmostEqual(before-after, 18/1.5)
+
+    def test_fed_progress3_forming_the_last_federation_at_the_goal_cap_stays_neutral(self):
+        old = [('PlanetaryInstitute', '10,10'), ('Academy', '11,10'), ('Mine', '12,10'),
+               ('Academy', '-5,-5'), ('Mine', '-4,-5'), ('TradingStation', '-3,-5'), ('Mine', '-2,-5')]
+        new = [('TradingStation', '0,0'), ('Mine', '1,0'), ('TradingStation', '3,0'), ('Mine', '4,0'),
+               ('TradingStation', '6,0')]                                    # 3 · 3 · 2, remaining cap 7
+        old_hexes = ['10,10', '11,10', '12,10', '-5,-5', '-4,-5', '-3,-5', '-2,-5']
+        before = self._fed_progress3(old+new, weight=2.0, federated=old_hexes, federation_tokens=[3, 4])
+        self.assertAlmostEqual(before, 18*28/7/1.5)
+        after = self._fed_progress3(old+new, weight=2.0, federated=old_hexes+['0,0', '1,0', '2,0', '3,0',
+                                    '4,0', '5,0', '6,0'], federation_tokens=[3, 4, 5])
+        self.assertAlmostEqual(before-after, 18/1.5)
+
     def test_fed_progress3_stops_counting_after_the_goal(self):
         done = dict(weight=2.0, federated=['0,0'], federation_tokens=[3, 4, 5])
         base = self._fed_progress3([('PlanetaryInstitute', '0,0')], **done)

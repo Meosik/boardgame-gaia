@@ -487,7 +487,7 @@ def federation_progress(state, player):
     # a group adds nothing here (the TSx3 + mine exception is a plan fallback only, see fed_plan_goals).
     capped = _part(player, 'fed_plan')
     if _guide.get('fed_progress3'):
-        return _federation_progress3(state, player, left, capped, float(_guide['fed_progress3']))
+        return _federation_progress3(state, player, left, capped, float(_guide['fed_progress3']), federated)
     best, seen = 0, set()
     for i in range(len(left)):
         if i in seen:
@@ -541,38 +541,51 @@ def _federations_formed(player):
     return max(0, tokens)
 
 
-def _federation_progress3(state, player, left, capped, weight):
-    """fed_progress3 (user 2026-12-01 「그걸 바꾸고 전력 가중치를 조정해보자」 → w 2, debate 1/1): progress toward
-    FED_PROGRESS_GOAL federations, not only the next one. Buildings directly adjacent to each other cannot be split
-    into two federations and a new federation may not touch an old one (rulebook p.14), so every directly adjacent
-    component counts its power only up to the threshold; the sum is capped at the federations still to form.
-    The weight is split so forming a federation stays neutral: the first share (weight 1) is the old term and is
-    paid out by the token when the federation forms; the extra (weight-1) share counts formed federations as full
-    thresholds and so is kept after forming."""
-    import guide_value as gv
-    threshold = _fed_threshold(player)
-    formed = _federations_formed(player)
-    remaining = max(0, FED_PROGRESS_GOAL - formed)
-    hexes = [str(s['hex']) for s in left]
+def _capped_components(player, structures, capped, threshold):
+    """Sum over directly adjacent components of their power, each counted up to the threshold."""
+    hexes = [str(s['hex']) for s in structures]
     total, seen = 0, set()
-    for i in range(len(left)):
+    for i in range(len(structures)):
         if i in seen:
             continue
         group, two, todo = 0, 0, [i]
         seen.add(i)
         while todo:
             j = todo.pop()
-            p = _fed_power(player, left[j])
+            p = _fed_power(player, structures[j])
             if capped and p == 2:
                 two += 1
                 p = p if two <= FED_PLAN_TWO_POWER else 0
             group += p
             near = set(_hex_neighbors(hexes[j]))
-            for k in range(len(left)):
+            for k in range(len(structures)):
                 if k not in seen and hexes[k] in near:
                     seen.add(k)
                     todo.append(k)
         total += min(group, threshold)
+    return total
+
+
+def _federation_progress3(state, player, left, capped, weight, federated=frozenset()):
+    """fed_progress3 (user 2026-12-01 「그걸 바꾸고 전력 가중치를 조정해보자」 → w 2, debate 1/1): progress toward
+    FED_PROGRESS_GOAL federations, not only the next one. Buildings directly adjacent to each other cannot be split
+    into two federations and a new federation may not touch an old one (rulebook p.14), so every directly adjacent
+    component counts its power only up to the threshold; the sum is capped at the federations still to form.
+    The weight is split so forming a federation stays neutral: the first share (weight 1) is the old term and is
+    paid out by the token when the federation forms; the extra (weight-1) share counts formed federations as full
+    thresholds and so is kept after forming.
+    Forming above the threshold (user 2026-12-01 「그렇게 해」, debate 1/1): separate components 3 · 3 · 2 joined by
+    satellites counted 8 before forming and only the token's 7 after, so forming lost progress. The evaluated
+    progress of the federated buildings (the same per-component cap) above formed × threshold is kept as progress:
+    3 · 3 · 2 keeps 1, a directly adjacent 8 (already counted 7) keeps 0. Read from the state, no record: buildings
+    absorbed or upgraded later in a component under the threshold also count (approximation)."""
+    import guide_value as gv
+    threshold = _fed_threshold(player)
+    formed = _federations_formed(player)
+    remaining = max(0, FED_PROGRESS_GOAL - formed)
+    total = _capped_components(player, left, capped, threshold)
+    inside = [s for s in player['structures'] if str(s['hex']) in federated and _structure_power(s)]
+    total += max(0, _capped_components(player, inside, capped, threshold) - formed*threshold)
     open_share = min(total, remaining*threshold)
     goal_share = min(formed*threshold + total, FED_PROGRESS_GOAL*threshold)
     charges = gv.FEDERATION_TOKEN*(open_share + (weight-1)*goal_share)/threshold
