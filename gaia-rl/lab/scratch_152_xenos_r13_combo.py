@@ -133,4 +133,5 @@ def main():
         print('  ', k, combo)
 
 
-main()
+if __name__ == '__main__':
+    main()
