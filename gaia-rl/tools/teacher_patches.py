@@ -6688,9 +6688,8 @@ def _fed_up_out(state, actor, candidates):
 
 def install_fed_up_cap():
     """Count federated TradingStation→ResearchLab upgrades actually played (TimedPreparationTeacher.observe → memory
-    '_fed_up', which the search request carries) and load the count for prune_indices at each search."""
+    '_fed_up') and load the count for prune_indices when each decision's choose starts."""
     from four_factions.timed import TimedPreparationTeacher
-    import four_factions.preparation as p
     inner_observe = TimedPreparationTeacher.observe
     if not getattr(inner_observe, '_fed_up', False):
         def observe(self, before, index, after):
@@ -6704,18 +6703,21 @@ def install_fed_up_cap():
         observe._fed_up = True
         observe.__wrapped__ = inner_observe
         TimedPreparationTeacher.observe = observe
-    inner_search = p.search
-    if not getattr(inner_search, '_fed_up', False):
-        def search(env, snapshot, memory, publish, *args, **kwargs):
+    # Loaded at choose, outside everything that ranks the root: parallel_search (installed after the factory) ranks
+    # and caches the root in _prefetch before the search proper (debate 1/1). Forked comparison workers keep the
+    # count from the pool's fork, so only rollouts may see a stale (lower) count; the root menu does not.
+    inner_choose = TimedPreparationTeacher.choose
+    if not getattr(inner_choose, '_fed_up', False):
+        def choose(self, snapshot):
             _fed_up_used.clear()
-            _fed_up_used.update((memory or {}).get('_fed_up') or {})
-            return inner_search(env, snapshot, memory, publish, *args, **kwargs)
-        for name, value in vars(inner_search).items():
+            _fed_up_used.update((getattr(self, 'memory', None) or {}).get('_fed_up') or {})
+            return inner_choose(self, snapshot)
+        for name, value in vars(inner_choose).items():
             if name.startswith('_') and isinstance(value, bool):
-                setattr(search, name, value)
-        search._fed_up = True
-        search.__wrapped__ = inner_search
-        p.search = search
+                setattr(choose, name, value)
+        choose._fed_up = True
+        choose.__wrapped__ = inner_choose
+        TimedPreparationTeacher.choose = choose
 
 
 def prune_indices(snapshot):
@@ -6810,6 +6812,11 @@ def prune_scores(env, snapshot, scores):
     lifted = list(scores)
     for i in out:
         lifted[i] = (BLOCKED, PREFIX+'prune: pruning tables (E362)', *scores[i][2:])
+    # The prune wrapper sits outside fed_remember_scores, so the root ranking the federation-N / flip-N goals read
+    # was the unpruned one: flip-48 played a pruned federated lab (fed_up_cap debate 1/1). Keep it pruned too.
+    remembered = _fed_scores.get(id(snapshot))
+    if remembered is not None and len(remembered) == len(lifted):
+        _fed_scores[id(snapshot)] = [lifted[i] if i in out else s for i, s in enumerate(remembered)]
     return lifted
 
 

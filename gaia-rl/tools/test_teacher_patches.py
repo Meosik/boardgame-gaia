@@ -3847,12 +3847,13 @@ class FedUpCapTests(unittest.TestCase):
             snap['candidates'].append({'action': {'type': 'Pass'}})
             self.assertEqual(tp.prune_indices(snap), {0})
 
-    def test_observe_counts_played_inside_labs_and_search_loads_them(self):
+    def test_observe_counts_played_inside_labs_and_choose_loads_them(self):
+        # Loaded at choose, before parallel_search's _prefetch ranks the root (debate 1/1; real parallel=2 path checked
+        # by lab/scratch_fedup_parallel_check.py).
         from four_factions.timed import TimedPreparationTeacher
-        import four_factions.preparation as p
         seen = []
         with mock.patch.object(TimedPreparationTeacher, 'observe', lambda self, b, i, a: None), \
-                mock.patch.object(p, 'search', lambda env, snapshot, memory, publish, **k: seen.append(dict(tp._fed_up_used))):
+                mock.patch.object(TimedPreparationTeacher, 'choose', lambda self, s: seen.append(dict(tp._fed_up_used))):
             tp.install_fed_up_cap()
             teacher = TimedPreparationTeacher.__new__(TimedPreparationTeacher)
             teacher.memory = {}
@@ -3860,9 +3861,24 @@ class FedUpCapTests(unittest.TestCase):
             for index in (0, 1, 2, 0):
                 teacher.observe(snap, index, snap)
             self.assertEqual(teacher.memory['_fed_up'], {'0': 2})
-            p.search(None, snap, teacher.memory, None)
+            tp._fed_up_used['3'] = 9      # a stale count from an earlier decision is replaced
+            teacher.choose(snap)
             self.assertEqual(seen, [{'0': 2}])
-            self.assertTrue(p.search._fed_up)
+            self.assertTrue(TimedPreparationTeacher.choose._fed_up)
+
+    def test_prune_scores_also_prunes_the_remembered_root_ranking(self):
+        # flip-N / federation-N goals read _fed_scores; the prune wrapper sits outside fed_remember (debate 1/1).
+        snap = self.snap([self.up('0,0', 'PlanetaryInstitute'), {'type': 'Pass'}])
+        scores = [(9.0, 'pi'), (1.0, 'pass')]
+        tp._fed_scores.clear()
+        self.addCleanup(tp._fed_scores.clear)
+        tp._fed_scores[id(snap)] = scores
+        with mock.patch.object(tp, 'prune_indices', lambda s: {0}):
+            lifted = tp.prune_scores(None, snap, scores)
+        from current_actions.conservation import blocked
+        self.assertTrue(blocked(lifted[0]))
+        self.assertTrue(blocked(tp._fed_scores[id(snap)][0]))
+        self.assertEqual(tp._fed_scores[id(snap)][1], (1.0, 'pass'))
 
     def test_factory_sets_cap(self):
         name = ('guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_'
