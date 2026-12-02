@@ -3039,37 +3039,37 @@ def gaia4_first_scores(env, snapshot, scores):
     return lifted
 
 
-def _gaia4_plan_cost(snapshot, goal, cost):
-    """gaia4_first: a plan's Gaia research knowledge less 4 per lab / academy tile still to come (E444: the tiles
-    advance Gaia too, so the knowledge cost counted every level)."""
+def _gaia4_plan_costs(snapshot, goal, cost):
+    """gaia4_first: the plan's cost by each route to its Gaia level — direct research first, then 1, 2 lab / academy
+    tiles (E444: the tiles advance Gaia too), each tile 4 knowledge less with the upgrades that bring it paid for
+    (debate 1/1: the Gaia plan itself has no upgrade step; the chain from the highest building held, a trading station
+    first when none). Debate 2/2: the routes are checked apart, so direct research stays when building is short."""
     state = snapshot['state']
     player = state['players'][snapshot['player']]
     if not gaia4_first_on(state, player) or not cost.get('knowledge'):
-        return cost
+        return [cost]
     steps = goal.steps if goal.family == 'ordered' else (goal,)
     levels = [s.level for s in steps if getattr(s, 'family', None) == 'research' and s.target == 'GaiaProject'
               and getattr(s, 'level', None)]
     if not levels:
-        return cost
+        return [cost]
     pending = max(0, max(levels) - player['research_tracks'].get('gaia', 0))
-    tiles = min(pending, _gaia4_tiles_left(player))
-    if not tiles:
-        return cost
-    # Codex debate 1/1 12-02: a tile is only discounted with the upgrades that bring it paid for (the Gaia plan
-    # itself has no upgrade step) — the chain from the highest building held, a trading station first when none.
     kinds = {_structure_kind(s) for s in player.get('structures', ())}
     start = 2 if 'ResearchLab' in kinds else 1 if 'TradingStation' in kinds else 0
-    owed, got = [], 0
-    for kind in _GAIA4_CHAIN[start:]:
-        if got == tiles:
-            break
-        owed.append(kind)
-        got += kind != 'TradingStation'
-    total = {**cost, 'knowledge': max(0, cost['knowledge'] - 4*tiles)}
-    for kind in owed:
-        for key, n in _GAIA4_UPGRADE_COST[kind].items():
-            total[key] = total.get(key, 0) + n
-    return total
+    costs = [cost]
+    for tiles in range(1, min(pending, _gaia4_tiles_left(player)) + 1):
+        owed, got = [], 0
+        for kind in _GAIA4_CHAIN[start:]:
+            if got == tiles:
+                break
+            owed.append(kind)
+            got += kind != 'TradingStation'
+        total = {**cost, 'knowledge': max(0, cost['knowledge'] - 4*tiles)}
+        for kind in owed:
+            for key, n in _GAIA4_UPGRADE_COST[kind].items():
+                total[key] = total.get(key, 0) + n
+        costs.append(total)
+    return costs
 
 
 # Upgrade costs (rulebook p.11: trading station 2 ore 6 credits — 3 with a neighbour, not counted —, lab 3 ore 5 credits,
@@ -4929,7 +4929,12 @@ def plan_affordable(snapshot, goal):
     state = snapshot['state']
     player = state['players'][snapshot['player']]
     budget = _plan_budget(state, player)
-    cost = _gaia4_plan_cost(snapshot, goal, _plan_cost(snapshot, goal))
+    # gaia4_first: direct research and each tile route checked apart, any one affordable keeps the plan (debate 2/2)
+    return any(_cost_affordable(player, budget, cost)
+               for cost in _gaia4_plan_costs(snapshot, goal, _plan_cost(snapshot, goal)))
+
+
+def _cost_affordable(player, budget, cost):
     if not _part(player, 'mj01'):
         return all(budget.get(key, 0) >= n for key, n in cost.items())
     # mj01 (codex review 10-25 ①): a shortfall the free power conversions cover is affordable — rulebook free actions

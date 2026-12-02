@@ -2103,15 +2103,35 @@ class OpeningBudgetTests(unittest.TestCase):
                   'structures': [{'kind': 'ResearchLab', 'hex': '0,0'}], 'resources': {}}
         snapshot = {'player': 0, 'state': {'round': 1, 'phase': {'ActionPhase': {}}, 'players': [player]}}
         goal = Goal('research-gaia-4', 'research', target='GaiaProject', level=4)
-        # the academy tile left, its upgrade paid in the cost (Codex debate 1/1)
-        self.assertEqual(tp._gaia4_plan_cost(snapshot, goal, {'knowledge': 8}), {'knowledge': 4, 'ore': 6, 'credits': 6})
+        # direct research first, then the academy tile with its upgrade paid (Codex debate 1/1, 2/2)
+        self.assertEqual(tp._gaia4_plan_costs(snapshot, goal, {'knowledge': 8}),
+                         [{'knowledge': 8}, {'knowledge': 4, 'ore': 6, 'credits': 6}])
         player['structures'] = [{'kind': 'TradingStation', 'hex': '0,0'}]
-        self.assertEqual(tp._gaia4_plan_cost(snapshot, goal, {'knowledge': 8}), {'knowledge': 0, 'ore': 9, 'credits': 11})
+        self.assertEqual(tp._gaia4_plan_costs(snapshot, goal, {'knowledge': 8}),
+                         [{'knowledge': 8}, {'knowledge': 4, 'ore': 3, 'credits': 5},
+                          {'knowledge': 0, 'ore': 9, 'credits': 11}])
         player['research_tracks']['gaia'] = 3                                       # one tile enough: the lab only
-        self.assertEqual(tp._gaia4_plan_cost(snapshot, goal, {'knowledge': 4}), {'knowledge': 0, 'ore': 3, 'credits': 5})
+        self.assertEqual(tp._gaia4_plan_costs(snapshot, goal, {'knowledge': 4}),
+                         [{'knowledge': 4}, {'knowledge': 0, 'ore': 3, 'credits': 5}])
         player['research_tracks']['gaia'] = 2
         player['structures'] = [{'kind': 'Academy', 'hex': '0,0'}]
-        self.assertEqual(tp._gaia4_plan_cost(snapshot, goal, {'knowledge': 8}), {'knowledge': 8})
+        self.assertEqual(tp._gaia4_plan_costs(snapshot, goal, {'knowledge': 8}), [{'knowledge': 8}])
+
+    def test_gaia4_first_direct_research_stays_when_building_is_short(self):
+        # Codex debate 2/2: lab held, Gaia 2, 8 knowledge, no ore or credits — research to 4 directly is affordable
+        # even though the academy-tile route is not.
+        from four_factions.preparation import Goal
+        tp._guide.update(byfaction=True, faction_guide=True)
+        player = {'faction': 'BalTaks', 'research_tracks': {'gaia': 2},
+                  'structures': [{'kind': 'ResearchLab', 'hex': '0,0'}],
+                  'resources': {'power': {'bowl1': 0, 'bowl2': 0, 'bowl3': 0}}}
+        snapshot = {'player': 0, 'state': {'round': 1, 'phase': {'ActionPhase': {}}, 'players': [player]}}
+        goal = Goal('research-gaia-4', 'research', target='GaiaProject', level=4)
+        budget = {'knowledge': 8, 'ore': 0, 'credits': 0, 'qic': 0}
+        costs = tp._gaia4_plan_costs(snapshot, goal, {'knowledge': 8})
+        self.assertTrue(tp._cost_affordable(player, budget, costs[0]))
+        self.assertFalse(tp._cost_affordable(player, budget, costs[1]))
+        self.assertTrue(any(tp._cost_affordable(player, budget, c) for c in costs))
 
     def test_building_limits_block_every_limited_upgrade(self):
         from current_actions.conservation import BLOCKED, blocked
