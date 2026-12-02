@@ -2144,6 +2144,76 @@ class OpeningBudgetTests(unittest.TestCase):
         player['structures'] = [{'kind': 'Academy', 'hex': '0,0'}]
         self.assertEqual(tp._gaia4_plan_costs(snapshot, goal, {'knowledge': 8}), [{'knowledge': 8}])
 
+    def test_gaia4_first_eclipse_boost_bans_and_leads_on_gaia(self):
+        from current_actions.conservation import blocked
+        tp._guide.update(byfaction=True, faction_guide=True)
+        player = {'faction': 'BalTaks', 'research_tracks': {'gaia': 2}, 'structures': [], 'resources': {}}
+        state = {'round': 1, 'phase': {'ActionPhase': {}}, 'players': [player]}
+        actions = [{'type': 'Build', 'coord': '2,0'},
+                   {'type': 'EclipseResearchBoost', 'track': 'Terraforming'},
+                   {'type': 'EclipseResearchBoost', 'track': 'Science'},
+                   {'type': 'EclipseResearchBoost', 'track': 'GaiaProject'}]
+        snapshot = {'player': 0, 'state': state, 'candidates': [{'action': a} for a in actions]}
+        scores = [(9.0, 'm'), (8.0, 't'), (7.0, 's'), (1.0, 'g')]
+        lifted = tp.gaia4_first_scores(None, snapshot, scores)
+        self.assertEqual([blocked(s) for s in lifted], [False, True, True, False])
+        self.assertGreater(lifted[3][0], lifted[0][0])
+        self.assertIn('Eclipse research action', lifted[3][1])
+        only = {**snapshot, 'candidates': snapshot['candidates'][:3]}               # no Gaia boost: only Terraforming out
+        lifted = tp.gaia4_first_scores(None, only, scores[:3])
+        self.assertEqual([blocked(s) for s in lifted], [False, True, False])
+
+    def test_gaia4_first_eclipse_boost_and_ore_lead(self):
+        tp._guide.update(byfaction=True, faction_guide=True)
+        res = {'ore': 3, 'credits': 6, 'power': {'bowl3': 4}}
+        player = {'faction': 'BalTaks', 'research_tracks': {'gaia': 2},
+                  'structures': [{'kind': 'ResearchLab', 'hex': '0,0'}], 'resources': res}
+        state = {'round': 1, 'phase': {'ActionPhase': {}}, 'players': [player]}
+        actions = [{'type': 'Build', 'coord': '2,0'},
+                   {'type': 'PowerAction', 'id': 3, 'coord': None},
+                   {'type': 'EclipseResearchBoost', 'track': 'GaiaProject'}]
+        snapshot = {'player': 0, 'state': state, 'candidates': [{'action': a} for a in actions]}
+        scores = [(9.0, 'm'), (1.0, 'pa'), (0.5, 'eb')]
+        lifted = tp.gaia4_first_scores(None, snapshot, scores)
+        self.assertGreater(lifted[2][0], lifted[1][0])                             # no ordinary Gaia research: boost leads
+        self.assertGreater(lifted[2][0], lifted[0][0])
+        actions.append({'type': 'ResearchAdvance', 'track': 'GaiaProject'})
+        snapshot['candidates'] = [{'action': a} for a in actions]
+        scores = scores + [(0.2, 'r')]
+        lifted = tp.gaia4_first_scores(None, snapshot, scores)
+        self.assertGreater(lifted[1][0], lifted[0][0])                             # bowl III 4: ore power action leads
+        self.assertLess(lifted[2][0], lifted[1][0])
+        res['power']['bowl3'] = 7
+        lifted = tp.gaia4_first_scores(None, snapshot, scores)
+        self.assertGreater(lifted[2][0], lifted[1][0])                             # 7 power: the boost leads
+        self.assertGreater(lifted[2][0], lifted[0][0])
+
+    def test_gaia4_first_plan_cost_has_the_eclipse_variant(self):
+        from four_factions.preparation import Goal
+        tp._guide.update(byfaction=True, faction_guide=True)
+        player = {'faction': 'BalTaks', 'research_tracks': {'gaia': 2}, 'structures': [], 'resources': {},
+                  'explored_ships': [tp.ECLIPSE_SHIP]}
+        state = {'round': 1, 'phase': {'ActionPhase': {}}, 'players': [player], 'used_spaceship_actions': {}}
+        snapshot = {'player': 0, 'state': state}
+        goal = Goal('research-gaia-4', 'research', target='GaiaProject', level=4)
+        self.assertIn({'knowledge': 6, 'power': 3}, tp._gaia4_plan_costs(snapshot, goal, {'knowledge': 8}))
+        state['used_spaceship_actions'] = {tp.ECLIPSE_RESEARCH_ACTION: 1}
+        self.assertFalse(any('power' in c for c in tp._gaia4_plan_costs(snapshot, goal, {'knowledge': 8})))
+        state['used_spaceship_actions'] = {}
+        player['explored_ships'] = []
+        self.assertFalse(any('power' in c for c in tp._gaia4_plan_costs(snapshot, goal, {'knowledge': 8})))
+
+    def test_cost_affordable_reserves_the_power_of_the_eclipse_action(self):
+        tp._guide['mj01'] = True                           # restored by setUp's cleanup
+        player = {'faction': 'BalTaks', 'resources': {'power': {'bowl1': 0, 'bowl2': 0, 'bowl3': 3}}}
+        cost = {'knowledge': 2, 'power': 3}
+        budget = {'knowledge': 2, 'ore': 0, 'credits': 0, 'qic': 0}
+        self.assertTrue(tp._cost_affordable(player, budget, cost))
+        player['resources']['power']['bowl3'] = 2
+        self.assertFalse(tp._cost_affordable(player, budget, cost))
+        player['resources']['power']['bowl3'] = 3
+        self.assertFalse(tp._cost_affordable(player, {**budget, 'knowledge': 1}, cost))   # the power is reserved
+
     def test_track_first_blocks_off_target_research_and_tiles(self):
         from current_actions.conservation import blocked
         tp._guide.update(byfaction=True, faction_guide=True)

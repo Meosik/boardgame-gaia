@@ -3001,7 +3001,11 @@ def _lead_tracks(snapshot, scores, wanted, why):
 # (153 row32: bowl III 3 → burn 1 → 4 power → 2 ore, E446) — order only, and PowerToOre is blocked only when 2+ ore
 # are missing (the power action gives 2 ore for 4 power, the conversion 1 for 3; with 1 missing the conversion suffices).
 # No ore lead when the next lab / academy cannot be paid in credits this round (E457).
+# The Eclipse ship action (3 power + 2 knowledge → one research step; user 2026-12-02 「3파워 2지식 연구 올리기도 있는데
+# 활용 생각 없었지?」, E456/E458) leads when legal on Gaia, the other tracks' boosts are banned, and the plan costs count
+# it; only once the ship is entered.
 GAIA4_FIRST_LAST_ROUND = 2
+ECLIPSE_RESEARCH_ACTION = 8     # id in state['used_spaceship_actions']
 GAIA4_FIRST_FACTIONS = ('BalTaks',)
 _GAIA4_ORE = (('ResearchLab', 6, 6), ('TradingStation', 3, 5))   # holding this: (building, ore, credits) of the next upgrade
 
@@ -3055,14 +3059,18 @@ def gaia4_first_scores(env, snapshot, scores):
     for group in groups.values():
         if any(_tile_track(state, act[i].get('tech_tile_choice')) == 'GaiaProject' for i in group):
             out |= {i for i in group if _tile_track(state, act[i].get('tech_tile_choice')) != 'GaiaProject'}
+    boosts = {i for i, a in enumerate(act) if a.get('type') == 'EclipseResearchBoost'}
+    gaia_boost = any(act[i].get('track') == 'GaiaProject' for i in boosts)
+    out |= {i for i in boosts if act[i].get('track') == 'Terraforming'
+            or (gaia_boost and act[i].get('track') != 'GaiaProject')}
     lifted = _block_out(scores, out, 'BalTaks Gaia 4 first (gaia4_first)')
-    short = _gaia4_ore_short(player)
-    if not short:
-        return lifted
     live = [i for i in range(len(act)) if not blocked(lifted[i])]
-    ore_pa = [i for i in live if act[i].get('type') == 'PowerAction' and act[i].get('id') in POWER_ACTION_ORE]
-    lead, why = ore_pa, 'ore power action'
-    if not ore_pa and env is not None and not set(POWER_ACTION_ORE) & set(state.get('used_power_actions') or ()):
+    boost = [i for i in live if i in boosts and act[i].get('track') == 'GaiaProject']
+    short = _gaia4_ore_short(player)
+    lead, why = [], 'ore power action'
+    if short:
+        lead = [i for i in live if act[i].get('type') == 'PowerAction' and act[i].get('id') in POWER_ACTION_ORE]
+    if short and not lead and env is not None and not set(POWER_ACTION_ORE) & set(state.get('used_power_actions') or ()):
         burns = sorted((act[i].get('count', 1), i) for i in live if _free_kind(act[i], 'BurnPower'))
         for count, i in burns:
             after = json.loads(env.fork(snapshot['decision_id'], i).snapshot_json())
@@ -3071,11 +3079,15 @@ def gaia4_first_scores(env, snapshot, scores):
                                                     for c in after['candidates']):
                 lead, why = [i], f'burn {count} for the ore power action'
                 break
-    if not lead:
+    if not boost and not lead:
         return lifted
-    if short > 1:
+    if lead and short > 1:
         lifted = _block_out(lifted, [i for i in live if _free_kind(act[i], 'PowerToOre')],
                             'BalTaks ore from the power action (gaia4_first)')
+    ordinary = any(i in research and act[i].get('track') == 'GaiaProject' for i in live)
+    bowl3 = (player['resources'].get('power') or {}).get('bowl3', 0)
+    if boost and not (lead and ordinary and bowl3 < 7):     # 3 + 4 power: not enough for both
+        lead, why = boost, 'Eclipse research action (3 power + 2 knowledge)'
     top = max(s[0] for s in lifted if not blocked(s))
     i = lead[0]
     if lifted[i][0] < top:
@@ -3088,7 +3100,9 @@ def _gaia4_plan_costs(snapshot, goal, cost):
     """gaia4_first: the plan's cost by each route to its Gaia level — direct research first, then 1, 2 lab / academy
     tiles (E444: the tiles advance Gaia too), each tile 4 knowledge less with the upgrades that bring it paid for
     (debate 1/1: the Gaia plan itself has no upgrade step; the chain from the highest building held, a trading station
-    first when none). Debate 2/2: the routes are checked apart, so direct research stays when building is short."""
+    first when none). Debate 2/2: the routes are checked apart, so direct research stays when building is short.
+    With the Eclipse ship entered and its research action unused, each route also has a variant with one ordinary
+    Gaia research replaced by the action (knowledge - 2, power + 3), appended after the others."""
     state = snapshot['state']
     player = state['players'][snapshot['player']]
     if not gaia4_first_on(state, player) or not cost.get('knowledge'):
@@ -3102,6 +3116,7 @@ def _gaia4_plan_costs(snapshot, goal, cost):
     kinds = {_structure_kind(s) for s in player.get('structures', ())}
     start = 2 if 'ResearchLab' in kinds else 1 if 'TradingStation' in kinds else 0
     costs = [cost]
+    routes = [(cost, 0)]
     for tiles in range(1, min(pending, _gaia4_tiles_left(player)) + 1):
         owed, got = [], 0
         for kind in _GAIA4_CHAIN[start:]:
@@ -3114,6 +3129,12 @@ def _gaia4_plan_costs(snapshot, goal, cost):
             for key, n in _GAIA4_UPGRADE_COST[kind].items():
                 total[key] = total.get(key, 0) + n
         costs.append(total)
+        routes.append((total, tiles))
+    if (ECLIPSE_SHIP in (player.get('explored_ships') or ())
+            and ECLIPSE_RESEARCH_ACTION not in (state.get('used_spaceship_actions') or ())):
+        for total, tiles in routes:
+            if pending - tiles >= 1 and total.get('knowledge', 0) >= 4:
+                costs.append({**total, 'knowledge': total['knowledge'] - 2, 'power': total.get('power', 0) + 3})
     return costs
 
 
@@ -4981,6 +5002,15 @@ def plan_affordable(snapshot, goal):
 
 
 def _cost_affordable(player, budget, cost):
+    reserved = cost.get('power', 0)
+    if reserved:    # gaia4_first Eclipse research action: power paid from bowl III + half of bowl II (+ Brainstone) first
+        cost = {key: n for key, n in cost.items() if key != 'power'}
+        res_power = player['resources']['power']
+        have = res_power['bowl3'] + res_power['bowl2']//2
+        if res_power.get('brainstone') == 'Area3':
+            have += 3
+        if have < reserved:
+            return False
     if not _part(player, 'mj01'):
         return all(budget.get(key, 0) >= n for key, n in cost.items())
     # mj01 (codex review 10-25 ①): a shortfall the free power conversions cover is affordable — rulebook free actions
@@ -4990,7 +5020,9 @@ def _cost_affordable(player, budget, cost):
     power = player['resources']['power']
     tokens = power['bowl3'] + power['bowl2']//2
     brainstone = 3 if power.get('brainstone') == 'Area3' else 0
-    short = {key: n - budget.get(key, 0) for key, n in cost.items() if n > budget.get(key, 0)}
+    used = min(reserved, tokens)
+    tokens, brainstone = tokens - used, brainstone - (reserved - used)
+    short ={key: n - budget.get(key, 0) for key, n in cost.items() if n > budget.get(key, 0)}
     if any(key not in POWER_CONVERSION for key in short):
         return False
     if player['faction'] == 'Nevlas':
