@@ -2117,6 +2117,34 @@ class OpeningBudgetTests(unittest.TestCase):
         player['structures'] = [{'kind': 'Academy', 'hex': '0,0'}]
         self.assertEqual(tp._gaia4_plan_costs(snapshot, goal, {'knowledge': 8}), [{'knowledge': 8}])
 
+    def test_track_first_blocks_off_target_research_and_tiles(self):
+        from current_actions.conservation import blocked
+        tp._guide.update(byfaction=True, faction_guide=True)
+        player = {'faction': 'Gleens', 'research_tracks': {'navigation': 1}, 'structures': []}
+        state = {'round': 1, 'phase': {'ActionPhase': {}}, 'players': [player]}
+        tile = lambda track: {'kind': 'Standard', 'tile': 7, 'advance_track': track, 'bonus_build_coord': None}
+        actions = [{'type': 'ResearchAdvance', 'track': 'Navigation'},
+                   {'type': 'ResearchAdvance', 'track': 'Economy'},
+                   {'type': 'Upgrade', 'coord': '0,0', 'to': 'ResearchLab', 'tech_tile_choice': tile('Economy')},
+                   {'type': 'Upgrade', 'coord': '0,0', 'to': 'ResearchLab', 'tech_tile_choice': tile('Navigation')},
+                   {'type': 'Build', 'coord': '2,0'}]
+        snapshot = {'player': 0, 'state': state, 'candidates': [{'action': a} for a in actions]}
+        scores = [(1.0, 'n'), (9.0, 'e'), (8.0, 'te'), (2.0, 'tn'), (5.0, 'm')]
+        lifted = tp.track_first_scores(None, snapshot, scores)
+        self.assertEqual([blocked(s) for s in lifted], [False, True, True, False, False])
+        self.assertIn('track_first', lifted[1][1])
+        only = {**snapshot, 'candidates': snapshot['candidates'][1:]}                # target research not offered
+        self.assertEqual([blocked(s) for s in tp.track_first_scores(None, only, scores[1:])],
+                         [False, True, False, False])
+        state['round'] = 3
+        self.assertIs(tp.track_first_scores(None, snapshot, scores), scores)       # rounds 1-2 only
+        state['round'] = 1
+        player['research_tracks']['navigation'] = 2
+        self.assertIs(tp.track_first_scores(None, snapshot, scores), scores)       # target met
+        player['research_tracks']['navigation'] = 1
+        player['faction'] = 'Terrans'
+        self.assertIs(tp.track_first_scores(None, snapshot, scores), scores)       # no round target
+
     def test_gaia4_first_direct_research_stays_when_building_is_short(self):
         # Codex debate 2/2: lab held, Gaia 2, 8 knowledge, no ore or credits — research to 4 directly is affordable
         # even though the academy-tile route is not.

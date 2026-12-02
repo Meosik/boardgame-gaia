@@ -2887,11 +2887,9 @@ def rival_adjacent(state, actor):
                for s in p.get('structures', ()) for h in ours)
 
 
-def track_steps_scores(env, snapshot, scores):
-    from current_actions.conservation import blocked
-    state, actor = snapshot['state'], snapshot.get('player')
-    if actor is None or 'ActionPhase' not in state['phase'] or state['round'] > TRACK_STEPS_LAST_ROUND:
-        return scores
+def track_step_targets(state, actor):
+    """The unmet round targets (engine track names, in order) track_steps leads for the actor now: the opening,
+    neighbour, science_when or source entry when that part is on, else TRACK_STEPS (mj01 replaced); [] when none."""
     player = state['players'][actor]
     when = _part(player, 'science_when') and player['faction'] in SCIENCE_WHEN
     src = _part(player, 'track_steps_src') and player['faction'] in TRACK_STEPS_SRC
@@ -2901,7 +2899,7 @@ def track_steps_scores(env, snapshot, scores):
     neighbour = (_part(player, 'track_by_neighbour') and player['faction'] in TRACK_BY_NEIGHBOUR
                  and state['round'] <= NEIGHBOUR_ROUNDS)
     if not (when or src or opening or neighbour or _part(player, 'track_steps')):
-        return scores
+        return []
     levels = player.get('research_tracks') or {}
     if opening:
         steps = opening
@@ -2911,11 +2909,49 @@ def track_steps_scores(env, snapshot, scores):
         steps = SCIENCE_WHEN[player['faction']][0 if science_first(state, player) else 1]
     else:
         steps = TRACK_STEPS_SRC.get(player['faction'], ()) if src else _track_steps_table(player)
-    wanted = [TRACK_NAMES[t] for start, t, level in steps
-              if start <= state['round'] and levels.get(t, 0) < level]
+    return [TRACK_NAMES[t] for start, t, level in steps if start <= state['round'] and levels.get(t, 0) < level]
+
+
+def track_steps_scores(env, snapshot, scores):
+    state, actor = snapshot['state'], snapshot.get('player')
+    if actor is None or 'ActionPhase' not in state['phase'] or state['round'] > TRACK_STEPS_LAST_ROUND:
+        return scores
+    player = state['players'][actor]
+    wanted = track_step_targets(state, actor)
     if not wanted:
         return scores
     return _lead_tracks(snapshot, scores, wanted, f'{player["faction"]} %s to its guide level (track_steps)')
+
+
+# track_first (user 2026-12-02 「해」, after gaia4_first E448 and Codex debate 1/1 on reusing the target choice): in
+# rounds 1-TRACK_FIRST_LAST_ROUND, while track_step_targets has an unmet target, hard bans (_block_out): another
+# track's research while a target's research is offered, and a tech-tile variant off the targets when the same move
+# offers one on a target. BalTaks' gaia4_first bans more; no cost discount here (debate 1/1).
+TRACK_FIRST_LAST_ROUND = 2
+
+
+def track_first_scores(env, snapshot, scores):
+    state, actor = snapshot['state'], snapshot.get('player')
+    if actor is None or not isinstance(state.get('phase'), (dict, str)) or 'ActionPhase' not in state['phase'] \
+            or (state.get('round') or 0) > TRACK_FIRST_LAST_ROUND:
+        return scores
+    wanted = set(track_step_targets(state, actor))
+    if not wanted:
+        return scores
+    act = [c['action'] for c in snapshot['candidates']]
+    research = [i for i, a in enumerate(act) if a.get('type') == 'ResearchAdvance']
+    out = set()
+    if any(act[i].get('track') in wanted for i in research):
+        out |= {i for i in research if act[i].get('track') not in wanted}
+    groups = {}
+    for i, a in enumerate(act):
+        if 'tech_tile_choice' in a:
+            groups.setdefault(json.dumps({**a, 'tech_tile_choice': None}, sort_keys=True), []).append(i)
+    for group in groups.values():
+        if any(_tile_track(state, act[i].get('tech_tile_choice')) in wanted for i in group):
+            out |= {i for i in group if _tile_track(state, act[i].get('tech_tile_choice')) not in wanted}
+    faction = state['players'][actor]['faction']
+    return _block_out(scores, out, f'{faction} round target {"/".join(sorted(wanted))} first (track_first)')
 
 
 def _lead_tracks(snapshot, scores, wanted, why):
@@ -3547,6 +3583,7 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_byfaction_guide(seed, **kwargs):
     _wrap_rank('_track_steps', track_steps_scores)
     _wrap_rank('_building_limits', building_limits_scores)
     _wrap_rank('_gaia4_first', gaia4_first_scores)
+    _wrap_rank('_track_first', track_first_scores)
     install_opening_only()
     install_fixed_academy()
     _wrap_rank('_tile_prefs', tile_prefs_scores)
