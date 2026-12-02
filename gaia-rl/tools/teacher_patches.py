@@ -16,6 +16,7 @@ term). The patch adds the same two terms to unpassed action-phase states: the he
 booster's pass VP at the current board, and the best booster still in the pool. Both
 are rule facts; no new coefficient is introduced (the income term reuses potential's own).
 """
+import hashlib
 import json
 import time
 
@@ -7362,7 +7363,7 @@ def target_mine_slot(snapshot, scores, goals):
 FED_TS_FIRST_EXCEPT = frozenset({'Ivits'})          # one growing federation
 
 
-_fed_ts_memo = {}       # own position -> (coord, type) of the upgrade or None: rollouts meet the same position again
+_fed_ts_memo = {}       # digest of the whole state -> (coord, type) of the upgrade or None
 
 
 def _fed_shapes(snapshot):
@@ -7410,7 +7411,7 @@ def fed_ts_first_index(env, snapshot, scores):
     buildings, satellites, mines = least
     members = {str(h) for i, shape in now.items() if shape == least for h in snapshot['candidates'][i]['action']['hexes']}
     player = state['players'][actor]
-    kinds, federated = _structure_kinds(player), {str(h) for h in player.get('federated_hexes') or ()}
+    kinds = _structure_kinds(player)
     upgrades = {}
     for i, c in enumerate(snapshot['candidates']):
         target = _fed_up_target(c['action'])
@@ -7419,8 +7420,8 @@ def fed_ts_first_index(env, snapshot, scores):
             upgrades[target[0], c['action']['type']] = i
     if not upgrades or not mines:
         return None
-    memo = json.dumps([actor, state['round'], least, sorted(upgrades), sorted(kinds.items()), sorted(federated),
-                       player['resources'], player.get('tech_tiles'), player.get('covered_tech_tiles')], sort_keys=True)
+    # The whole state, opponents and board included: they decide which links and tokens are open (debate 1/1).
+    memo = hashlib.sha1(json.dumps([actor, least, sorted(upgrades), state], sort_keys=True, default=str).encode()).digest()
     if memo in _fed_ts_memo:
         return upgrades.get(_fed_ts_memo[memo])
     best = None

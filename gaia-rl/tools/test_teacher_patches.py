@@ -4449,6 +4449,18 @@ class FedTsFirstTests(unittest.TestCase):
         fork.assert_not_called()
         self.assertEqual(first, second)
 
+    def test_another_opponent_position_is_checked_again(self):
+        def with_opponent(coord):
+            snap = self.snapshot()
+            snap['state']['board'] = {'hexes': {coord: {'structures': [{'owner': 1, 'kind': 'Mine'}]}}}
+            snap['state']['players'].append({'faction': 'Xenos', 'structures': [{'hex': coord, 'kind': 'Mine'}]})
+            return snap
+        scores, out, _ = self.run_rule(with_opponent('9,9'), [self.fed(self.HEXES[:3], 2)])
+        self.assertIsNot(out, scores)
+        scores, out, fork = self.run_rule(with_opponent('2,0'), [])      # the link is taken: no better federation
+        fork.assert_called()
+        self.assertIs(out, scores)
+
     def test_factory_sets_the_switch(self):
         name = ('guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_'
                 'fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic')
