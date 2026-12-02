@@ -7354,6 +7354,111 @@ def target_mine_slot(snapshot, scores, goals):
     goals.insert(0, Goal(f"target-mine@{snapshot['candidates'][index]['action']['coord']}", 'root', first=index))
 
 
+# fed_ts_first (E466–E468, research/strategy/federation-mix-design.md rule A; B2-05 "a federation with many mines is
+# usually not declared", B2-06 "mine → trading station is the most efficient way to add power", SH03-S22 "no such upgrade
+# inside a finished federation"): 154 BalTaks round 4 declared academy + 3 mines with 4 satellites holding 3 ore 10
+# credits; one mine → trading station first makes academy + trading station + 1 mine with 2 satellites and leaves a mine
+# outside.  While such an upgrade is open the declaration and Pass are blocked and the upgrade leads.
+FED_TS_FIRST_EXCEPT = frozenset({'Ivits'})          # one growing federation
+
+
+_fed_ts_memo = {}       # own position -> (coord, type) of the upgrade or None: rollouts meet the same position again
+
+
+def _fed_shapes(snapshot):
+    """{index: (buildings, satellites, mines)} of the federations offered."""
+    kinds = _structure_kinds(snapshot['state']['players'][snapshot['player']])
+    return {i: (len(c['action']['hexes']), len(c['action'].get('satellite_hexes') or ()),
+                sum(kinds.get(str(h)) == 'Mine' for h in c['action']['hexes']))
+            for i, c in enumerate(snapshot['candidates']) if c['action'].get('type') == 'FormFederation'}
+
+
+def _after_upgrade(env, snapshot, index, satellites):
+    """Snapshot of the same turn with upgrade `index` done (its board hex and our player taken from the engine's fork):
+    what we could declare on our next turn when nobody interferes. The engine lists federations with at most `satellites`
+    satellites only (that many tokens; 154 Firaks round 5 took 3 s with all of them); the returned state has the real power."""
+    from gaia_rl import Environment
+    state, actor = snapshot['state'], snapshot['player']
+    coord = str(snapshot['candidates'][index]['action']['coord'])
+    after = json.loads(env.fork(snapshot['decision_id'], index).snapshot_json())['state']
+    player = after['players'][actor]
+    power = player['resources']['power']
+    tokens = min(satellites, power['bowl1'] + power['bowl2'] + power['bowl3'])
+    few = {**power, 'bowl1': tokens, 'bowl2': 0, 'bowl3': 0}
+    players = list(state['players'])
+    players[actor] = {**player, 'resources': {**player['resources'], 'power': few}}
+    hexes = {**state['board']['hexes'], coord: after['board']['hexes'][coord]}
+    again = {**state, 'players': players, 'board': {**state['board'], 'hexes': hexes}}
+    sub = json.loads(Environment.from_state_json(json.dumps(again), 2000).snapshot_json())
+    sub['state']['players'][actor]['resources']['power'] = power
+    return sub
+
+
+def fed_ts_first_index(env, snapshot, scores):
+    """Index of the live mine → trading station upgrade, on a mine of the best federation open now (fewest buildings, then
+    satellites), after which a federation of fewer buildings and fewer mines without more satellites can be declared;
+    None when there is none."""
+    from current_actions.conservation import blocked
+    state, actor = snapshot['state'], snapshot.get('player')
+    if (not _guide.get('fed_ts_first') or env is None or actor is None or not isinstance(state.get('phase'), dict)
+            or 'ActionPhase' not in state['phase'] or state['players'][actor]['faction'] in FED_TS_FIRST_EXCEPT):
+        return None
+    now = {i: shape for i, shape in _fed_shapes(snapshot).items() if not blocked(scores[i])}
+    if not now:
+        return None
+    least = min(now.values())
+    buildings, satellites, mines = least
+    members = {str(h) for i, shape in now.items() if shape == least for h in snapshot['candidates'][i]['action']['hexes']}
+    player = state['players'][actor]
+    kinds, federated = _structure_kinds(player), {str(h) for h in player.get('federated_hexes') or ()}
+    upgrades = {}
+    for i, c in enumerate(snapshot['candidates']):
+        target = _fed_up_target(c['action'])
+        if (not blocked(scores[i]) and target is not None and target[1] == 'TradingStation' and target[0] in members
+                and kinds.get(target[0]) == 'Mine'):
+            upgrades[target[0], c['action']['type']] = i
+    if not upgrades or not mines:
+        return None
+    memo = json.dumps([actor, state['round'], least, sorted(upgrades), sorted(kinds.items()), sorted(federated),
+                       player['resources'], player.get('tech_tiles'), player.get('covered_tech_tiles')], sort_keys=True)
+    if memo in _fed_ts_memo:
+        return upgrades.get(_fed_ts_memo[memo])
+    best = None
+    for name, i in upgrades.items():
+        sub = _after_upgrade(env, snapshot, i, satellites)
+        if sub.get('player') != actor:
+            continue
+        better = {j: f for j, f in _fed_shapes(sub).items() if f[0] < buildings and f[1] <= satellites and f[2] < mines}
+        if better:
+            # Menu filters only: not more satellites than a federation that passed fed_tokens leaves enough tokens too.
+            out = _menu_fed_out(state, sub['state']['players'][actor], sub['candidates'])
+            better = [f for j, f in better.items() if j not in out]
+        if better:
+            credits = sub['state']['players'][actor]['resources']['credits']
+            key = (*min(better), -credits, name)
+            if best is None or key < best:
+                best = key
+    if len(_fed_ts_memo) > 5000:
+        _fed_ts_memo.clear()
+    _fed_ts_memo[memo] = None if best is None else best[-1]
+    return None if best is None else upgrades[best[-1]]
+
+
+def fed_ts_first_scores(env, snapshot, scores):
+    index = fed_ts_first_index(env, snapshot, scores)
+    if index is None:
+        return scores
+    from current_actions.conservation import blocked
+    why = 'fed_ts_first: trading station before the federation (fewer mines tied up)'
+    out = {i for i, c in enumerate(snapshot['candidates']) if c['action'].get('type') in ('FormFederation', 'Pass')}
+    lifted = list(_block_out(scores, out, why))
+    top = max(s[0] for s in lifted if not blocked(s))
+    lifted[index] = (max(top, lifted[index][0]) + 0.001, why, *lifted[index][2:])
+    if len(_fed_scores.get(id(snapshot)) or ()) == len(lifted):     # federation-N / flip-N goals read these (prune_scores)
+        _fed_scores[id(snapshot)] = [lifted[i] if i in out else s for i, s in enumerate(_fed_scores[id(snapshot)])]
+    return lifted
+
+
 def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune(seed, **kwargs):
     """Teacher factory: ships_menu1_all_tier + the user's candidate-pruning tables (E362, one game)."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier(seed, **kwargs)
@@ -7476,6 +7581,15 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     spent on an asteroid counts 1 QIC for each later round, an unused one 1 QIC now (former_qic_value). Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine(seed, **kwargs)
     _guide['former_qic'] = True
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst(seed, **kwargs):
+    """Teacher factory: ..._targetmine_formerqic + fed_ts_first (E468): a mine outside becomes a trading station before a
+    federation is declared when that ties up fewer buildings and mines without more satellites. Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic(seed, **kwargs)
+    _guide['fed_ts_first'] = True
+    _wrap_rank('_fed_ts_first', fed_ts_first_scores)
     return teacher
 
 

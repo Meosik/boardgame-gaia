@@ -4368,6 +4368,99 @@ class FormerQicTests(unittest.TestCase):
             self.assertIs(tp._guide['former_qic'], True)
 
 
+class FedTsFirstTests(unittest.TestCase):
+    """fed_ts_first (E468, federation-mix-design.md rule A): a trading station before the declaration when it ties up
+    fewer buildings and mines without more satellites. Shapes are those of lab 154 BalTaks round 4."""
+    HEXES = ('0,0', '1,0', '3,0', '5,0')
+
+    def setUp(self):
+        guide = mock.patch.dict(tp._guide, {'fed_ts_first': True})
+        guide.start()
+        self.addCleanup(guide.stop)
+        prune = mock.patch.object(tp, '_menu_fed_out', return_value=set())
+        self.prune = prune.start()
+        self.addCleanup(prune.stop)
+        for store in (tp._fed_ts_memo, tp._fed_scores):
+            store.clear()
+            self.addCleanup(store.clear)
+
+    @staticmethod
+    def fed(hexes, satellites):
+        return {'action': {'type': 'FormFederation', 'hexes': list(hexes), 'satellite_hexes': ['s']*satellites}}
+
+    def snapshot(self, *, federated=(), faction='BalTaks', upgrade=True):
+        kinds = ({'Academy': 'Qic'}, 'Mine', 'Mine', 'Mine')
+        player = {'faction': faction, 'structures': [{'hex': h, 'kind': k} for h, k in zip(self.HEXES, kinds)],
+                  'federated_hexes': list(federated), 'resources': {'ore': 3, 'credits': 10}}
+        cands = [self.fed(self.HEXES, 4), {'action': {'type': 'Pass'}}, {'action': {'type': 'ResearchAdvance'}}]
+        if upgrade:
+            cands.append({'action': {'type': 'Upgrade', 'coord': '1,0', 'to': 'TradingStation'}})
+        return {'player': 0, 'decision_id': 1, 'candidates': cands,
+                'state': {'round': 4, 'phase': {'ActionPhase': {}}, 'players': [player]}}
+
+    def run_rule(self, snap, after, scores=None):
+        sub = {'player': 0, 'candidates': after, 'state': {'players': [{
+            **snap['state']['players'][0], 'resources': {'ore': 1, 'credits': 7}}]}}
+        scores = scores or [(9.0, 'fed'), (1.0, 'pass'), (5.0, 'research'), (2.0, 'up')][:len(snap['candidates'])]
+        with mock.patch.object(tp, '_after_upgrade', return_value=sub) as fork:
+            return scores, tp.fed_ts_first_scores(object(), snap, scores), fork
+
+    def test_upgrade_leads_and_federation_and_pass_are_blocked(self):
+        from current_actions.conservation import blocked
+        snap = self.snapshot()
+        tp._fed_scores[id(snap)] = [(9.0, 'fed'), (1.0, 'pass'), (5.0, 'research'), (2.0, 'up')]
+        scores, out, _ = self.run_rule(snap, [self.fed(self.HEXES[:3], 2)])
+        self.assertTrue(blocked(out[0]) and blocked(out[1]))
+        self.assertEqual(out[2], scores[2])
+        self.assertGreater(out[3][0], out[2][0])
+        self.assertTrue(blocked(tp._fed_scores[id(snap)][0]))          # federation-N goals see the block
+        self.assertEqual(scores[0], (9.0, 'fed'))                      # input untouched
+
+    def test_no_gain_changes_nothing(self):
+        for after in ([self.fed(self.HEXES, 2)],                       # as many buildings
+                      [self.fed(self.HEXES[:3], 5)],                   # more satellites
+                      []):
+            tp._fed_ts_memo.clear()
+            scores, out, _ = self.run_rule(self.snapshot(), after)
+            self.assertIs(out, scores)
+
+    def test_a_federation_the_pruning_drops_does_not_count(self):
+        self.prune.return_value = {0}
+        scores, out, _ = self.run_rule(self.snapshot(), [self.fed(self.HEXES[:3], 2)])
+        self.assertIs(out, scores)
+
+    def test_off_ivits_no_upgrade_or_blocked_federation(self):
+        from current_actions.conservation import BLOCKED, PREFIX
+        better = [self.fed(self.HEXES[:3], 2)]
+        for snap in (self.snapshot(faction='Ivits'), self.snapshot(upgrade=False)):
+            scores, out, fork = self.run_rule(snap, better)
+            self.assertIs(out, scores)
+            fork.assert_not_called()
+        blocked_fed = [(BLOCKED, PREFIX+'fed'),(1.0, 'pass'), (5.0, 'research'), (2.0, 'up')]
+        self.assertIs(self.run_rule(self.snapshot(), better, blocked_fed)[1], blocked_fed)
+        tp._guide['fed_ts_first'] = False
+        scores, out, _ = self.run_rule(self.snapshot(), better)
+        self.assertIs(out, scores)
+
+    def test_same_position_is_remembered(self):
+        better = [self.fed(self.HEXES[:3], 2)]
+        _, first, _ = self.run_rule(self.snapshot(), better)
+        _, second, fork = self.run_rule(self.snapshot(), better)
+        fork.assert_not_called()
+        self.assertEqual(first, second)
+
+    def test_factory_sets_the_switch(self):
+        name = ('guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_'
+                'fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic')
+        sentinel = object()
+        with mock.patch.dict(tp._guide), mock.patch.object(tp, name, return_value=sentinel), \
+                mock.patch.object(tp, '_wrap_rank') as wrap:
+            tp._guide.pop('fed_ts_first', None)
+            self.assertIs(getattr(tp, name + '_tsfirst')('seed'), sentinel)
+            self.assertIs(tp._guide['fed_ts_first'], True)
+            wrap.assert_called_once_with('_fed_ts_first', tp.fed_ts_first_scores)
+
+
 def tp_home(faction):
     """The ring planet with no terraforming step for `faction`."""
     from economy.teacher import RING
