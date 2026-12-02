@@ -2050,6 +2050,65 @@ class OpeningBudgetTests(unittest.TestCase):
         levels['science'] = 0
         self.assertIs(tp.track_steps_scores(None, snapshot, scores), scores)    # byfaction alone: off
 
+    def test_gaia4_first_blocks_terraforming_knowledge_and_off_gaia_tiles(self):
+        from current_actions.conservation import blocked
+        tp._guide.update(byfaction=True, faction_guide=True)   # restored by setUp's cleanup
+        player = {'faction': 'BalTaks', 'research_tracks': {'gaia': 2},
+                  'structures': [{'kind': 'TradingStation', 'hex': '0,0'}, {'kind': 'Mine', 'hex': '1,0'}],
+                  'resources': {'ore': 5}}
+        state = {'round': 1, 'phase': {'ActionPhase': {}}, 'players': [player]}
+        tile = lambda track: {'kind': 'Standard', 'tile': 7, 'advance_track': track, 'bonus_build_coord': None}
+        actions = [{'type': 'ResearchAdvance', 'track': 'Terraforming'},
+                   {'type': 'ResearchAdvance', 'track': 'GaiaProject'},
+                   {'type': 'ResearchAdvance', 'track': 'Science'},
+                   {'type': 'PowerAction', 'id': 5, 'coord': None},
+                   {'type': 'Upgrade', 'coord': '0,0', 'to': 'ResearchLab', 'tech_tile_choice': tile('Science')},
+                   {'type': 'Upgrade', 'coord': '0,0', 'to': 'ResearchLab', 'tech_tile_choice': tile('GaiaProject')},
+                   {'type': 'Build', 'coord': '2,0'}]
+        snapshot = {'player': 0, 'state': state, 'candidates': [{'action': a} for a in actions]}
+        scores = [(float(9-i), str(i)) for i in range(len(actions))]
+        lifted = tp.gaia4_first_scores(None, snapshot, scores)
+        self.assertEqual([blocked(s) for s in lifted], [True, False, True, True, True, False, False])
+        self.assertIn('gaia4_first', lifted[0][1])
+        player['research_tracks']['gaia'] = 4
+        self.assertIs(tp.gaia4_first_scores(None, snapshot, scores), scores)      # Gaia 4 reached
+        player['research_tracks']['gaia'] = 2
+        state['round'] = 3
+        self.assertIs(tp.gaia4_first_scores(None, snapshot, scores), scores)      # rounds 1-2 only
+        state['round'] = 1
+        player['faction'] = 'Firaks'
+        self.assertIs(tp.gaia4_first_scores(None, snapshot, scores), scores)      # BalTaks only
+
+    def test_gaia4_first_ore_power_action_leads_and_conversion_is_out(self):
+        from current_actions.conservation import blocked
+        tp._guide.update(byfaction=True, faction_guide=True)
+        player = {'faction': 'BalTaks', 'research_tracks': {'gaia': 2},
+                  'structures': [{'kind': 'ResearchLab', 'hex': '0,0'}], 'resources': {'ore': 3}}
+        state = {'round': 1, 'phase': {'ActionPhase': {}}, 'players': [player]}
+        actions = [{'type': 'Build', 'coord': '2,0'},
+                   {'type': 'FreeAction', 'kind': 'PowerToOre', 'count': 1},
+                   {'type': 'PowerAction', 'id': 3, 'coord': None}]
+        snapshot = {'player': 0, 'state': state, 'candidates': [{'action': a} for a in actions]}
+        lifted = tp.gaia4_first_scores(None, snapshot, [(9.0, 'm'), (8.0, 'c'), (1.0, 'pa')])
+        self.assertTrue(blocked(lifted[1]))                                        # 3 power for 1 ore is out
+        self.assertGreater(lifted[2][0], lifted[0][0])                             # the ore power action leads
+        player['resources']['ore'] = 6
+        scores = [(9.0, 'm'), (8.0, 'c'), (1.0, 'pa')]
+        self.assertIs(tp.gaia4_first_scores(None, snapshot, scores), scores)      # academy ore held: no lead
+
+    def test_gaia4_first_plan_cost_counts_the_tiles(self):
+        from four_factions.preparation import Goal
+        tp._guide.update(byfaction=True, faction_guide=True)
+        player = {'faction': 'BalTaks', 'research_tracks': {'gaia': 2},
+                  'structures': [{'kind': 'ResearchLab', 'hex': '0,0'}], 'resources': {}}
+        snapshot = {'player': 0, 'state': {'round': 1, 'phase': {'ActionPhase': {}}, 'players': [player]}}
+        goal = Goal('research-gaia-4', 'research', target='GaiaProject', level=4)
+        self.assertEqual(tp._gaia4_plan_cost(snapshot, goal, {'knowledge': 8}), {'knowledge': 4})   # academy tile left
+        player['structures'] = [{'kind': 'TradingStation', 'hex': '0,0'}]
+        self.assertEqual(tp._gaia4_plan_cost(snapshot, goal, {'knowledge': 8}), {'knowledge': 0})
+        player['structures'] = [{'kind': 'Academy', 'hex': '0,0'}]
+        self.assertEqual(tp._gaia4_plan_cost(snapshot, goal, {'knowledge': 8}), {'knowledge': 8})
+
     def test_building_limits_block_every_limited_upgrade(self):
         from current_actions.conservation import BLOCKED, blocked
         tp._guide.update(byfaction=True, faction_guide=True)   # restored by setUp's cleanup

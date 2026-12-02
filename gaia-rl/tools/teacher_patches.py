@@ -2953,7 +2953,110 @@ def _lead_tracks(snapshot, scores, wanted, why):
     return lifted
 
 
-# ambas_nav2 (ships_menu1_all only; user 2026-10-25, lab 106 pair-022, known-bad-decisions.md 16; gaia-strategy-claims.csv
+# gaia4_first (user 2026-12-02 「파워행동으로 지식을 얻는데 쓰는 것 부터 문제. 무조건 광석 챙겨서 테라포밍 1렙 트랙 안먹게끔
+# 해야함」 · 「미뤄도 가이아 4가 먼저.」, E445–E447; 153 BalTaks R1 ended at Gaia 2): while BalTaks with track_steps is
+# below Gaia 4 in rounds 1-GAIA4_FIRST_LAST_ROUND ("R1, 늦어도 R2", E440), the route is knowledge 4 on Gaia plus the
+# lab and academy tiles on Gaia, ore from power. Hard bans (_block_out): Terraforming research, the other tracks'
+# research while the Gaia advance is offered, the knowledge power actions, and a tech-tile variant that does not
+# advance Gaia when the same move offers one that does. Ore: short of the next lab / academy (_GAIA4_ORE), the ore
+# power action leads; when it is not legal only for want of power, the smallest burn that makes it legal leads
+# (153 row32: bowl III 3 → burn 1 → 4 power → 2 ore, E446) — order only, and PowerToOre is blocked then (the power
+# action gives 2 ore for 4 power, the conversion 1 for 3).
+GAIA4_FIRST_LAST_ROUND = 2
+GAIA4_FIRST_FACTIONS = ('BalTaks',)
+_GAIA4_ORE = (('ResearchLab', 6), ('TradingStation', 3))     # holding this, the next upgrade costs this much ore
+
+
+def gaia4_first_on(state, player):
+    return (player['faction'] in GAIA4_FIRST_FACTIONS and _part(player, 'track_steps')
+            and isinstance(state.get('phase'), (dict, str)) and 'ActionPhase' in state['phase']
+            and (state.get('round') or 0) <= GAIA4_FIRST_LAST_ROUND
+            and (player.get('research_tracks') or {}).get('gaia', 0) < 4)
+
+
+def _gaia4_tiles_left(player):
+    """Lab and academy tech tiles still to come (two in all: the lab's, the academy's)."""
+    kinds = [_structure_kind(s) for s in player.get('structures', ())]
+    return max(0, 2 - sum(k in ('ResearchLab', 'Academy') for k in kinds) - sum(k == 'Academy' for k in kinds))
+
+
+def _gaia4_ore_short(player):
+    kinds = {_structure_kind(s) for s in player.get('structures', ())}
+    if 'Academy' in kinds:
+        return 0
+    need = next((ore for kind, ore in _GAIA4_ORE if kind in kinds), 0)
+    return max(0, need - player['resources'].get('ore', 0))
+
+
+def gaia4_first_scores(env, snapshot, scores):
+    from current_actions.conservation import blocked
+    state, actor = snapshot['state'], snapshot.get('player')
+    if actor is None:
+        return scores
+    player = state['players'][actor]
+    if not gaia4_first_on(state, player):
+        return scores
+    candidates = snapshot['candidates']
+    act = [c['action'] for c in candidates]
+    out = set()
+    research = {i for i, a in enumerate(act) if a.get('type') == 'ResearchAdvance'}
+    gaia_research = any(act[i].get('track') == 'GaiaProject' for i in research)
+    out |= {i for i in research if act[i].get('track') == 'Terraforming'
+            or (gaia_research and act[i].get('track') != 'GaiaProject')}
+    out |= {i for i, a in enumerate(act) if a.get('type') == 'PowerAction' and a.get('id') in POWER_ACTION_KNOWLEDGE}
+    groups = {}
+    for i, a in enumerate(act):
+        if 'tech_tile_choice' in a:
+            groups.setdefault(json.dumps({**a, 'tech_tile_choice': None}, sort_keys=True), []).append(i)
+    for group in groups.values():
+        if any(_tile_track(state, act[i].get('tech_tile_choice')) == 'GaiaProject' for i in group):
+            out |= {i for i in group if _tile_track(state, act[i].get('tech_tile_choice')) != 'GaiaProject'}
+    lifted = _block_out(scores, out, 'BalTaks Gaia 4 first (gaia4_first)')
+    short = _gaia4_ore_short(player)
+    if not short:
+        return lifted
+    live = [i for i in range(len(act)) if not blocked(lifted[i])]
+    ore_pa = [i for i in live if act[i].get('type') == 'PowerAction' and act[i].get('id') in POWER_ACTION_ORE]
+    lead, why = ore_pa, 'ore power action'
+    if not ore_pa and env is not None and not set(POWER_ACTION_ORE) & set(state.get('used_power_actions') or ()):
+        burns = sorted((act[i].get('count', 1), i) for i in live if _free_kind(act[i], 'BurnPower'))
+        for count, i in burns:
+            after = json.loads(env.fork(snapshot['decision_id'], i).snapshot_json())
+            if after.get('player') == actor and any(c['action'].get('type') == 'PowerAction'
+                                                    and c['action'].get('id') in POWER_ACTION_ORE
+                                                    for c in after['candidates']):
+                lead, why = [i], f'burn {count} for the ore power action'
+                break
+    if not lead:
+        return lifted
+    lifted = _block_out(lifted, [i for i in live if _free_kind(act[i], 'PowerToOre')],
+                        'BalTaks ore from the power action (gaia4_first)')
+    top = max(s[0] for s in lifted if not blocked(s))
+    i = lead[0]
+    if lifted[i][0] < top:
+        lifted = list(lifted)
+        lifted[i] = (top + 0.001, f'{lifted[i][1]}; gaia4_first: {why}', *lifted[i][2:])
+    return lifted
+
+
+def _gaia4_plan_cost(snapshot, goal, cost):
+    """gaia4_first: a plan's Gaia research knowledge less 4 per lab / academy tile still to come (E444: the tiles
+    advance Gaia too, so the knowledge cost counted every level)."""
+    state = snapshot['state']
+    player = state['players'][snapshot['player']]
+    if not gaia4_first_on(state, player) or not cost.get('knowledge'):
+        return cost
+    steps = goal.steps if goal.family == 'ordered' else (goal,)
+    levels = [s.level for s in steps if getattr(s, 'family', None) == 'research' and s.target == 'GaiaProject'
+              and getattr(s, 'level', None)]
+    if not levels:
+        return cost
+    pending = max(0, max(levels) - player['research_tracks'].get('gaia', 0))
+    cut = 4*min(pending, _gaia4_tiles_left(player))
+    return {**cost, 'knowledge': max(0, cost['knowledge'] - cut)}
+
+
+# ambas_nav2(ships_menu1_all only; user 2026-10-25, lab 106 pair-022, known-bad-decisions.md 16; gaia-strategy-claims.csv
 # B6-03 "Ambas RL+4M and TS+6M openings are Navigation 2"): while Ambas plays the 1RL+4M or 1TS+6M round-1 plan with
 # Navigation below 2, the Navigation advance leads the research moves (order only). The active plan is the `target`
 # planning.select_action receives; the academy routes and every other faction are unchanged.
@@ -3420,6 +3523,7 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_byfaction_guide(seed, **kwargs):
     _guide['faction_guide'] = True
     _wrap_rank('_track_steps', track_steps_scores)
     _wrap_rank('_building_limits', building_limits_scores)
+    _wrap_rank('_gaia4_first', gaia4_first_scores)
     install_opening_only()
     install_fixed_academy()
     _wrap_rank('_tile_prefs', tile_prefs_scores)
@@ -4802,7 +4906,7 @@ def plan_affordable(snapshot, goal):
     state = snapshot['state']
     player = state['players'][snapshot['player']]
     budget = _plan_budget(state, player)
-    cost = _plan_cost(snapshot, goal)
+    cost = _gaia4_plan_cost(snapshot, goal, _plan_cost(snapshot, goal))
     if not _part(player, 'mj01'):
         return all(budget.get(key, 0) >= n for key, n in cost.items())
     # mj01 (codex review 10-25 ①): a shortfall the free power conversions cover is affordable — rulebook free actions
