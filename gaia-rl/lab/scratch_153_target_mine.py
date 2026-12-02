@@ -1,9 +1,10 @@
 """153 BalTaks: would target_mine (E453) put a mine into the four comparisons?  Replays the logged game, rebuilds the
 comparison order with a remembered plan like the logged one (colony@2,-4); no rollouts, read only.
-  scratch_153_target_mine.py <game dir> [first round] [last round]
+  scratch_153_target_mine.py <game dir> [first round] [last round] [open the slot from this round]
 """
 import gzip
 import json
+import math
 import os
 import sys
 from dataclasses import asdict
@@ -23,8 +24,16 @@ def main():
     from gaia_rl import Environment
     tp.guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine(
         result['seed'], bgg_openings=True, shared_factions=True)
-    from four_factions.preparation import Goal, Policies, PolicyCache, best_index
+    from four_factions.preparation import Goal, Policies, PolicyCache, best_index, select_goal
+
+    def is_mine(a):
+        return bool(a.get('coord')) and (a.get('type') in tp.TARGET_MINE_TYPES
+                                         or (a.get('type') == 'PowerAction' and a.get('id') in (2, 6)))
+
     import parallel_search as ps
+    if len(sys.argv) > 4:                           # what if the slot opened from this round without Gaia 4
+        opened, strict = int(sys.argv[4]), tp.target_mine_time
+        tp.target_mine_time = lambda state, player: state['round'] >= opened or strict(state, player)
     env = Environment(result['seed'], 2000)
     seat_of = result['factions'].index('BalTaks')
     count = {}
@@ -45,17 +54,25 @@ def main():
             head = [t.name for t in tasks[:4]]
             inside = any(n.startswith('target-mine') for n in head)
             control = pick is not None and pick == best_index(scores, range(len(scores)))
-            c = count.setdefault(st['round'], [0, 0, 0, 0])
+            # the first move each of the four would really play (any name: root-N, colony plans, ...)
+            firsts = [t.first if t.first is not None else select_goal(env, snap, scores, t, pol, math.inf) for t in tasks[:4]]
+            mines = [t.name for t, f in zip(tasks[:4], firsts) if f is not None and is_mine(snap['candidates'][f]['action'])]
+            legal = sum(is_mine(x['action']) for x in snap['candidates'])
+            c = count.setdefault(st['round'], [0, 0, 0, 0, 0, 0])
+            c[4] += bool(mines)
+            c[5] += legal > 0
             c[0] += 1
             c[1] += time_now
             c[2] += pick is not None
             c[3] += inside or control
             r = player['resources']
             print(f"row{i} R{st['round']} gaia {player['research_tracks']['gaia']} ore {r['ore']} cr {r['credits']} qic {r['qic']} "
-                  f"time {time_now} pick {snap['candidates'][pick]['action'] if pick is not None else None} head {head}")
+                  f"time {time_now} pick {snap['candidates'][pick]['action'] if pick is not None else None} head {head} "
+                  f"legal mines {legal} mine first {mines}", flush=True)
         env.step(row['decision_id'], row['index'])
     for rnd, c in sorted(count.items()):
-        print(f'R{rnd}: decisions {c[0]}, mine time {c[1]}, mine found {c[2]}, in the four {c[3]}')
+        print(f'R{rnd}: decisions {c[0]}, mine time {c[1]}, mine found {c[2]}, target mine in the four {c[3]}, '
+              f'any mine first in the four {c[4]}, mine legal {c[5]}')
 
 
 main()
