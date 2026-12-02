@@ -5022,7 +5022,7 @@ def _cost_affordable(player, budget, cost):
     brainstone = 3 if power.get('brainstone') == 'Area3' else 0
     used = min(reserved, tokens)
     tokens, brainstone = tokens - used, brainstone - (reserved - used)
-    short ={key: n - budget.get(key, 0) for key, n in cost.items() if n > budget.get(key, 0)}
+    short = {key: n - budget.get(key, 0) for key, n in cost.items() if n > budget.get(key, 0)}
     if any(key not in POWER_CONVERSION for key in short):
         return False
     if player['faction'] == 'Nevlas':
