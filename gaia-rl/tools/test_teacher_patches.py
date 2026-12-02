@@ -4034,6 +4034,155 @@ class FedUpCapTests(unittest.TestCase):
             self.assertEqual(tp._guide['fed_up_cap'], 2)
 
 
+class TargetMineTests(unittest.TestCase):
+    """target_mine (user 2026-12-02, E453): BalTaks compares the mine the sources would build now in the remembered plan's place."""
+
+    @staticmethod
+    def snapshot(actions, planets, *, gaia=4, terraforming=0, round_=3, mines=('0,0', '0,1'), tiles=(), federated=(),
+                 faction='BalTaks'):
+        hexes = {f'{q},{r}': {'planet': None, 'structures': []} for q in range(-2, 8) for r in range(-2, 8)}
+        for coord, kind in planets.items():
+            hexes[coord] = {'planet': {'planet_type': kind, 'owner': None, 'is_gaia_formed': False}, 'structures': []}
+        player = {'player_id': 0, 'faction': faction, 'structures': [{'hex': h, 'kind': 'Mine'} for h in mines],
+                  'federated_hexes': list(federated), 'tech_tiles': list(tiles), 'covered_tech_tiles': [],
+                  'resources': {'ore': 5, 'credits': 9, 'qic': 2, 'knowledge': 0},
+                  'research_tracks': {'gaia': gaia, 'terraforming': terraforming, 'navigation': 0}}
+        return {'player': 0, 'decision_id': 1, 'candidates': [{'action': a} for a in actions],
+                'state': {'round': round_, 'phase': {'ActionPhase': {}}, 'players': [player], 'board': {'hexes': hexes}}}
+
+    @staticmethod
+    def scores(n):
+        return [(float(10-i), 'x') for i in range(n)]
+
+    def pick(self, actions, planets, scores=None, **kw):
+        snap = self.snapshot(actions, planets, **kw)
+        return tp.target_mine_index(snap, scores or self.scores(len(actions)))
+
+    PASS = {'type': 'Pass'}
+
+    def build(self, coord, kind='Build', **kw):
+        return {'type': kind, 'coord': coord, **kw}
+
+    def test_time(self):
+        def when(**kw):
+            snap = self.snapshot([], {}, **kw)
+            return tp.target_mine_time(snap['state'], snap['state']['players'][0])
+        self.assertFalse(when(round_=1, gaia=3, mines=('0,0',)))            # Gaia 4 first, even below two mines
+        self.assertTrue(when(round_=1, gaia=4))
+        self.assertFalse(when(round_=2, gaia=3))                            # two mines kept, expansion closed
+        self.assertTrue(when(round_=2, gaia=3, mines=('0,0',)))
+        self.assertTrue(when(round_=2, gaia=3, tiles=(12,)))                # range +1 tile opens it
+
+    def test_other_faction_or_phase_has_no_target(self):
+        acts, planets = [self.PASS, self.build('1,0')], {'1,0': 'Volcanic'}
+        self.assertIsNone(self.pick(acts, planets, faction='Terrans'))
+        snap = self.snapshot(acts, planets)
+        snap['state']['phase'] = {'Setup': {}}
+        self.assertIsNone(tp.target_mine_index(snap, self.scores(2)))
+
+    def test_paid_three_ore_step_is_left_and_the_free_step_taken(self):
+        home = tp_home('BalTaks')
+        near = ring_step(home, 1)
+        acts = [self.PASS, self.build('1,0'), self.build('1,0', 'PowerAction', id=6)]
+        self.assertEqual(self.pick(acts, {'1,0': near}), 2)
+        self.assertIsNone(self.pick(acts[:2], {'1,0': near}))
+        self.assertEqual(self.pick(acts[:2], {'1,0': near}, terraforming=2), 1)      # 2 ore a step is allowed
+
+    def test_less_qic_first_and_far_mines_left(self):
+        home = tp_home('BalTaks')
+        acts = [self.PASS, self.build('3,0'), self.build('1,0'), self.build('6,0')]
+        planets = {'3,0': home, '1,0': home, '6,0': home}
+        self.assertEqual(self.pick(acts, planets), 2)
+        self.assertEqual(self.pick(acts[:2], planets), 1)                            # one range QIC
+        self.assertIsNone(self.pick([self.PASS, acts[3]], planets))                  # two or more range QIC
+
+    def test_next_to_outside_building_beats_next_to_federated_one(self):
+        home = tp_home('BalTaks')
+        acts = [self.PASS, self.build('1,0'), self.build('5,0')]
+        planets = {'1,0': home, '5,0': home}
+        self.assertEqual(self.pick(acts, planets, mines=('0,0', '4,0'), federated=('0,0',)), 2)
+
+    def test_more_easy_planets_around_wins_a_tie(self):
+        home = tp_home('BalTaks')
+        acts = [self.PASS, self.build('1,0'), self.build('5,0')]
+        planets = {'1,0': home, '5,0': home, '6,0': 'Transdim'}
+        self.assertEqual(self.pick(acts, planets, mines=('0,0', '4,0')), 2)
+
+    def test_asteroid_with_a_former_waits_for_a_transdim_planet_in_rounds_1_to_3(self):
+        acts = [self.PASS, self.build('1,0')]
+        planets = {'1,0': 'Asteroid', '1,1': 'Transdim'}
+        self.assertIsNone(self.pick(acts, planets))
+        self.assertEqual(self.pick(acts, planets, round_=4), 1)
+        self.assertEqual(self.pick(acts, {'1,0': 'Asteroid'}), 1)
+        self.assertEqual(self.pick([self.PASS, self.build('1,0', 'EclipseAsteroidMine')], planets), 1)
+
+    def test_blocked_mine_is_not_a_target(self):
+        from current_actions.conservation import BLOCKED, PREFIX
+        home = tp_home('BalTaks')
+        acts = [self.PASS, self.build('1,0')]
+        self.assertIsNone(self.pick(acts, {'1,0': home}, scores=[(1.0, 'x'), (BLOCKED, PREFIX+'x')]))
+
+    def test_slot_goes_before_the_remembered_plan_and_keeps_it(self):
+        from four_factions.preparation import Goal
+        home = tp_home('BalTaks')
+        snap = self.snapshot([self.PASS, self.build('1,0'), {'type': 'FormFederation'}], {'1,0': home})
+        plan = Goal('colony@9,9', 'colony', '9,9')
+        goals = [plan]
+        tp.target_mine_slot(snap, self.scores(3), goals)
+        self.assertEqual(goals, [Goal('target-mine@1,0', 'root', first=1), plan])
+        same = [plan]                                                                # the current choice already is the mine
+        tp.target_mine_slot(snap, [(1.0, 'x'), (9.0, 'x'), (0.0, 'x')], same)
+        self.assertEqual(same, [plan])
+        fed = [Goal('federation-2', 'root', first=2), plan]                          # a legal federation keeps its place
+        tp.target_mine_slot(snap, self.scores(3), fed)
+        self.assertEqual(len(fed), 2)
+
+    def test_comparison_order_has_the_mine_second_and_only_once(self):
+        import four_factions.preparation as p
+        for name in ('goals_for', 'interleave_families', 'scoring_pairs'):
+            self.addCleanup(setattr, p, name, getattr(p, name))
+        home = tp_home('BalTaks')
+        snap = self.snapshot([self.PASS, self.build('1,0')], {'1,0': home})
+        p.goals_for = lambda snapshot, **kw: []
+        p.scoring_pairs = lambda snapshot, scores, goals: []
+        tp.install_task_dedup()
+        plan = p.Goal('colony@9,9', 'colony', '9,9')
+        with mock.patch.dict(tp._guide, {'target_mine': True}), mock.patch.object(tp, 'setup_places', return_value=0), \
+                mock.patch.object(tp, '_part', return_value=True):
+            p.goals_for(snap)
+            goals = [plan]
+            p.scoring_pairs(snap, self.scores(2), goals)
+            roots = p.interleave_families([p.Goal('root-1', 'root', first=1)], lambda g: 'Build')
+            self.assertEqual(([g.name for g in goals], roots), (['target-mine@1,0', 'colony@9,9'], []))
+        with mock.patch.dict(tp._guide), mock.patch.object(tp, 'setup_places', return_value=0):
+            tp._guide.pop('target_mine', None)
+            p.goals_for(snap)
+            goals = [plan]
+            p.scoring_pairs(snap, self.scores(2), goals)
+            self.assertEqual(goals, [plan])                                          # off by default
+
+    def test_factory_sets_target_mine(self):
+        name = ('guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_'
+                'fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2')
+        sentinel = object()
+        with mock.patch.dict(tp._guide), mock.patch.object(tp, name, return_value=sentinel) as base:
+            tp._guide.pop('target_mine', None)
+            self.assertIs(getattr(tp, name + '_targetmine')('seed', x=1), sentinel)
+            base.assert_called_once_with('seed', x=1)
+            self.assertIs(tp._guide['target_mine'], True)
+
+
+def tp_home(faction):
+    """The ring planet with no terraforming step for `faction`."""
+    from economy.teacher import RING
+    return next(k for k in RING if tp._terraform_steps({}, {'faction': faction}, k) == 0)
+
+
+def ring_step(home, n):
+    from economy.teacher import RING
+    return RING[(RING.index(home)+n) % 7]
+
+
 class FedGatherTests(unittest.TestCase):
     """fed_gather (user 2026-11-30, N=3): a mine far from our buildings outside federations is dropped when a near one remains."""
 

@@ -5377,6 +5377,8 @@ def install_task_dedup():
         def scoring_pairs(snapshot, scores, goals):
             if p.scoring_pairs is not scoring_pairs:
                 return inner_pairs(snapshot, scores, goals)
+            if _guide.get('target_mine'):       # before the dedup, so the same mine as a root-N is dropped below
+                target_mine_slot(snapshot, scores, goals)
             kept = []
             for goal in goals:
                 if not _task_in(goal, kept):
@@ -7179,6 +7181,115 @@ def formed_mine_scores(env, snapshot, scores):
     return scores
 
 
+# target_mine (user 2026-12-02 「1개로 해」, E453; research/strategy/round-targets-baltaks-design.md 2a): one of the four
+# comparisons, the remembered plan's place, goes to the mine the sources would build now. BalTaks first.
+TARGET_MINE_FACTIONS = frozenset({'BalTaks'})
+TARGET_MINE_KEEP = 2                                # mines kept before the expansion (B02-S17, E440)
+RANGE_TILE = 12                                     # ship tech tile: range +1 (four_factions.value.navigation)
+TARGET_MINE_FREE_STEPS = {'RoundBoosterTerraformBuild': 1, 'SpaceshipCreditTerraform': 1}
+TARGET_MINE_TYPES = frozenset({'Build', 'RoundBoosterTerraformBuild', 'RoundBoosterRangeBuild', 'TwilightRangeBuild',
+                               'SpaceshipCreditTerraform', 'EclipseAsteroidMine'})
+
+
+def target_mine_time(state, player):
+    """Whether a mine is this player's target now: never in round 1 before Gaia 4 (E447); below two mines always (E440);
+    otherwise once the expansion is open — Gaia 4 or the range +1 tile (E440)."""
+    gaia = (player.get('research_tracks') or {}).get('gaia', 0) or 0
+    if state['round'] <= 1 and gaia < 4:
+        return False
+    if sum(kind == 'Mine' for kind in _structure_kinds(player).values()) < TARGET_MINE_KEEP:
+        return True
+    active = set(player.get('tech_tiles') or ()) - set(player.get('covered_tech_tiles') or ())
+    return gaia >= 4 or RANGE_TILE in active
+
+
+def _target_mine_price(state, player, action):
+    """(QIC, terraforming ore) this mine-building action pays, or None when the sources would not build it: 2+ range QIC
+    (PG14-S04), terraforming paid at 3 ore a step (conflicts C1), an Asteroid with a former in rounds 1-3 while a Transdim
+    planet is in reach (user, gaia_asteroid_hold). A former spent on an Asteroid counts as its QIC (BalTaks)."""
+    from economy.teacher import ORE_PER_STEP, RING, path_distance
+    from four_factions.value import navigation
+    kind, coord = action.get('type'), action.get('coord')
+    free = {2: 2, 6: 1}.get(action.get('id'), 0) if kind == 'PowerAction' else TARGET_MINE_FREE_STEPS.get(kind, 0)
+    if not coord or not (kind in TARGET_MINE_TYPES or (kind == 'PowerAction' and free)):
+        return None
+    planet = (state['board']['hexes'].get(coord) or {}).get('planet')
+    if not planet:
+        return None
+    reach = navigation(player) + (3 if kind.endswith('RangeBuild') else 0)
+    qic = max(0, (path_distance(state, [s['hex'] for s in player['structures']], coord)-reach+1)//2)
+    if qic >= 2:
+        return None
+    planet_type = planet['planet_type']
+    if planet_type == 'Asteroid':
+        if kind == 'EclipseAsteroidMine':
+            return qic, 0
+        if state['round'] <= GAIA_ASTEROID_HOLD_LAST_ROUND and _reach_targets(state, player, ('Transdim',)):
+            return None
+        return qic+1, 0
+    if planet_type == 'Gaia':
+        return qic+1, 0
+    steps = 3 if planet_type == 'ProtoPlanet' else (_terraform_steps(state, player, planet_type) or 0
+                                                    if planet_type in RING else 0)
+    paid, price = max(0, steps-free), ORE_PER_STEP[player['research_tracks'].get('terraforming', 0)]
+    if paid and price >= 3:
+        return None
+    return qic, paid*price
+
+
+def target_mine_index(snapshot, scores):
+    """Index of the mine the sources would build now among the unblocked candidates, or None. Order: less QIC, less
+    terraforming ore, then next to our buildings outside federations (the next federation), then more easy planets
+    around it (PG14-S02), then the root score."""
+    from current_actions.conservation import blocked
+    state, actor = snapshot['state'], snapshot.get('player')
+    if actor is None or not isinstance(state.get('phase'), dict) or 'ActionPhase' not in state['phase']:
+        return None
+    player = state['players'][actor]
+    if player['faction'] not in TARGET_MINE_FACTIONS or not target_mine_time(state, player):
+        return None
+    federated = {str(h) for h in player.get('federated_hexes') or ()}
+    outside = [s['hex'] for s in player['structures'] if str(s['hex']) not in federated]
+
+    def easy(coord):
+        count = 0
+        for other, cell in state['board']['hexes'].items():
+            planet = cell.get('planet')
+            if not planet or planet.get('owner') is not None or cell.get('structures') or _hex_distance(coord, other) != 1:
+                continue
+            steps = _terraform_steps(state, player, planet['planet_type'])
+            count += planet['planet_type'] in ('Gaia', 'Transdim') or (steps is not None and steps <= 1)
+        return count
+
+    best = None
+    for i, c in enumerate(snapshot['candidates']):
+        if blocked(scores[i]):
+            continue
+        price = _target_mine_price(state, player, c['action'])
+        if price is None:
+            continue
+        coord = c['action']['coord']
+        key = (*price, not any(_hex_distance(coord, h) == 1 for h in outside), -easy(coord), -scores[i][0], i)
+        if best is None or key < best:
+            best = key
+    return None if best is None else best[-1]
+
+
+def target_mine_slot(snapshot, scores, goals):
+    """Put the target mine in front of search's goals list (in place): the first place after the current choice, which a
+    remembered plan holds otherwise. The plan stays in the list behind it and in the memory (the mine is a single move,
+    family 'root', never remembered). Nothing changes when the current choice already is that mine or a legal federation
+    holds the place. The rollout judges."""
+    from four_factions.preparation import Goal, best_index
+    index = target_mine_index(snapshot, scores)
+    if index is None or index == best_index(scores, range(len(scores))):
+        return
+    if goals and goals[0].first is not None \
+            and snapshot['candidates'][goals[0].first]['action'].get('type') == 'FormFederation':
+        return
+    goals.insert(0, Goal(f"target-mine@{snapshot['candidates'][index]['action']['coord']}", 'root', first=index))
+
+
 def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune(seed, **kwargs):
     """Teacher factory: ships_menu1_all_tier + the user's candidate-pruning tables (E362, one game)."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier(seed, **kwargs)
@@ -7285,6 +7396,14 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens(seed, **kwargs)
     install_fed_up_cap()
     _guide['fed_up_cap'] = 2
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine(seed, **kwargs):
+    """Teacher factory: ..._fedtokens_fedup2 + target_mine (user 2026-12-02, E453): BalTaks compares the mine the sources
+    would build now in the remembered plan's place (target_mine_slot). Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2(seed, **kwargs)
+    _guide['target_mine'] = True
     return teacher
 
 
