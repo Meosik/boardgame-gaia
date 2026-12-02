@@ -2,7 +2,7 @@
 Real engine forks of ResearchAdvance from the logged positions (knowledge set to 4 when short; also with Gaia set to 3 and
 the former that level brings).  Evaluation = the function the rollouts end with (preparation, the guide factory of 154).
 No rollouts, read only.
-  scratch_153_former_value.py <game dir>
+  scratch_153_former_value.py <game dir> [former_qic]
 """
 import copy
 import gzip
@@ -24,8 +24,10 @@ def main():
     from gaia_rl import Environment
     tp.guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine(
         result['seed'], bgg_openings=True, shared_factions=True)
+    if len(sys.argv) > 2 and sys.argv[2] == 'former_qic':
+        tp._guide['former_qic'] = True
     import four_factions.preparation as prep
-    print('flags', {k: tp._guide.get(k) for k in ('lf_frozen', 'lf_more', 'lf_tables', 'track_income', 'qic_reach')},
+    print('flags', {k: tp._guide.get(k) for k in ('lf_frozen', 'lf_more', 'lf_tables', 'track_income', 'qic_reach', 'former_qic')},
           'potential', prep.potential.__name__)
     env = Environment(result['seed'], 2000)
     seat = result['factions'].index('BalTaks')

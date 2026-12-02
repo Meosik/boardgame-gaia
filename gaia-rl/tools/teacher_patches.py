@@ -753,6 +753,22 @@ def endgame_stock_vp(player):
     return stock + FINAL_RESEARCH_VP*levels
 
 
+def former_qic_value(state, player):
+    """former_qic (user 2026-12-02, E462): BalTaks turn a Gaiaformer into 1 QIC every round (PG14-S13, "at most 18 QIC"
+    from 3 formers x 6 rounds, so this is an upper bound: formers used for normal forming give less); PG14-S15 convert
+    the rest before passing; formers spent on asteroids are gone (PG24-S05). An unused former counts as the QIC it can
+    become now, so converting early gains nothing (our inference, no source). No limit on normal Gaia forming (PG14-S07)."""
+    import guide_value as gv
+    if player['faction'] != 'BalTaks':
+        return 0.0
+    kept = max(0, player['gaiaformers_total'] - player['resources'].get('spent_gaia_formers', 0))
+    result = gv.incomes_value(state, [0, 0, 0, kept, 0, 0, 0])
+    if state['round'] >= 1 and not player['passed']:
+        ready = max(0, kept - player['gaiaformers_deployed'] - player.get('gaiaformers_in_gaia_area', 0))
+        result += gv.materials(state, {'qic': ready})
+    return result
+
+
 def guide_potential(state, actor, *, home=None, guide_tracks=False):
     import guide_value as gv
     v = _value
@@ -776,6 +792,8 @@ def guide_potential(state, actor, *, home=None, guide_tracks=False):
             result += gv.materials(state, player['resources']) + lf_power_value(state, player)
         else:
             result += gv.materials(state, player['resources']) + gv.power_value(state, player)
+        if _guide.get('former_qic'):
+            result += former_qic_value(state, player)
     if horizon:
         # The frozen teacher's own Brainstone term (kept); its Gaia-area term unless lf_frozen.
         result += {'Area1': .5, 'Area2': 1.5, 'Area3': 4.2, 'Gaia': 0, None: 0}[power['brainstone']]
@@ -7445,6 +7463,14 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     would build now in the remembered plan's place (target_mine_slot). Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2(seed, **kwargs)
     _guide['target_mine'] = True
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic(seed, **kwargs):
+    """Teacher factory: ..._fedtokens_fedup2_targetmine + former_qic (user 2026-12-02, E462): every BalTaks Gaiaformer not
+    spent on an asteroid counts 1 QIC for each later round, an unused one 1 QIC now (former_qic_value). Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine(seed, **kwargs)
+    _guide['former_qic'] = True
     return teacher
 
 

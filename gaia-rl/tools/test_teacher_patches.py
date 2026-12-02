@@ -4269,6 +4269,80 @@ class TargetMineTests(unittest.TestCase):
             self.assertIs(tp._guide['target_mine'], True)
 
 
+class FormerQicTests(unittest.TestCase):
+    """former_qic (user 2026-12-02, E462): a BalTaks Gaiaformer not spent on an asteroid counts 1 QIC per later round, an unused one 1 QIC now."""
+    QIC = 7/1.5
+
+    @staticmethod
+    def state(round_=1, *, total=1, deployed=0, in_area=0, spent=0, passed=False, faction='BalTaks'):
+        player = {'faction': faction, 'gaiaformers_total': total, 'gaiaformers_deployed': deployed,
+                  'gaiaformers_in_gaia_area': in_area, 'passed': passed, 'resources': {'spent_gaia_formers': spent, 'qic': 0}}
+        return {'round': round_, 'players': [player]}
+
+    def value(self, state):
+        return tp.former_qic_value(state, state['players'][0])
+
+    def test_other_factions_get_nothing(self):
+        self.assertEqual(self.value(self.state(faction='Terrans', total=3)), 0.0)
+
+    def test_unused_former_is_five_later_rounds_and_one_now(self):
+        self.assertAlmostEqual(self.value(self.state(1)), 6*self.QIC)
+
+    def test_round_zero_counts_exactly_six_rounds(self):
+        self.assertAlmostEqual(self.value(self.state(0)), 6*self.QIC)
+
+    def test_converting_changes_nothing(self):
+        import guide_value as gv
+        before = self.state(2)
+        after = self.state(2, in_area=1)
+        after['players'][0]['resources']['qic'] = 1
+        total = lambda s: self.value(s) + gv.materials(s, {'qic': s['players'][0]['resources']['qic']})
+        self.assertAlmostEqual(total(before), total(after))
+
+    def test_deployed_former_loses_only_the_current_round(self):
+        self.assertAlmostEqual(self.value(self.state(1, deployed=1)), 5*self.QIC)
+
+    def test_spent_former_loses_every_round(self):
+        self.assertEqual(self.value(self.state(1, total=1, spent=1)), 0.0)
+        self.assertAlmostEqual(self.value(self.state(1, total=3, spent=1)), 2*6*self.QIC)
+
+    def test_passed_player_gets_no_current_round_qic(self):
+        self.assertAlmostEqual(self.value(self.state(1, passed=True)), 5*self.QIC)
+
+    def test_guide_potential_adds_it_before_the_last_round_only(self):
+        import copy
+        from faction_teachers.profiles import profiles
+        snapshot = next(s for _, s in play(rounds=1) if s['state']['round'] == 1)
+        state = copy.deepcopy(snapshot['state'])
+        player = state['players'][0]
+        player['faction'] = 'BalTaks'
+        player['gaiaformers_total'] = max(1, player['gaiaformers_total'])
+        home = profiles()[snapshot['state']['players'][0]['faction']].home
+        with mock.patch.dict(tp._guide):
+            tp._guide['former_qic'] = False
+            off = tp.guide_potential(state, 0, home=home)
+            tp._guide['former_qic'] = True
+            on = tp.guide_potential(state, 0, home=home)
+            self.assertAlmostEqual(on - off, tp.former_qic_value(state, player))
+            self.assertGreater(on - off, 0)
+            state['round'] = 6
+            tp._guide['endgame_prices'] = True
+            tp._guide['former_qic'] = False
+            off = tp.guide_potential(state, 0, home=home)
+            tp._guide['former_qic'] = True
+            self.assertEqual(tp.guide_potential(state, 0, home=home), off)
+
+    def test_factory_sets_former_qic(self):
+        name = ('guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_'
+                'fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine')
+        sentinel = object()
+        with mock.patch.dict(tp._guide), mock.patch.object(tp, name, return_value=sentinel) as base:
+            tp._guide.pop('former_qic', None)
+            self.assertIs(getattr(tp, name + '_formerqic')('seed', x=1), sentinel)
+            base.assert_called_once_with('seed', x=1)
+            self.assertIs(tp._guide['former_qic'], True)
+
+
 def tp_home(faction):
     """The ring planet with no terraforming step for `faction`."""
     from economy.teacher import RING
