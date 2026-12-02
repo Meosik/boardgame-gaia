@@ -5591,6 +5591,11 @@ def knowledge_to_credit_scores(env, snapshot, scores):
 # while a Transdim planet is in reach ("엥간하면": with none in reach the former has no other use).
 # Flexible (user 10-26 "유동적으로", debate 1/1): few usable rounds lower the hold to a penalty, not an automatic allow;
 # a fixed opening that left the asteroid build allowed is respected; never every candidate blocked (lab 111 pair-004 crash).
+# Range builds (TwilightRangeBuild, RoundBoosterRangeBuild) also spend a former on an Asteroid: added 2026-12-03, E464,
+# lab 154 row75 (BalTaks, round 2, TwilightRangeBuild slipped through). EclipseAsteroidMine spends no former: not covered.
+ASTEROID_FORMER_BUILDS = frozenset({'Build', 'TwilightRangeBuild', 'RoundBoosterRangeBuild'})
+
+
 def gaia_asteroid_hold_scores(env, snapshot, scores):
     from current_actions.conservation import BLOCKED, PREFIX, blocked
     state, actor = snapshot['state'], snapshot.get('player')
@@ -5603,7 +5608,7 @@ def gaia_asteroid_hold_scores(env, snapshot, scores):
     hexes = state['board']['hexes']
 
     def asteroid_build(action):
-        if action.get('type') != 'Build':
+        if action.get('type') not in ASTEROID_FORMER_BUILDS:
             return False
         planet = (hexes.get(str(action.get('coord'))) or {}).get('planet')
         return bool(planet) and planet['planet_type'] == 'Asteroid' and not planet['is_gaia_formed']

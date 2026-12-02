@@ -1717,6 +1717,31 @@ class OpeningBudgetTests(unittest.TestCase):
         self.assertEqual(out[1], scores[1])
         self.assertEqual(scores[0], (5.0, 'asteroid'))     # input untouched
 
+    def test_gaia_asteroid_hold_blocks_range_builds_on_an_asteroid_but_not_on_other_planets_or_eclipse_mine(self):
+        from current_actions.conservation import blocked
+        tp._guide['mj01'] = True                           # restored by setUp's cleanup
+        hexes = {'0,0': {'planet': {'planet_type': 'Asteroid', 'is_gaia_formed': False}},
+                 '1,0': {'planet': {'planet_type': 'Red', 'is_gaia_formed': False}}}
+        player = {'faction': 'BalTaks', 'research_tracks': {'gaia': 1}, 'explored_ships': [],
+                  'resources': {'power': {'bowl1': 6, 'bowl2': 0, 'bowl3': 0}}}
+        state = {'round': 2, 'phase': {'ActionPhase': {}}, 'board': {'hexes': hexes}, 'players': [player]}
+
+        def run(kind, coord):
+            snapshot = {'player': 0, 'state': state, 'candidates': [
+                {'action': {'type': kind, 'coord': coord}}, {'action': {'type': 'Build', 'coord': '1,0'}}]}
+            scores = [(5.0, 'candidate'), (4.0, 'other')]
+            with mock.patch.object(tp, '_reach_targets', return_value=[('2,0', {}, 0, 0)]):
+                return scores, tp.gaia_asteroid_hold_scores(None, snapshot, scores)
+
+        for kind in ('TwilightRangeBuild', 'RoundBoosterRangeBuild'):
+            scores, out = run(kind, '0,0')
+            self.assertTrue(blocked(out[0]), kind)
+            self.assertEqual(out[1], scores[1], kind)
+        scores, out = run('TwilightRangeBuild', '1,0')     # a non-Asteroid planet
+        self.assertEqual(out, scores)
+        scores, out = run('EclipseAsteroidMine', '0,0')    # spends no former
+        self.assertEqual(out, scores)
+
     def test_gaia_asteroid_hold_few_tokens_or_late_round_is_a_penalty_not_a_block(self):
         for kwargs in ({'tokens': 3}, {'rnd': 3}):
             scores, out, blocked = self._asteroid_hold('Itars', **kwargs)
