@@ -3052,8 +3052,31 @@ def _gaia4_plan_cost(snapshot, goal, cost):
     if not levels:
         return cost
     pending = max(0, max(levels) - player['research_tracks'].get('gaia', 0))
-    cut = 4*min(pending, _gaia4_tiles_left(player))
-    return {**cost, 'knowledge': max(0, cost['knowledge'] - cut)}
+    tiles = min(pending, _gaia4_tiles_left(player))
+    if not tiles:
+        return cost
+    # Codex debate 1/1 12-02: a tile is only discounted with the upgrades that bring it paid for (the Gaia plan
+    # itself has no upgrade step) — the chain from the highest building held, a trading station first when none.
+    kinds = {_structure_kind(s) for s in player.get('structures', ())}
+    start = 2 if 'ResearchLab' in kinds else 1 if 'TradingStation' in kinds else 0
+    owed, got = [], 0
+    for kind in _GAIA4_CHAIN[start:]:
+        if got == tiles:
+            break
+        owed.append(kind)
+        got += kind != 'TradingStation'
+    total = {**cost, 'knowledge': max(0, cost['knowledge'] - 4*tiles)}
+    for kind in owed:
+        for key, n in _GAIA4_UPGRADE_COST[kind].items():
+            total[key] = total.get(key, 0) + n
+    return total
+
+
+# Upgrade costs (rulebook p.11: trading station 2 ore 6 credits — 3 with a neighbour, not counted —, lab 3 ore 5 credits,
+# academy 6 ore 6 credits); the lab and the academy bring the two tiles.
+_GAIA4_CHAIN = ('TradingStation', 'ResearchLab', 'Academy')
+_GAIA4_UPGRADE_COST = {'TradingStation': {'ore': 2, 'credits': 6}, 'ResearchLab': {'ore': 3, 'credits': 5},
+                       'Academy': {'ore': 6, 'credits': 6}}
 
 
 # ambas_nav2(ships_menu1_all only; user 2026-10-25, lab 106 pair-022, known-bad-decisions.md 16; gaia-strategy-claims.csv

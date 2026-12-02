@@ -2103,9 +2103,13 @@ class OpeningBudgetTests(unittest.TestCase):
                   'structures': [{'kind': 'ResearchLab', 'hex': '0,0'}], 'resources': {}}
         snapshot = {'player': 0, 'state': {'round': 1, 'phase': {'ActionPhase': {}}, 'players': [player]}}
         goal = Goal('research-gaia-4', 'research', target='GaiaProject', level=4)
-        self.assertEqual(tp._gaia4_plan_cost(snapshot, goal, {'knowledge': 8}), {'knowledge': 4})   # academy tile left
+        # the academy tile left, its upgrade paid in the cost (Codex debate 1/1)
+        self.assertEqual(tp._gaia4_plan_cost(snapshot, goal, {'knowledge': 8}), {'knowledge': 4, 'ore': 6, 'credits': 6})
         player['structures'] = [{'kind': 'TradingStation', 'hex': '0,0'}]
-        self.assertEqual(tp._gaia4_plan_cost(snapshot, goal, {'knowledge': 8}), {'knowledge': 0})
+        self.assertEqual(tp._gaia4_plan_cost(snapshot, goal, {'knowledge': 8}), {'knowledge': 0, 'ore': 9, 'credits': 11})
+        player['research_tracks']['gaia'] = 3                                       # one tile enough: the lab only
+        self.assertEqual(tp._gaia4_plan_cost(snapshot, goal, {'knowledge': 4}), {'knowledge': 0, 'ore': 3, 'credits': 5})
+        player['research_tracks']['gaia'] = 2
         player['structures'] = [{'kind': 'Academy', 'hex': '0,0'}]
         self.assertEqual(tp._gaia4_plan_cost(snapshot, goal, {'knowledge': 8}), {'knowledge': 8})
 
