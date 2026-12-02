@@ -3000,9 +3000,10 @@ def _lead_tracks(snapshot, scores, wanted, why):
 # power action leads; when it is not legal only for want of power, the smallest burn that makes it legal leads
 # (153 row32: bowl III 3 → burn 1 → 4 power → 2 ore, E446) — order only, and PowerToOre is blocked only when 2+ ore
 # are missing (the power action gives 2 ore for 4 power, the conversion 1 for 3; with 1 missing the conversion suffices).
+# No ore lead when the next lab / academy cannot be paid in credits this round (E457).
 GAIA4_FIRST_LAST_ROUND = 2
 GAIA4_FIRST_FACTIONS = ('BalTaks',)
-_GAIA4_ORE = (('ResearchLab', 6), ('TradingStation', 3))     # holding this, the next upgrade costs this much ore
+_GAIA4_ORE = (('ResearchLab', 6, 6), ('TradingStation', 3, 5))   # holding this: (building, ore, credits) of the next upgrade
 
 
 def gaia4_first_on(state, player):
@@ -3019,11 +3020,17 @@ def _gaia4_tiles_left(player):
 
 
 def _gaia4_ore_short(player):
+    """Ore missing for the next lab / academy, 0 when it cannot be paid in credits this round. Credits in reach: held
+    plus the bowl III power left after the 4-power ore action, 1:1. Future charges and ship actions are not counted."""
     kinds = {_structure_kind(s) for s in player.get('structures', ())}
     if 'Academy' in kinds:
         return 0
-    need = next((ore for kind, ore in _GAIA4_ORE if kind in kinds), 0)
-    return max(0, need - player['resources'].get('ore', 0))
+    res = player['resources']
+    reach = res.get('credits', 0) + max(0, (res.get('power') or {}).get('bowl3', 0) - 4)
+    for kind, ore, credits in _GAIA4_ORE:
+        if kind in kinds and reach >= credits:
+            return max(0, ore - res.get('ore', 0))
+    return 0
 
 
 def gaia4_first_scores(env, snapshot, scores):

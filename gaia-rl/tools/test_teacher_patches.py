@@ -2083,7 +2083,7 @@ class OpeningBudgetTests(unittest.TestCase):
         from current_actions.conservation import blocked
         tp._guide.update(byfaction=True, faction_guide=True)
         player = {'faction': 'BalTaks', 'research_tracks': {'gaia': 2},
-                  'structures': [{'kind': 'ResearchLab', 'hex': '0,0'}], 'resources': {'ore': 3}}
+                  'structures': [{'kind': 'ResearchLab', 'hex': '0,0'}], 'resources': {'ore': 3, 'credits': 6}}
         state = {'round': 1, 'phase': {'ActionPhase': {}}, 'players': [player]}
         actions = [{'type': 'Build', 'coord': '2,0'},
                    {'type': 'FreeAction', 'kind': 'PowerToOre', 'count': 1},
@@ -2099,6 +2099,29 @@ class OpeningBudgetTests(unittest.TestCase):
         player['resources']['ore'] = 6
         scores = [(9.0, 'm'), (8.0, 'c'), (1.0, 'pa')]
         self.assertIs(tp.gaia4_first_scores(None, snapshot, scores), scores)      # academy ore held: no lead
+
+    def test_gaia4_first_ore_does_not_lead_without_credits(self):
+        from current_actions.conservation import blocked
+        tp._guide.update(byfaction=True, faction_guide=True)
+        res = {'ore': 3, 'credits': 5, 'power': {'bowl3': 4}}
+        player = {'faction': 'BalTaks', 'research_tracks': {'gaia': 2},
+                  'structures': [{'kind': 'ResearchLab', 'hex': '0,0'}], 'resources': res}
+        state = {'round': 1, 'phase': {'ActionPhase': {}}, 'players': [player]}
+        actions = [{'type': 'Build', 'coord': '2,0'},
+                   {'type': 'FreeAction', 'kind': 'PowerToOre', 'count': 1},
+                   {'type': 'PowerAction', 'id': 3, 'coord': None}]
+        snapshot = {'player': 0, 'state': state, 'candidates': [{'action': a} for a in actions]}
+        scores = [(9.0, 'm'), (8.0, 'c'), (1.0, 'pa')]
+        self.assertIs(tp.gaia4_first_scores(None, snapshot, scores), scores)      # 5 credits < 6: nothing leads
+        res['power']['bowl3'] = 5                                                  # 5 + 1 left over = 6
+        lifted = tp.gaia4_first_scores(None, snapshot, scores)
+        self.assertTrue(blocked(lifted[1]))                                        # 3 ore short: conversion is out
+        self.assertGreater(lifted[2][0], lifted[0][0])
+        res.update(ore=1, power={'bowl3': 4})
+        player['structures'] = [{'kind': 'ResearchLab', 'hex': '0,0'}, {'kind': 'TradingStation', 'hex': '1,0'}]
+        self.assertEqual(tp._gaia4_ore_short(player), 2)                           # falls through to the lab upgrade
+        res['credits'] = 4
+        self.assertEqual(tp._gaia4_ore_short(player), 0)
 
     def test_gaia4_first_plan_cost_counts_the_tiles(self):
         from four_factions.preparation import Goal
