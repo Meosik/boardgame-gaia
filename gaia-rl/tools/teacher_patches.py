@@ -2993,11 +2993,13 @@ def _lead_tracks(snapshot, scores, wanted, why):
 # 해야함」 · 「미뤄도 가이아 4가 먼저.」, E445–E447; 153 BalTaks R1 ended at Gaia 2): while BalTaks with track_steps is
 # below Gaia 4 in rounds 1-GAIA4_FIRST_LAST_ROUND ("R1, 늦어도 R2", E440), the route is knowledge 4 on Gaia plus the
 # lab and academy tiles on Gaia, ore from power. Hard bans (_block_out): Terraforming research, the other tracks'
-# research while the Gaia advance is offered, the knowledge power actions, and a tech-tile variant that does not
-# advance Gaia when the same move offers one that does. Ore: short of the next lab / academy (_GAIA4_ORE), the ore
+# research while the Gaia advance is offered, and a tech-tile variant that does not advance Gaia when the same move
+# offers one that does. The knowledge power actions are NOT banned (user 2026-12-02 「지식을 받는 파워 행동을 막는게
+# 아니지. 광석은 아카데미를 위한거였는데 막혔을 수도 있고 지식 4개 모아서 할 수도 있잖아」, E455: the academy may be
+# blocked, 4 knowledge for the Gaia advance is a route too). Ore: short of the next lab / academy (_GAIA4_ORE), the ore
 # power action leads; when it is not legal only for want of power, the smallest burn that makes it legal leads
-# (153 row32: bowl III 3 → burn 1 → 4 power → 2 ore, E446) — order only, and PowerToOre is blocked then (the power
-# action gives 2 ore for 4 power, the conversion 1 for 3).
+# (153 row32: bowl III 3 → burn 1 → 4 power → 2 ore, E446) — order only, and PowerToOre is blocked only when 2+ ore
+# are missing (the power action gives 2 ore for 4 power, the conversion 1 for 3; with 1 missing the conversion suffices).
 GAIA4_FIRST_LAST_ROUND = 2
 GAIA4_FIRST_FACTIONS = ('BalTaks',)
 _GAIA4_ORE = (('ResearchLab', 6), ('TradingStation', 3))     # holding this, the next upgrade costs this much ore
@@ -3039,7 +3041,6 @@ def gaia4_first_scores(env, snapshot, scores):
     gaia_research = any(act[i].get('track') == 'GaiaProject' for i in research)
     out |= {i for i in research if act[i].get('track') == 'Terraforming'
             or (gaia_research and act[i].get('track') != 'GaiaProject')}
-    out |= {i for i, a in enumerate(act) if a.get('type') == 'PowerAction' and a.get('id') in POWER_ACTION_KNOWLEDGE}
     groups = {}
     for i, a in enumerate(act):
         if 'tech_tile_choice' in a:
@@ -3065,8 +3066,9 @@ def gaia4_first_scores(env, snapshot, scores):
                 break
     if not lead:
         return lifted
-    lifted = _block_out(lifted, [i for i in live if _free_kind(act[i], 'PowerToOre')],
-                        'BalTaks ore from the power action (gaia4_first)')
+    if short > 1:
+        lifted = _block_out(lifted, [i for i in live if _free_kind(act[i], 'PowerToOre')],
+                            'BalTaks ore from the power action (gaia4_first)')
     top = max(s[0] for s in lifted if not blocked(s))
     i = lead[0]
     if lifted[i][0] < top:

@@ -2050,7 +2050,7 @@ class OpeningBudgetTests(unittest.TestCase):
         levels['science'] = 0
         self.assertIs(tp.track_steps_scores(None, snapshot, scores), scores)    # byfaction alone: off
 
-    def test_gaia4_first_blocks_terraforming_knowledge_and_off_gaia_tiles(self):
+    def test_gaia4_first_blocks_terraforming_and_off_gaia_tiles(self):
         from current_actions.conservation import blocked
         tp._guide.update(byfaction=True, faction_guide=True)   # restored by setUp's cleanup
         player = {'faction': 'BalTaks', 'research_tracks': {'gaia': 2},
@@ -2068,7 +2068,7 @@ class OpeningBudgetTests(unittest.TestCase):
         snapshot = {'player': 0, 'state': state, 'candidates': [{'action': a} for a in actions]}
         scores = [(float(9-i), str(i)) for i in range(len(actions))]
         lifted = tp.gaia4_first_scores(None, snapshot, scores)
-        self.assertEqual([blocked(s) for s in lifted], [True, False, True, True, True, False, False])
+        self.assertEqual([blocked(s) for s in lifted], [True, False, True, False, True, False, False])   # knowledge power action stays
         self.assertIn('gaia4_first', lifted[0][1])
         player['research_tracks']['gaia'] = 4
         self.assertIs(tp.gaia4_first_scores(None, snapshot, scores), scores)      # Gaia 4 reached
@@ -2092,6 +2092,10 @@ class OpeningBudgetTests(unittest.TestCase):
         lifted = tp.gaia4_first_scores(None, snapshot, [(9.0, 'm'), (8.0, 'c'), (1.0, 'pa')])
         self.assertTrue(blocked(lifted[1]))                                        # 3 power for 1 ore is out
         self.assertGreater(lifted[2][0], lifted[0][0])                             # the ore power action leads
+        player['resources']['ore'] = 5                                             # one ore missing: conversion enough
+        lifted = tp.gaia4_first_scores(None, snapshot, [(9.0, 'm'), (8.0, 'c'), (1.0, 'pa')])
+        self.assertFalse(blocked(lifted[1]))
+        self.assertGreater(lifted[2][0], lifted[0][0])                             # the ore power action still leads
         player['resources']['ore'] = 6
         scores = [(9.0, 'm'), (8.0, 'c'), (1.0, 'pa')]
         self.assertIs(tp.gaia4_first_scores(None, snapshot, scores), scores)      # academy ore held: no lead
