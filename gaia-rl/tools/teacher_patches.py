@@ -5439,6 +5439,8 @@ def install_task_dedup():
                 return inner_pairs(snapshot, scores, goals)
             if _guide.get('target_mine'):       # before the dedup, so the same mine as a root-N is dropped below
                 target_mine_slot(snapshot, scores, goals)
+            if _guide.get('fed_seed'):
+                fed_seed_slot(snapshot, scores, goals)
             kept = []
             for goal in goals:
                 if not _task_in(goal, kept):
@@ -7355,6 +7357,75 @@ def target_mine_slot(snapshot, scores, goals):
     goals.insert(0, Goal(f"target-mine@{snapshot['candidates'][index]['action']['coord']}", 'root', first=index))
 
 
+# fed_seed (E470, research/strategy/federation-mix-design.md draft E; SH03-S17 "do not scatter the mines, mind the empty space
+# satellites would need"): 154 Firaks grew two groups in turn (power 4 · 3 · 1 at the end of round 3), so a federation needed 8
+# satellites. fed_cluster links ALL our buildings; here the strongest group before the first federation gets one comparison.
+FED_SEED_REACH = 2          # chained within 2 hexes, as in federation_progress
+
+
+def fed_seed_groups(player):
+    """The strongest groups (sets of hexes, buildings chained within FED_SEED_REACH) of a player without a federation; several
+    on an equal power. Empty once a group reaches the threshold: then links and tokens are missing, not power."""
+    power = {str(s['hex']): _fed_power(player, s) for s in player['structures'] if _structure_power(s)}
+    groups, left = [], set(power)
+    while left:
+        group, todo = set(), [left.pop()]
+        while todo:
+            h = todo.pop()
+            group.add(h)
+            near = {o for o in left if _hex_distance(h, o) <= FED_SEED_REACH}
+            left -= near
+            todo.extend(near)
+        groups.append((sum(power[h] for h in group), group))
+    top = max((p for p, _ in groups), default=0)
+    return [] if top >= _fed_threshold(player) else [g for p, g in groups if p == top]
+
+
+def fed_seed_index(snapshot, scores):
+    """Index of the best-ranked unblocked move that strengthens a strongest group before our first federation - a mine within
+    FED_SEED_REACH of it or a mine of it -> trading station (while it holds fewer than FED_PLAN_TWO_POWER two-power
+    buildings, user 2026-11-27) - or None."""
+    from current_actions.conservation import blocked
+    state, actor = snapshot['state'], snapshot.get('player')
+    if actor is None or not isinstance(state.get('phase'), dict) or 'ActionPhase' not in state['phase']:
+        return None
+    player = state['players'][actor]
+    if player.get('federated_hexes') or player['faction'] in FED_TS_FIRST_EXCEPT:
+        return None
+    groups, kinds = fed_seed_groups(player), _structure_kinds(player)
+    powers = {str(s['hex']): _structure_power(s) for s in player['structures']}
+    open_ = {h for g in groups if sum(powers[h] == 2 for h in g) < FED_PLAN_TWO_POWER for h in g if kinds[h] == 'Mine'}
+    members = set().union(*groups)
+    best = None
+    for i, c in enumerate(snapshot['candidates']):
+        a = c['action']
+        if blocked(scores[i]) or not isinstance(a, dict) or not a.get('coord'):
+            continue
+        target = _fed_up_target(a)
+        if target is not None:
+            fits = target[1] == 'TradingStation' and target[0] in open_
+        else:
+            mine = a.get('type') in TARGET_MINE_TYPES or (a.get('type') == 'PowerAction' and a.get('id') in (2, 6))
+            fits = mine and any(_hex_distance(a['coord'], h) <= FED_SEED_REACH for h in members)
+        if fits and (best is None or (scores[i][0], -i) > (scores[best][0], -best)):
+            best = i
+    return best
+
+
+def fed_seed_slot(snapshot, scores, goals):
+    """Put that move in front of search's goals list (in place), as target_mine_slot does; behind a target mine, and not at all
+    when it is the current choice or a legal federation holds the place. Order only: the rollout judges."""
+    from four_factions.preparation import Goal, best_index
+    index = fed_seed_index(snapshot, scores)
+    if index is None or index == best_index(scores, range(len(scores))):
+        return
+    first = goals[0].first if goals else None
+    if first is not None and snapshot['candidates'][first]['action'].get('type') == 'FormFederation':
+        return
+    goals.insert(int(bool(goals) and goals[0].name.startswith('target-mine@')),
+                 Goal(f"fed-seed@{snapshot['candidates'][index]['action']['coord']}", 'root', first=index))
+
+
 # fed_ts_first (E466–E468, research/strategy/federation-mix-design.md rule A; B2-05 "a federation with many mines is
 # usually not declared", B2-06 "mine → trading station is the most efficient way to add power", SH03-S22 "no such upgrade
 # inside a finished federation"): 154 BalTaks round 4 declared academy + 3 mines with 4 satellites holding 3 ore 10
@@ -7591,6 +7662,14 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic(seed, **kwargs)
     _guide['fed_ts_first'] = True
     _wrap_rank('_fed_ts_first', fed_ts_first_scores)
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed(seed, **kwargs):
+    """Teacher factory: ..._formerqic_tsfirst + fed_seed (E470): before our first federation the best move for our strongest
+    group is always compared (fed_seed_slot). Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst(seed, **kwargs)
+    _guide['fed_seed'] = True
     return teacher
 
 

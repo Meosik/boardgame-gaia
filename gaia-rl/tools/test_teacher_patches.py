@@ -4473,6 +4473,121 @@ class FedTsFirstTests(unittest.TestCase):
             wrap.assert_called_once_with('_fed_ts_first', tp.fed_ts_first_scores)
 
 
+class FedSeedTests(unittest.TestCase):
+    """fed_seed (E470, federation-mix-design.md draft E): before the first federation the best move for the strongest group is compared."""
+    BASE = ('guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_'
+            'fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst')
+    PASS = {'type': 'Pass'}
+
+    def snap(self, actions, mines=('0,0', '0,1', '6,0'), kinds=None, **kw):
+        snap = TargetMineTests.snapshot(actions, {}, mines=mines, faction='Firaks', **kw)
+        for s in snap['state']['players'][0]['structures']:
+            s['kind'] = (kinds or {}).get(s['hex'], 'Mine')
+        return snap
+
+    @staticmethod
+    def build(coord, kind='Build'):
+        return {'type': kind, 'coord': coord}
+
+    @staticmethod
+    def scores(n):
+        return [(float(10-i), 'x') for i in range(n)]
+
+    def pick(self, actions, scores=None, **kw):
+        return tp.fed_seed_index(self.snap(actions, **kw), scores or self.scores(len(actions)))
+
+    def test_mine_near_the_stronger_group_beats_a_higher_ranked_one_near_the_weaker(self):
+        acts = [self.PASS, self.build('5,0'), self.build('2,0')]       # group 0,0 + 0,1 = power 2; lone mine 6,0 = 1
+        self.assertEqual(self.pick(acts), 2)
+
+    def test_distance_three_is_not_picked_and_two_is(self):
+        self.assertIsNone(self.pick([self.PASS, self.build('3,0')], mines=('0,0', '0,1')))
+        self.assertEqual(self.pick([self.PASS, self.build('2,0')], mines=('0,0', '0,1')), 1)
+
+    def test_equal_groups_take_the_best_ranked_across_both(self):
+        acts = [self.PASS, self.build('5,0'), self.build('2,0')]
+        self.assertEqual(self.pick(acts, mines=('0,0', '6,0')), 1)
+        self.assertEqual(self.pick(acts, [(1.0, 'x'), (2.0, 'x'), (5.0, 'x')], mines=('0,0', '6,0')), 2)
+
+    def test_trading_station_upgrade_of_a_group_mine(self):
+        up = {'type': 'Upgrade', 'coord': '0,0', 'to': 'TradingStation'}
+        self.assertEqual(self.pick([self.PASS, up]), 1)
+        full = dict(mines=('0,0', '0,1', '0,2'), kinds={'0,0': 'TradingStation', '0,1': 'TradingStation'})
+        up = {'type': 'Upgrade', 'coord': '0,2', 'to': 'TradingStation'}
+        self.assertIsNone(self.pick([self.PASS, up], **full))                        # two two-power buildings already
+        lab = {'type': 'Upgrade', 'coord': '0,0', 'to': 'ResearchLab'}
+        self.assertIsNone(self.pick([self.PASS, lab]))
+        outside = {'type': 'Upgrade', 'coord': '6,0', 'to': 'TradingStation'}        # a mine of the weaker group
+        self.assertIsNone(self.pick([self.PASS, outside]))
+
+    def test_blocked_candidate_is_skipped(self):
+        from current_actions.conservation import BLOCKED, PREFIX
+        acts = [self.PASS, self.build('2,0'), self.build('1,2')]
+        self.assertEqual(self.pick(acts, [(1.0, 'x'), (BLOCKED, PREFIX+'x'), (0.5, 'x')]), 2)
+
+    def test_none_for_ivits_federated_other_phase_and_a_group_of_seven(self):
+        acts = [self.PASS, self.build('2,0')]
+        snap = self.snap(acts)
+        snap['state']['players'][0]['faction'] = 'Ivits'
+        self.assertIsNone(tp.fed_seed_index(snap, self.scores(2)))
+        snap = self.snap(acts)
+        snap['state']['players'][0]['federated_hexes'] = ['0,0']
+        self.assertIsNone(tp.fed_seed_index(snap, self.scores(2)))
+        snap = self.snap(acts)
+        snap['state']['phase'] = {'Setup': {}}
+        self.assertIsNone(tp.fed_seed_index(snap, self.scores(2)))
+        seven = tuple(f'0,{r}' for r in range(7))
+        self.assertIsNone(self.pick([self.PASS, self.build('2,0')], mines=seven))
+
+    def test_slot_goes_before_the_plan_and_not_when_current_or_a_federation_leads(self):
+        from four_factions.preparation import Goal
+        snap = self.snap([self.PASS, self.build('2,0'), {'type': 'FormFederation'}])
+        plan = Goal('colony@9,9', 'colony', '9,9')
+        goals = [plan]
+        tp.fed_seed_slot(snap, self.scores(3), goals)
+        self.assertEqual(goals, [Goal('fed-seed@2,0', 'root', first=1), plan])
+        same = [plan]                                                                 # already the current choice
+        tp.fed_seed_slot(snap, [(1.0, 'x'), (9.0, 'x'), (0.0, 'x')], same)
+        self.assertEqual(same, [plan])
+        fed = [Goal('federation-2', 'root', first=2), plan]
+        tp.fed_seed_slot(snap, self.scores(3), fed)
+        self.assertEqual(len(fed), 2)
+        mine = Goal('target-mine@9,9', 'root', first=0)
+        behind = [mine, plan]
+        tp.fed_seed_slot(snap, self.scores(3), behind)
+        self.assertEqual([g.name for g in behind], ['target-mine@9,9', 'fed-seed@2,0', 'colony@9,9'])
+
+    def test_comparison_order_on_and_off(self):
+        import four_factions.preparation as p
+        for name in ('goals_for', 'interleave_families', 'scoring_pairs'):
+            self.addCleanup(setattr, p, name, getattr(p, name))
+        snap = self.snap([self.PASS, self.build('2,0')])
+        p.goals_for = lambda snapshot, **kw: []
+        p.scoring_pairs = lambda snapshot, scores, goals: []
+        tp.install_task_dedup()
+        plan = p.Goal('colony@9,9', 'colony', '9,9')
+        with mock.patch.dict(tp._guide, {'fed_seed': True}), mock.patch.object(tp, 'setup_places', return_value=0), \
+                mock.patch.object(tp, '_part', return_value=True):
+            p.goals_for(snap)
+            goals = [plan]
+            p.scoring_pairs(snap, self.scores(2), goals)
+            self.assertEqual([g.name for g in goals], ['fed-seed@2,0', 'colony@9,9'])
+        with mock.patch.dict(tp._guide), mock.patch.object(tp, 'setup_places', return_value=0):
+            tp._guide.pop('fed_seed', None)
+            p.goals_for(snap)
+            goals = [plan]
+            p.scoring_pairs(snap, self.scores(2), goals)
+            self.assertEqual(goals, [plan])                                           # off by default
+
+    def test_factory_sets_fed_seed(self):
+        sentinel = object()
+        with mock.patch.dict(tp._guide), mock.patch.object(tp, self.BASE, return_value=sentinel) as base:
+            tp._guide.pop('fed_seed', None)
+            self.assertIs(getattr(tp, self.BASE + '_fedseed')('seed', x=1), sentinel)
+            base.assert_called_once_with('seed', x=1)
+            self.assertIs(tp._guide['fed_seed'], True)
+
+
 def tp_home(faction):
     """The ring planet with no terraforming step for `faction`."""
     from economy.teacher import RING
