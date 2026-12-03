@@ -1,0 +1,11 @@
+{
+ "description": "..._creditpaths_fednext_passalt + ts_onward + fed_seed_cheap (E514): in rounds 1-3 no trading station that cannot go on to a research lab, at most two; fed_seed prefers a mine without terraforming ore. + burn_short + charge_tie (E516): no burn while the next federation lacks tokens, a charge worth its VP is accepted through round 5. + keep_two + start_spread + fed_ts_two (E517): a mine is compared while fewer than two stand (rounds 2-5), one start near an opponent is enough, two trading stations before a declaration. Lab measurement budget: 4 comparisons, 60 s cap, comparisons in 2 processes. + lab_two (E521): a second research lab of Xenos / Hadsch Hallas is ranked from the first lab's base (62, not 37).",
+ "source": "gaia-rl/baseline-teacher-20260917",
+ "factory": "teacher_patches:guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo",
+ "kwargs": {"bgg_openings": true, "shared_factions": true},
+ "comparisons": 4,
+ "horizon_incomes": 1,
+ "frozen": true,
+ "max_seconds": 60,
+ "parallel": 2
+}

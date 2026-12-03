@@ -16,6 +16,7 @@ import four_factions.preparation as p
 import bgg_openings.planning as planning
 import faction_teachers.paths as paths
 from four_factions.timed import TimedPreparationTeacher
+from strategy_teacher import StrategyTeacher
 
 def layers(f, seen):
     """Names of every function reachable through the closures of `f`, the repeated ones repeated."""
@@ -40,7 +41,8 @@ for room in range(3):
     out.append({name: sorted(layers(f, set())) for name, f in (
         ('rank', p.Policies.rank), ('goals_for', p.goals_for), ('leaf_value', p.leaf_value), ('rollout', p.rollout), ('search', p.search),
         ('scoring_pairs', p.scoring_pairs), ('interleave_families', p.interleave_families), ('planning.goals', planning.goals),
-        ('select_action', planning.select_action), ('paths.goals', paths.goals), ('choose', TimedPreparationTeacher.choose))})
+        ('select_action', planning.select_action), ('paths.goals', paths.goals), ('choose', TimedPreparationTeacher.choose),
+        ('old score', StrategyTeacher.score))})
     out[-1]['horizon'] = p.reached_horizon.__module__
 print(json.dumps(out))
 '''
@@ -66,7 +68,7 @@ class FactoryTwiceTests(unittest.TestCase):
         self.check('_lf_ts_ships')
 
     def test_newest_stack(self):
-        self.check('_fednext_passalt_tsonward')
+        self.check('_fednext_passalt_tsonward_labtwo')
 
 
 if __name__ == '__main__':

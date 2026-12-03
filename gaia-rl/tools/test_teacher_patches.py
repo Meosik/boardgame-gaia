@@ -5018,6 +5018,41 @@ class FedSeedTests(unittest.TestCase):
             self.assertTrue(all(tp._guide[k] for k in ('ts_onward', 'fed_seed_cheap', 'burn_short', 'charge_tie', 'keep_two',
                                                        'start_spread', 'fed_ts_two')))
 
+    def test_lab_two(self):
+        import strategy_teacher as st
+        def player(pid, kinds):
+            return {'player_id': pid, 'structures': [{'kind': k} for k in kinds]}
+        def snap(kinds):
+            return {'player': 0, 'state': {'players': [player(0, kinds), player(1, ['ResearchLab'])]}}
+        lab = {'type': 'Upgrade', 'to': 'ResearchLab'}
+        twilight = {'type': 'TwilightFreeResearchLab'}
+        station = {'type': 'Upgrade', 'to': 'TradingStation'}
+        with mock.patch.object(st.StrategyTeacher, 'score', lambda self, snapshot, action: (40.0, 'why')):
+            tp.install_lab_two()
+            tp.install_lab_two()
+            score = st.StrategyTeacher.score
+            has_lab = snap(['Mine', 'ResearchLab'])
+            self.assertEqual(score(None, has_lab, lab), (65.0, 'why'))
+            self.assertEqual(score(None, has_lab, twilight), (65.0, 'why'))
+            self.assertEqual(score(None, has_lab, station), (40.0, 'why'))
+            self.assertEqual(score(None, has_lab, {'type': 'Pass'}), (40.0, 'why'))
+            no_lab = snap(['Mine', 'TradingStation'])
+            for action in (lab, twilight, station, {'type': 'Pass'}):
+                self.assertEqual(score(None, no_lab, action), (40.0, 'why'))
+
+    def test_lab_two_bases_are_those_of_the_old_score(self):
+        import inspect
+        import strategy_teacher as st
+        source = inspect.getsource(inspect.unwrap(st.StrategyTeacher.score))
+        self.assertIn(f"base = {tp.LAB_FIRST_BASE} if buildings['ResearchLab'] == 0 else {tp.LAB_LATER_BASE}", source)
+
+    def test_factory_sets_lab_two(self):
+        name = next(n for n in dir(tp) if n.endswith('_fednext_passalt_tsonward'))
+        with mock.patch.object(tp, name, return_value='teacher') as base, mock.patch.object(tp, 'install_lab_two') as install:
+            self.assertEqual(getattr(tp, name+'_labtwo')(5, x=1), 'teacher')
+            base.assert_called_once_with(5, x=1)
+            install.assert_called_once_with()
+
     def test_start_spread(self):
         from current_actions.conservation import blocked
 

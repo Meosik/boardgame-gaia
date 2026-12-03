@@ -7716,6 +7716,31 @@ def burn_short_scores(env, snapshot, scores):
     return _block_out(scores, out, 'burn_short: the next federation needs the tokens (user 2026-12-03, E516)')
 
 
+# lab_two (E521, user 2026-12-04 「일단 해봐」): old score of Xenos and Hadsch Hallas gives the first lab a base of 62 and every later one
+# 37 (strategy_teacher.py:124) whatever the ore, credits and idle stations; 157 Xenos R3-R5: the second lab was never compared and, rolled
+# out, beat the played move in 6 of 6; the ranking also plays the rollouts, so the switch changes both what is compared and how comparisons go on.
+LAB_FIRST_BASE, LAB_LATER_BASE = 62, 37
+
+
+def install_lab_two():
+    import strategy_teacher as st
+    inner = st.StrategyTeacher.score
+    if getattr(inner, '_lab_two', False):
+        return
+
+    def score(self, snapshot, action):
+        got = inner(self, snapshot, action)
+        is_lab = action['type'] == 'TwilightFreeResearchLab' or (action['type'] == 'Upgrade' and st.kind(action.get('to')) == 'ResearchLab')
+        if is_lab:
+            me = next(p for p in snapshot['state']['players'] if p['player_id'] == snapshot['player'])
+            if any(st.kind(x['kind']) == 'ResearchLab' for x in me['structures']):
+                return (got[0] + LAB_FIRST_BASE - LAB_LATER_BASE, *got[1:])
+        return got
+    score._lab_two = True
+    score.__wrapped__ = inner
+    st.StrategyTeacher.score = score
+
+
 # charge_tie (E500, E516): a neighbour's charge worth exactly its VP (round 4: 3 power = 2 VP) was declined, because the decline comes
 # first among equals. Through round 5 a tie is accepted when the power really moves; what it opens is not in the value.
 CHARGE_TIE_LAST = 5
@@ -8752,6 +8777,13 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     _wrap_rank('_ts_onward', ts_onward_scores)
     _wrap_rank('_burn_short', burn_short_scores)
     _wrap_rank('_charge_tie', charge_tie_scores)
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo(seed, **kwargs):
+    """Teacher factory: ..._passalt_tsonward + lab_two (E521): a second research lab of Xenos / Hadsch Hallas is ranked from the first lab's base. Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward(seed, **kwargs)
+    install_lab_two()
     return teacher
 
 
