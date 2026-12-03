@@ -19,6 +19,7 @@ def kind(s):
 
 
 def main():
+    import fed_plan
     import teacher_patches as tp
     from gaia_rl import Environment
     rows = defaultdict(list)
@@ -40,17 +41,11 @@ def main():
                 continue
             state = json.loads(env.snapshot_json())['state']
             for i, p in enumerate(state['players']):
-                power = sum(tp._fed_power(p, b) for b in p['structures'] if tp._structure_power(b))
-                # what teacher_patches._fed_power leaves out (engine.rs bescods_home_planet_power_bonus, moweyds_power_ring_bonus; a space station is 1)
-                names, extra = [kind(b) for b in p['structures']], 0
-                planets = [(state['board']['hexes'].get(str(b['hex'])) or {}).get('planet') or {} for b in p['structures'] if kind(b) != 'Satellite']
-                if p['faction'] == 'Bescods' and 'PlanetaryInstitute' in names:
-                    extra = sum(x.get('planet_type') == 'Titanium' and not x.get('is_gaia_formed') for x in planets)
-                elif p['faction'] == 'Moweyds':
-                    extra = 2*len(p.get('moweyds_power_ring_hexes') or ())
-                elif p['faction'] == 'Ivits':
-                    extra = names.count('SpaceStation')
-                power += extra
+                # the engine's federation power of every hex: faction bonuses, space stations and the Lost Planet mine, which is not in `structures`
+                power = sum(fed_plan.hex_power(state, p, c, False) for c in state['board']['hexes'])
+                lost = state['board'].get('lost_planet')
+                if lost and (state['board']['hexes'][lost].get('planet') or {}).get('owner') == p['player_id']:
+                    print('lost planet', run.name[4:7], game.parent.name, p['faction'], power)
                 rows[p['faction']].append((power, 3*tp._fed_threshold(p), formed[i], len(p['structures']), dict(Counter(map(kind, p['structures']))), run.name[4:7]))
     print('faction seats | mean power / max | need | seats at the need | mean federations | mean buildings')
     for faction, r in sorted(rows.items(), key=lambda x: -sum(a[0] for a in x[1])/len(x[1])):
