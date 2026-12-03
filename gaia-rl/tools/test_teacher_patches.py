@@ -4474,14 +4474,17 @@ class FedTsFirstTests(unittest.TestCase):
 
 
 class FedSeedTests(unittest.TestCase):
-    """fed_seed (E470, federation-mix-design.md draft E): before the first federation the best move for the strongest group is compared."""
+    """fed_seed (E470, E475, federation-mix-design.md): before the first federation the move that brings it nearest is compared."""
     BASE = ('guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_'
             'fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst')
     PASS = {'type': 'Pass'}
 
-    def snap(self, actions, mines=('0,0', '0,1', '6,0'), kinds=None, **kw):
+    def snap(self, actions, mines=('0,0', '0,1', '6,0'), kinds=None, tokens=2, **kw):
         snap = TargetMineTests.snapshot(actions, {}, mines=mines, faction='Firaks', **kw)
-        for s in snap['state']['players'][0]['structures']:
+        player = snap['state']['players'][0]
+        player['resources']['power'] = {'bowl1': tokens, 'bowl2': 0, 'bowl3': 0, 'gaia_bowl': 0, 'gaia_forming': 0}
+        snap['state']['research_board'] = {'federation_tokens': [3]}      # reward +2 tokens: the limit is every token held
+        for s in player['structures']:
             s['kind'] = (kinds or {}).get(s['hex'], 'Mine')
         return snap
 
@@ -4496,29 +4499,45 @@ class FedSeedTests(unittest.TestCase):
     def pick(self, actions, scores=None, **kw):
         return tp.fed_seed_index(self.snap(actions, **kw), scores or self.scores(len(actions)))
 
-    def test_mine_near_the_stronger_group_beats_a_higher_ranked_one_near_the_weaker(self):
-        acts = [self.PASS, self.build('5,0'), self.build('2,0')]       # group 0,0 + 0,1 = power 2; lone mine 6,0 = 1
+    def test_mine_that_joins_the_stronger_group_beats_a_higher_ranked_one_near_the_weaker(self):
+        acts = [self.PASS, self.build('5,0'), self.build('2,0')]       # 0,0 + 0,1 hold 2 power; 6,0 is 5 satellites away
         self.assertEqual(self.pick(acts), 2)
 
-    def test_distance_three_is_not_picked_and_two_is(self):
-        self.assertIsNone(self.pick([self.PASS, self.build('3,0')], mines=('0,0', '0,1')))
-        self.assertEqual(self.pick([self.PASS, self.build('2,0')], mines=('0,0', '0,1')), 1)
+    def test_the_satellites_of_the_whole_federation_count_not_the_gap(self):
+        far = [self.PASS, self.build('4,0')]                           # 3 satellites in one gap
+        self.assertEqual(self.pick(far, mines=('0,0', '0,1'), tokens=3), 1)
+        self.assertIsNone(self.pick(far, mines=('0,0', '0,1'), tokens=2))
+        chain = ('0,0', '2,0', '4,0')                                  # every gap 1, the fourth mine needs a third satellite
+        self.assertIsNone(self.pick([self.PASS, self.build('6,0')], mines=chain, tokens=2))
 
-    def test_equal_groups_take_the_best_ranked_across_both(self):
-        acts = [self.PASS, self.build('5,0'), self.build('2,0')]
-        self.assertEqual(self.pick(acts, mines=('0,0', '6,0')), 1)
-        self.assertEqual(self.pick(acts, [(1.0, 'x'), (2.0, 'x'), (5.0, 'x')], mines=('0,0', '6,0')), 2)
+    def test_equal_power_takes_fewer_satellites_then_the_rank(self):
+        acts = [self.PASS, self.build('0,3'), self.build('1,0'), self.build('0,2')]
+        self.assertEqual(self.pick(acts, mines=('0,0', '0,1')), 2)                   # touching: no satellite
+        same = [self.PASS, self.build('1,0'), self.build('0,2')]
+        self.assertEqual(self.pick(same, mines=('0,0', '0,1')), 1)
+        self.assertEqual(self.pick(same, [(9.0, 'x'), (1.0, 'x'), (2.0, 'x')], mines=('0,0', '0,1')), 2)
 
-    def test_trading_station_upgrade_of_a_group_mine(self):
+    def test_trading_station_upgrade(self):
         up = {'type': 'Upgrade', 'coord': '0,0', 'to': 'TradingStation'}
-        self.assertEqual(self.pick([self.PASS, up]), 1)
+        self.assertEqual(self.pick([self.PASS, self.build('2,0'), up]), 2)           # +1 power without a satellite
         full = dict(mines=('0,0', '0,1', '0,2'), kinds={'0,0': 'TradingStation', '0,1': 'TradingStation'})
-        up = {'type': 'Upgrade', 'coord': '0,2', 'to': 'TradingStation'}
-        self.assertIsNone(self.pick([self.PASS, up], **full))                        # two two-power buildings already
+        third = {'type': 'Upgrade', 'coord': '0,2', 'to': 'TradingStation'}
+        with mock.patch.object(tp, '_part', side_effect=lambda player, name: name == 'fed_plan'):
+            self.assertIsNone(self.pick([self.PASS, third], **full))                 # two two-power buildings already
         lab = {'type': 'Upgrade', 'coord': '0,0', 'to': 'ResearchLab'}
         self.assertIsNone(self.pick([self.PASS, lab]))
-        outside = {'type': 'Upgrade', 'coord': '6,0', 'to': 'TradingStation'}        # a mine of the weaker group
+        outside = {'type': 'Upgrade', 'coord': '6,0', 'to': 'TradingStation'}        # 2 power alone, as 0,0 + 0,1 hold now
         self.assertIsNone(self.pick([self.PASS, outside]))
+
+    def test_satellite_limit(self):
+        def limit(round_=3, supply=(3,), **power):
+            state = {'round': round_, 'research_board': {'federation_tokens': list(supply)}}
+            return tp._fed_satellite_limit(state, {'resources': {'power': power}})
+        self.assertEqual(limit(bowl1=4, bowl2=1, bowl3=1), 6)                        # 2 left from the reward
+        self.assertEqual(limit(bowl1=4, bowl2=1, bowl3=1, supply=(1, 2)), 4)         # no token reward in the supply
+        self.assertEqual(limit(bowl1=1, gaia_forming=5), 6)                          # back from the Gaia area
+        self.assertEqual(limit(round_=6, bowl1=1, gaia_forming=5, supply=()), 1)     # round 6: what is there, nothing left
+        self.assertEqual(limit(bowl1=1, supply=()), 0)
 
     def test_blocked_candidate_is_skipped(self):
         from current_actions.conservation import BLOCKED, PREFIX
@@ -4586,6 +4605,63 @@ class FedSeedTests(unittest.TestCase):
             self.assertIs(getattr(tp, self.BASE + '_fedseed')('seed', x=1), sentinel)
             base.assert_called_once_with('seed', x=1)
             self.assertIs(tp._guide['fed_seed'], True)
+
+    def test_factories_set_fed_reach_and_form_tokens(self):
+        sentinel = object()
+        for base, name, key in (('_fedseed', '_fedreach', 'fed_reach'), ('_fedseed_fedreach', '_formtokens', 'form_tokens')):
+            with mock.patch.dict(tp._guide), mock.patch.object(tp, self.BASE + base, return_value=sentinel), \
+                    mock.patch.object(tp, '_wrap_rank') as wrap:
+                tp._guide.pop(key, None)
+                self.assertIs(getattr(tp, self.BASE + base + name)('seed'), sentinel)
+                self.assertIs(tp._guide[key], True)
+                self.assertEqual(wrap.call_count, key == 'form_tokens')
+
+    def progress(self, mines, tokens, reach=True, **kw):
+        state = self.snap([], mines=mines, tokens=tokens, **kw)['state']
+        with mock.patch.dict(tp._guide, {'fed_progress3': 1.0, 'fed_reach': reach, 'fed_absorb': False}), \
+                mock.patch.object(tp, '_part', return_value=False):
+            return tp.federation_progress(state, state['players'][0])
+
+    def test_progress_counts_what_one_federation_can_hold(self):
+        one = 18/7/1.5                                                               # one power toward the token, in VP
+        touching, apart = ('0,0', '0,1', '0,2'), ('0,0', '0,1', '7,0')
+        self.assertAlmostEqual(self.progress(touching, 2), 3*one)
+        self.assertAlmostEqual(self.progress(apart, 2), 2*one)                       # 6 satellites, 2 tokens
+        self.assertAlmostEqual(self.progress(apart, 6), (3-6/7)*one)                 # payable, worth less than touching
+        self.assertAlmostEqual(self.progress(apart, 2, reach=False), 3*one)          # off: the distance does not count
+        # A possible federation lets the buildings beyond it count for the next one.
+        seven = tuple(f'0,{r}' for r in range(-2, 5)) + ('5,0', '7,0')
+        self.assertAlmostEqual(self.progress(seven, 0), 9*one)
+
+
+class FormTokensTests(unittest.TestCase):
+    """form_tokens (user 2026-12-03, E474): a Gaia formation leaves at least 2 power tokens in the bowls; instant ones are free."""
+    ACTS = [{'type': 'GaiaFormation', 'coord': '1,0'}, {'type': 'RoundBoosterImmediateGaiaFormation', 'coord': '1,0'},
+            {'type': 'TFMarsGaiaFormation', 'coord': '1,0'}, {'type': 'GleensGaiaFormation', 'coord': '1,0'}, {'type': 'Pass'}]
+
+    def blocked(self, tokens, gaia, acts=None, on=True, brainstone=None):
+        from current_actions.conservation import blocked
+        acts = acts or self.ACTS
+        player = {'research_tracks': {'gaia': gaia},
+                  'resources': {'power': {'bowl1': 0, 'bowl2': tokens, 'bowl3': 0, 'gaia_forming': 9, 'brainstone': brainstone}}}
+        snap = {'player': 0, 'state': {'players': [player]}, 'candidates': [{'action': a} for a in acts]}
+        with mock.patch.dict(tp._guide, {'form_tokens': on}):
+            out = tp.form_tokens_scores(None, snap, [(1.0, 'x')]*len(acts))
+        return [i for i, s in enumerate(out) if blocked(s)]
+
+    def test_blocks_by_track_level_and_tokens_in_the_bowls(self):
+        self.assertEqual(self.blocked(6, 1), [0, 3])        # 6 -> 0 (154 Firaks round 2)
+        self.assertEqual(self.blocked(7, 2), [0, 3])
+        self.assertEqual(self.blocked(8, 2), [])            # 8 -> 2
+        self.assertEqual(self.blocked(5, 3), [0, 3])        # 5 -> 1
+        self.assertEqual(self.blocked(5, 4), [])            # 5 -> 2
+        self.assertEqual(self.blocked(4, 5), [0, 3])
+        self.assertEqual(self.blocked(7, 1, brainstone='Area2'), [])
+        self.assertEqual(self.blocked(7, 1, brainstone='Gaia'), [0, 3])
+
+    def test_off_and_never_the_whole_menu(self):
+        self.assertEqual(self.blocked(6, 1, on=False), [])
+        self.assertEqual(self.blocked(6, 1, acts=self.ACTS[:1]), [])
 
 
 def tp_home(faction):

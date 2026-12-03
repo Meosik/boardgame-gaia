@@ -134,4 +134,5 @@ def main():
         print(key, count[key])
 
 
-main()
+if __name__ == '__main__':
+    main()

@@ -609,10 +609,43 @@ def _federation_progress3(state, player, left, capped, weight, federated=frozens
     remaining = max(0, FED_PROGRESS_GOAL - formed)
     total = _capped_components(player, left, capped, threshold)
     total += _formed_excess(player, federated, capped, threshold)
-    open_share = min(total, remaining*threshold)
+    near = total
+    if _guide.get('fed_reach') and not federated and left and player['faction'] not in FED_TS_FIRST_EXCEPT:
+        # fed_reach (E473-E475): the next federation's share is the power one federation can hold with the satellites we can
+        # pay; what lies beyond counts only once that federation is possible. On equal power fewer satellites, worth less
+        # than one power in all. The weight's extra share (three federations) still counts every building.
+        power, satellites, limit = _fed_reach(state, player, {str(s['hex']): _fed_power(player, s) for s in left})
+        near = (max(total, power) if power >= threshold else power) - satellites/(limit+1)
+    open_share = min(near, remaining*threshold)
     goal_share = min(formed*threshold + total, FED_PROGRESS_GOAL*threshold)
     charges = gv.FEDERATION_TOKEN*(open_share + (weight-1)*goal_share)/threshold
     return gv.to_vp(state, charges)
+
+
+FED_TOKEN_OF_POWER = 3      # federation token kind that gives 2 power tokens (rulebook p.14)
+
+
+def _fed_satellite_limit(state, player):
+    """Satellites we can place and still hold FED_TOKENS_LEFT tokens after the reward, as fed_tokens asks; tokens in the Gaia
+    area come back, so they count. Round 6: what is in the bowls now, nothing has to be left."""
+    if (state.get('round') or 0) >= FED_TOKENS_LAST_ROUND:
+        power = player['resources']['power']
+        return sum(power.get(k) or 0 for k in ('bowl1', 'bowl2', 'bowl3'))
+    tokens = _power_tokens(player)
+    gain = 2*(FED_TOKEN_OF_POWER in ((state.get('research_board') or {}).get('federation_tokens') or ()))
+    return max(0, min(tokens, tokens+gain-FED_TOKENS_LEFT))
+
+
+def _fed_reach(state, player, power):
+    """(power, satellites, limit): the most power of the buildings {hex: power} one first federation can hold within the
+    satellite limit, up to the threshold, with the fewest satellites."""
+    import fed_reach
+    board = state['board']
+    ships = {str(c) for c in (board.get('spaceship_tiles') or {}).values()}
+    space = [h for h, c in board['hexes'].items() if not c.get('planet') and not c.get('structures') and h not in ships]
+    points = fed_reach.front(space, power, FED_PLAN_TWO_POWER if _part(player, 'fed_plan') else None)
+    limit = _fed_satellite_limit(state, player)
+    return (*fed_reach.reach(points, limit, _fed_threshold(player)), limit)
 
 
 def _coming_mines(state, player, federated):
@@ -7359,32 +7392,15 @@ def target_mine_slot(snapshot, scores, goals):
 
 # fed_seed (E470, research/strategy/federation-mix-design.md draft E; SH03-S17 "do not scatter the mines, mind the empty space
 # satellites would need"): 154 Firaks grew two groups in turn (power 4 · 3 · 1 at the end of round 3), so a federation needed 8
-# satellites. fed_cluster links ALL our buildings; here the strongest group before the first federation gets one comparison.
-FED_SEED_REACH = 2          # chained within 2 hexes, as in federation_progress
-
-
-def fed_seed_groups(player):
-    """The strongest groups (sets of hexes, buildings chained within FED_SEED_REACH) of a player without a federation; several
-    on an equal power. Empty once a group reaches the threshold: then links and tokens are missing, not power."""
-    power = {str(s['hex']): _fed_power(player, s) for s in player['structures'] if _structure_power(s)}
-    groups, left = [], set(power)
-    while left:
-        group, todo = set(), [left.pop()]
-        while todo:
-            h = todo.pop()
-            group.add(h)
-            near = {o for o in left if _hex_distance(h, o) <= FED_SEED_REACH}
-            left -= near
-            todo.extend(near)
-        groups.append((sum(power[h] for h in group), group))
-    top = max((p for p, _ in groups), default=0)
-    return [] if top >= _fed_threshold(player) else [g for p, g in groups if p == top]
+# satellites. fed_cluster links ALL our buildings; here the move that brings the first federation nearest gets one comparison.
+# Nearest = _fed_reach (E473-E475), not groups within 2 hexes: the satellites of the whole federation count, not one gap (user
+# 2026-12-03 「건물끼리 붙어있는 경우 + 다른 건물사이 간격이 4칸인 경우의 연방을 못하는거 아니야?」).
 
 
 def fed_seed_index(snapshot, scores):
-    """Index of the best-ranked unblocked move that strengthens a strongest group before our first federation - a mine within
-    FED_SEED_REACH of it or a mine of it -> trading station (while it holds fewer than FED_PLAN_TWO_POWER two-power
-    buildings, user 2026-11-27) - or None."""
+    """Index of the unblocked mine or mine -> trading station after which, before our first federation, one federation could
+    hold the most power within the satellite limit, then with the fewest satellites, then the best ranked; None when no move
+    improves on now or the power is there already."""
     from current_actions.conservation import blocked
     state, actor = snapshot['state'], snapshot.get('player')
     if actor is None or not isinstance(state.get('phase'), dict) or 'ActionPhase' not in state['phase']:
@@ -7392,24 +7408,36 @@ def fed_seed_index(snapshot, scores):
     player = state['players'][actor]
     if player.get('federated_hexes') or player['faction'] in FED_TS_FIRST_EXCEPT:
         return None
-    groups, kinds = fed_seed_groups(player), _structure_kinds(player)
-    powers = {str(s['hex']): _structure_power(s) for s in player['structures']}
-    open_ = {h for g in groups if sum(powers[h] == 2 for h in g) < FED_PLAN_TWO_POWER for h in g if kinds[h] == 'Mine'}
-    members = set().union(*groups)
+    own = {str(s['hex']): _fed_power(player, s) for s in player['structures'] if _structure_power(s)}
+    if not own:
+        return None
+    kinds = _structure_kinds(player)
+
+    def near(power):
+        held, satellites, _ = _fed_reach(state, player, power)
+        return held, -satellites
+    now = near(own)
+    if now[0] >= _fed_threshold(player):
+        return None
     best = None
     for i, c in enumerate(snapshot['candidates']):
         a = c['action']
         if blocked(scores[i]) or not isinstance(a, dict) or not a.get('coord'):
             continue
-        target = _fed_up_target(a)
+        target, coord = _fed_up_target(a), str(a['coord'])
         if target is not None:
-            fits = target[1] == 'TradingStation' and target[0] in open_
+            if target[1] != 'TradingStation' or kinds.get(coord) != 'Mine':
+                continue
+            after = near({**own, coord: _POWER_VALUE['TradingStation']})
+        elif coord not in own and (a.get('type') in TARGET_MINE_TYPES
+                                   or (a.get('type') == 'PowerAction' and a.get('id') in (2, 6))):
+            after = near({**own, coord: _POWER_VALUE['Mine']})
         else:
-            mine = a.get('type') in TARGET_MINE_TYPES or (a.get('type') == 'PowerAction' and a.get('id') in (2, 6))
-            fits = mine and any(_hex_distance(a['coord'], h) <= FED_SEED_REACH for h in members)
-        if fits and (best is None or (scores[i][0], -i) > (scores[best][0], -best)):
-            best = i
-    return best
+            continue
+        key = (after, scores[i][0], -i)
+        if after > now and (best is None or key > best):
+            best = key
+    return None if best is None else -best[-1]
 
 
 def fed_seed_slot(snapshot, scores, goals):
@@ -7424,6 +7452,32 @@ def fed_seed_slot(snapshot, scores, goals):
         return
     goals.insert(int(bool(goals) and goals[0].name.startswith('target-mine@')),
                  Goal(f"fed-seed@{snapshot['candidates'][index]['action']['coord']}", 'root', first=index))
+
+
+# form_tokens (user 2026-12-03 「가이아 포밍은 내 파워 토큰을 다 쓰면서 하는게 아니야. 최소 2 3개는 남겨야지」 · 「아니면 즉시
+# 포밍을 하던지」, E474): a formation that moves tokens to the Gaia area leaves at least FORM_TOKENS_LEFT in the bowls. Instant
+# formations (booster, TF Mars) move none and are free of it. 154: 4 of 8 left 0 or 1.
+FORM_TOKENS_LEFT = 2
+FORM_TOKENS_COST = (0, 6, 6, 4, 3, 3)       # by Gaia track level (rulebook p.11; engine GAIA_POWER_COST)
+FORM_TOKENS_TYPES = frozenset({'GaiaFormation', 'RoundBoosterRangeGaiaFormation', 'TwilightRangeGaiaFormation',
+                               'GleensGaiaFormation'})
+
+
+def form_tokens_scores(env, snapshot, scores):
+    state, actor = snapshot['state'], snapshot.get('player')
+    if not _guide.get('form_tokens') or actor is None:
+        return scores
+    out = {i for i, c in enumerate(snapshot['candidates'])
+           if isinstance(c['action'], dict) and c['action'].get('type') in FORM_TOKENS_TYPES}
+    if not out:
+        return scores
+    player = state['players'][actor]
+    power = player['resources']['power']
+    tokens = sum(power.get(k) or 0 for k in ('bowl1', 'bowl2', 'bowl3'))
+    tokens += power.get('brainstone') in ('Area1', 'Area2', 'Area3')        # moves as one token
+    if tokens-FORM_TOKENS_COST[player['research_tracks']['gaia']] >= FORM_TOKENS_LEFT:
+        return scores
+    return _block_out(scores, out, 'form_tokens: the formation leaves fewer than 2 power tokens (user 2026-12-03)')
 
 
 # fed_ts_first (E466–E468, research/strategy/federation-mix-design.md rule A; B2-05 "a federation with many mines is
@@ -7670,6 +7724,23 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     group is always compared (fed_seed_slot). Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst(seed, **kwargs)
     _guide['fed_seed'] = True
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach(seed, **kwargs):
+    """Teacher factory: ..._tsfirst_fedseed + fed_reach (E475): before the first federation fed_progress3's next-federation share
+    is the power one federation can hold within the satellites we can pay. Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed(seed, **kwargs)
+    _guide['fed_reach'] = True
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens(seed, **kwargs):
+    """Teacher factory: ..._fedseed_fedreach + form_tokens (user 2026-12-03, E474): no formation that leaves fewer than 2 power
+    tokens; instant formations stay open. Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach(seed, **kwargs)
+    _guide['form_tokens'] = True
+    _wrap_rank('_form_tokens', form_tokens_scores)
     return teacher
 
 
