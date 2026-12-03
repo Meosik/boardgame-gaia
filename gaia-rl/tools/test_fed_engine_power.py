@@ -79,7 +79,7 @@ class FedEnginePowerTests(unittest.TestCase):
         hexes = ['0,0', '1,0', '2,0', '3,0']
         power = {'0,0': 2, '1,0': 2, '2,0': 2, '3,0': 1}
         self.assertEqual(fed_reach.front([], power, 2), ((0, 5),))
-        self.assertEqual(fed_reach.front([], power, (2, frozenset({'0,0'}))), ((0, 7),))
+        self.assertEqual(fed_reach.front([], power, (2, frozenset({'1,0', '2,0'}))), ((0, 7),))
         # One gray mine and two trading stations elsewhere, beside a mine: 2 + 2 + 2 + 1.
         snap = make([('Mine', '0,0'), ('TradingStation', '1,0'), ('TradingStation', '2,0'), ('Mine', '3,0'),
                      ('PlanetaryInstitute', '10,10')], {'0,0': 'Titanium', **dict.fromkeys(hexes[1:], 'Terra')})
@@ -87,6 +87,28 @@ class FedEnginePowerTests(unittest.TestCase):
         near = player['structures'][:4]
         self.assertEqual(tp._capped_components(state, player, near, True, 7), 7)
         self.assertEqual(tp._fed_next(state, player, {s['hex']: tp._fed_power(player, s, state) for s in near})[:2], (7, 0))
+
+    def test_gray_trading_stations_and_labs_are_under_the_cap(self):
+        # Codex debate 1/1 (E531): the cap is on the kind of building; a third one counts nothing, the strongest two do.
+        for third in ('TradingStation', 'ResearchLab'):
+            for types, held in ((('Titanium',)*3, 6), (('Terra', 'Titanium', 'Titanium'), 6), (('Titanium', 'Terra', 'Terra'), 5)):
+                snap = make([('TradingStation', '0,0'), ('TradingStation', '1,0'), (third, '2,0'), ('PlanetaryInstitute', '10,10')],
+                            dict(zip(('0,0', '1,0', '2,0'), types)))
+                state, player = snap['state'], snap['state']['players'][0]
+                near = player['structures'][:3]
+                self.assertEqual(tp._capped_components(state, player, near, True, 7), held)
+                power = {s['hex']: tp._fed_power(player, s, state) for s in near}
+                self.assertEqual(tp._fed_next(state, player, power)[:2], (held, 0))
+
+    def test_plan_does_not_make_a_third_trading_station_on_a_gray_planet(self):
+        # 2 + 2 + gray mine 2 = 6: the gray mine as a third trading station is only the ts3 exception, a mine beside it is the plan.
+        group = [('TradingStation', '0,0'), ('TradingStation', '1,0'), ('Mine', '2,0'), ('PlanetaryInstitute', '10,10')]
+        planets = {'0,0': 'Terra', '1,0': 'Terra', '2,0': 'Titanium'}
+        with mock.patch.object(tp, '_fed_plan_usable', return_value=True), mock.patch.object(tp, '_mine_cost', return_value={}):
+            names = [g.name for g in tp.fed_plan_goals(make(group, planets, federated=['10,10']))]
+            self.assertEqual(names, ['federation-plan-ts3'])
+            names = [g.name for g in tp.fed_plan_goals(make(group, {**planets, '3,0': 'Terra'}, federated=['10,10']))]
+            self.assertEqual(names, ['federation-plan-mines'])
 
     def test_plan_counts_a_gray_planet_as_two(self):
         # Institute 4 + mine 1 on our side: one gray mine is enough for 7, two other ones are needed.

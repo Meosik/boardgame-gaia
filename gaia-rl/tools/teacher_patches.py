@@ -621,11 +621,14 @@ def _fed_buildings(state, player):
 
 
 def _fed_two_cap(state, player, power):
-    """fed_reach's two_cap: the cap is on trading stations and labs, so a gray mine worth 2 (_gray_bonus) is named as exempt."""
+    """fed_reach's two_cap: the cap is on trading stations and labs (user 2026-11-27), the buildings of power 2 without _gray_bonus.
+    With a gray planet among `power` they are named, since a gray mine is worth 2 and a gray trading station 3."""
     if not _part(player, 'fed_plan'):
         return None
-    gray = frozenset(h for h in power if _gray_bonus(state, player, h))
-    return (FED_PLAN_TWO_POWER, gray) if gray else FED_PLAN_TWO_POWER
+    gray = {h: _gray_bonus(state, player, h) for h in power}
+    if not any(gray.values()):
+        return FED_PLAN_TWO_POWER
+    return FED_PLAN_TWO_POWER, frozenset(h for h, p in power.items() if p-gray[h] == 2)
 
 
 def _federations_formed(player):
@@ -644,21 +647,21 @@ def _capped_components(state, player, structures, capped, threshold):
     for i in range(len(structures)):
         if i in seen:
             continue
-        group, two, todo = 0, 0, [i]
+        group, two, todo = 0, [], [i]
         seen.add(i)
         while todo:
             j = todo.pop()
             p = _fed_power(player, structures[j], state)
-            if capped and p == 2 and not _gray_bonus(state, player, hexes[j]):
-                two += 1
-                p = p if two <= FED_PLAN_TWO_POWER else 0
-            group += p
+            if capped and _structure_power(structures[j]) == 2:     # trading station or lab, also one worth 3 on a gray planet
+                two.append(p)
+            else:
+                group += p
             near = set(_hex_neighbors(hexes[j]))
             for k in range(len(structures)):
                 if k not in seen and hexes[k] in near:
                     seen.add(k)
                     todo.append(k)
-        total += min(group, threshold)
+        total += min(group+sum(sorted(two)[-FED_PLAN_TWO_POWER:]), threshold)
     return total
 
 
@@ -4425,7 +4428,7 @@ def fed_plan_goals(snapshot, menu=()):
     hexes = [str(s['hex']) for s in group]
     need = FED_PLAN_POWER - power
     kinds = {str(s['hex']): kind(s['kind']) for s in group}
-    two = sum(_structure_power(s) == 2 and not gray(s['hex']) for s in group)
+    two = sum(_structure_power(s) == 2 for s in group)
     gaia_planned = _fed_plan_gaia_planned(player, menu)
     lost = _lost_mine(state, player)
     planets = []
@@ -4464,7 +4467,7 @@ def fed_plan_goals(snapshot, menu=()):
         if gain > need or need - gain >= len(mines_for):
             continue
         final_two = two + sum((final in ('TradingStation', 'ResearchLab')) - (_structure_power({'kind': kinds[h]}) == 2)
-                              for h, (final, g) in zip(hexes, combo) if g and not gray(h))
+                              for h, (final, g) in zip(hexes, combo) if g)
         ups = tuple(Goal(f'{final}@{h}', 'upgrade', h, final) for h, (final, g) in zip(hexes, combo) if g)
         for limit in (FED_PLAN_TWO_POWER, FED_PLAN_TWO_POWER + 1):
             if final_two <= limit and (gain, limit) not in upgrades:
