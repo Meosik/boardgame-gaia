@@ -103,6 +103,30 @@ class Needs(unittest.TestCase):
         s['state']['research_board']['tech_tile_slots'] = [8, 2, 6, 4, 9, 3, 10, 5, 7]
         self.assertEqual(tp.opening_need_missing(s, '1RL+2M'), [])                  # a free slot: any track
 
+    def test_building_does_not_turn_a_need_unmet(self):
+        home = tp._home_type({'faction': 'Gleens'})
+        hexes = {'0,0': planet(home, 0), '9,0': planet(home, 0), '2,0': planet(home), '0,2': planet('Gaia'),
+                 '-2,0': planet('Gaia'), '0,-2': planet('Gaia')}
+        s = game('Gleens', hexes, mines=('0,0', '9,0'), booster=13)
+        me = s['state']['players'][0]
+        self.assertEqual(tp.opening_need_missing(s, '1TS+5M'), [])                  # exactly the four planets
+        for coord in ('2,0', '0,2'):
+            hexes[coord]['planet']['owner'] = 0
+            hexes[coord]['structures'] = [{'owner': 0, 'kind': 'Mine'}]
+            me['structures'].append(mine(coord))
+            self.assertEqual(tp.opening_need_missing(s, '1TS+5M'), [])
+            self.assertEqual(tp.guide_opening_labels('Gleens', s)[0], '1TS+5M')
+        hexes['-2,0']['planet']['owner'] = 1                                        # a rival took one: really lost
+        self.assertEqual(tp.opening_need_missing(s, '1TS+5M'), ['near'])
+
+    def test_formation_and_spent_qic_keep_the_need(self):
+        hexes = {'0,0': planet('Terra', 0), '5,0': planet('Terra', 0), '1,0': planet('Transdim'), '0,3': planet('Terra')}
+        s = game('Terrans', hexes, mines=('0,0', '5,0'), rivals=('5,2', '0,5'), booster=8)
+        self.assertEqual(tp.opening_need_missing(s, '1PI+1TS+2M'), [])              # cheap: 5,0 and 0,3 (3 away, one QIC)
+        s['state']['players'][0]['resources']['qic'] = 0
+        hexes['1,0']['planet']['owner'] = 0                                         # formed
+        self.assertEqual(tp.opening_need_missing(s, '1PI+1TS+2M'), [])
+
     def test_unmet_openings_go_last_and_stay(self):
         s = game('Firaks', {}, mines=('0,0', '5,0'), booster=8)
         self.assertEqual(tp.guide_opening_labels('Firaks', s),

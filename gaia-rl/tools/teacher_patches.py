@@ -1115,16 +1115,25 @@ def _rival_near(state, actor, coord):
                for s in p.get('structures') or ())
 
 
-def _need_planets(state, player, reach, kinds):
-    home = _home_type(player)
+def _start_sites(player):
+    """Hexes of the starting buildings: the engine appends structures in building order and upgrades them in place."""
+    return [str(h) for h in _sites(player)[:3 if player['faction'] == 'Xenos' else 2]]
+
+
+def _need_planets(state, actor, reach, kinds):
+    """Planets of `kinds` within `reach` of the starting buildings, free or taken by the actor since: carrying the opening out
+    (a mine, a Gaia formation) must not turn its own need unmet (debate 1/1, E487)."""
+    from strategy_teacher import distance
+    player = state['players'][actor]
+    home, starts = _home_type(player), _start_sites(player)
+
     def fits(cell):
         kind = cell['planet']['planet_type']
         return kind in kinds or ('home' in kinds and kind == home) \
             or ('step1' in kinds and _terraform_steps(state, player, kind) == 1)
-    from strategy_teacher import distance
-    sites = _sites(player)
-    return [c for c, cell in state['board']['hexes'].items() if _free_planet(cell) and fits(cell)
-            and any(distance(s, c) <= reach for s in sites)]
+    return [c for c, cell in state['board']['hexes'].items() if cell['planet'] and str(c) not in starts
+            and (_free_planet(cell) or cell['planet']['owner'] == actor) and fits(cell)
+            and any(distance(s, c) <= reach for s in starts)]
 
 
 def opening_need_missing(snapshot, label):
@@ -1140,12 +1149,14 @@ def opening_need_missing(snapshot, label):
         if not have & needs['boosters']:
             missing.append('boosters')
     if needs.get('cheap_ts'):
-        sites = {*map(str, _sites(player)), *_need_planets(state, player, _gaia_reach(player), ('home', 'step1'))}
+        # the starting QIC's range, spent or not (Gleens start without one)
+        reach = _reach(player) + (0 if player['faction'] == 'Gleens' else QIC_RANGE)
+        sites = {*map(str, _sites(player)), *_need_planets(state, actor, reach, ('home', 'step1'))}
         if sum(_rival_near(state, actor, c) for c in sites) < needs['cheap_ts']:
             missing.append('cheap_ts')
     if needs.get('near_rival') and not any(_rival_near(state, actor, c) for c in _sites(player)):
         missing.append('near_rival')
-    if any(len(_need_planets(state, player, reach, kinds)) < count for count, reach, kinds in needs.get('near', ())):
+    if any(len(_need_planets(state, actor, reach, kinds)) < count for count, reach, kinds in needs.get('near', ())):
         missing.append('near')
     slots = (state.get('research_board') or {}).get('tech_tile_slots') or ()
     for tiles, tracks in needs.get('tiles', ()):

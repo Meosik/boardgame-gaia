@@ -22,7 +22,7 @@ def main():
     getattr(tp, next(n for n in dir(tp) if n.endswith('_formtokens_openingneeds')))(result['seed'], bgg_openings=True, shared_factions=True)
     from four_factions.preparation import Policies, PolicyCache
     env = Environment(result['seed'], 2000)
-    seen = set()
+    seen, last = set(), {}
     for i, line in enumerate(gzip.open(game/'decisions.jsonl.gz', 'rt')):
         row = json.loads(line)
         snap = json.loads(env.snapshot_json())
@@ -48,6 +48,11 @@ def main():
                 print('   order off', off, '\n   order on ', on)
                 if picks:
                     print('   boosters off', top_off, 'on', top_on)
+            if stage == 'action':       # does a need change during round 1?
+                missing = {label: tp.opening_need_missing(snap, label) for label in tp.OPENING_NEEDS.get(p['faction'], {})}
+                if last.setdefault(actor, missing) != missing:
+                    print(f"!! row{i} {p['faction']} needs changed {last[actor]} -> {missing}")
+                    last[actor] = missing
         if i in (71, 145, 179):
             p = st['players'][actor]
             scores = Policies({}, cache=PolicyCache(), shared_factions=True).rank(env, snap)
