@@ -149,11 +149,14 @@ class Needs(unittest.TestCase):
         self.assertEqual(tp.guide_opening_labels('HadschHallas', s)[0], '1AC+1M')
         self.assertEqual(tp.opening_needs_boosters(s), frozenset())
 
-    def test_factory_turns_it_on(self):
+    def test_on_in_the_faction_guide_factory(self):
         self.assertTrue(callable(getattr(tp, FACTORY)))
-        with mock.patch.dict(tp._guide):
-            tp._guide.pop('opening_needs')
+        with mock.patch.dict(tp._guide, opening_needs=False), mock.patch.multiple(
+                tp, guide_r1_charge3_lf_more_vm_lf_ts_ships_byfaction=mock.DEFAULT, _wrap_rank=mock.DEFAULT,
+                install_opening_only=mock.DEFAULT, install_fixed_academy=mock.DEFAULT):
             self.assertFalse(tp._opening_needs_on(game('Firaks', {}, booster=8)))
+            tp.guide_r1_charge3_lf_more_vm_lf_ts_ships_byfaction_guide(1)
+            self.assertTrue(tp._opening_needs_on(game('Firaks', {}, booster=8)))
 
 
 if __name__ == '__main__':

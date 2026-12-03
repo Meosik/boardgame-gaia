@@ -452,7 +452,8 @@ _guide = {'qic_reach': True,            # False: install_guide_r1 (QIC priced on
           'plan_menu': False,           # True: ..._ships_menu (one plan menu: tile, federation, token, track, ability)
           'menu_first': 3,              # plan_menu front slots (MENU_FIRST); ..._ships_menu1 sets 1 (E89 (ㄷ) B')
           'mj01': False,                # True: ..._ships_menu1_all (MJ01 Lost Fleet track corrections, see MJ_TRACK_CAPS)
-          'booster_tier': False,        # True: ..._ships_menu1_all_tier (starting booster by tier, see booster_tier_scores)
+          'opening_needs': False,       # True: ..._ships_byfaction_guide and above (E488, see OPENING_NEEDS)
+          'booster_tier': False,       # True: ..._ships_menu1_all_tier (starting booster by tier, see booster_tier_scores)
           'pass_last': False,           # True: ..._ships_menu1_all_tier_passlast (last seat to pass plays its positive actions first, see pass_last_scores)
           'ship_now': False,            # True: ..._all_tier_passlast_shipnow (a ship entry's share for this round only up to what it opens, see ship_now_scores)
           'charge_phase': False,        # True: ..._passlast_shipnow_chargephase (the pass term also in ChargePowerPending, see _action_phase)
@@ -1052,7 +1053,7 @@ def darkanian_terraforming(snapshot):
     return supply
 
 
-# opening_needs (E486; user 2026-12-03 「종족별 오프닝 + 필요한 거 적혀있는데」; off by default): what uiqoo's faction guides call
+# opening_needs (E486; user 2026-12-03 「종족별 오프닝 + 필요한 거 적혀있는데」; on in ..._byfaction_guide since E488): what uiqoo's faction guides call
 # required (필수) for each round-1 opening. An opening whose needs are not met goes behind the others of the guide order - never
 # removed: the guides are base game, a Lost Fleet ship may supply what is missing. The starting booster reads the same table
 # (booster_tier_key). Keys:
@@ -3875,9 +3876,10 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_byfaction_guide(seed, **kwargs):
     """Teacher factory: ..._ships_byfaction plus GUIDE_FACTION_PARTS — track_steps, track_caps and
     building_limits from the faction guides, and track_set for the Lost Fleet factions (user 2026-10-19
     "반영 안된거부터 처리해야지"). track_steps runs after track_set, so a round target wins over the priority.
-    form_tokens is on here since 2026-12-03 (user 「켜」, E477)."""
+    form_tokens is on here since 2026-12-03 (user 「켜」, E477), opening_needs too (user 「2번 왜 안켜?」, E488)."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_byfaction(seed, **kwargs)
     _guide['faction_guide'] = True
+    _guide['opening_needs'] = True
     _wrap_rank('_track_steps', track_steps_scores)
     _wrap_rank('_building_limits', building_limits_scores)
     _wrap_rank('_gaia4_first', gaia4_first_scores)
@@ -8068,7 +8070,7 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
 
 def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_openingneeds(seed, **kwargs):
     """Teacher factory: ..._fedreach_formtokens + opening_needs (E486): round-1 openings whose uiqoo needs are not met go last,
-    and the starting booster comes from the opening's needs first. Not in the base stack."""
+    and the starting booster comes from the opening's needs first. In ..._byfaction_guide since E488; the name is kept."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens(seed, **kwargs)
     _guide['opening_needs'] = True
     return teacher
