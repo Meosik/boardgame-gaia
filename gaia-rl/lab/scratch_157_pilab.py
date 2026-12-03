@@ -1,7 +1,8 @@
 """157 (E528): Firaks round-1 decisions asked again with pi_after_lab on: the comparisons the search would plan, each rolled out with that factory's own
 continuation, plus the recorded move, the best ranked lab, Twilight and second trading station.  Read only, no new game.  'as log' = the recorded value again.
 
-  scratch_157_pilab.py <game dir> <faction> <processes> plain|pilab|pilab-nofirst <row> [<row> ...]
+  scratch_157_pilab.py <game dir> <faction> <processes> plain|tsspare|pilab|pilab-nofirst <row> [<row> ...]
+plain = the stack of 157; tsspare = the stack of pilab without pi_after_lab (the pair that isolates the rule)
 """
 import gzip
 import json
@@ -41,7 +42,7 @@ def main():
     from faction_teachers.clock import AdaptiveClock
     from gaia_rl import Environment
     game, faction, processes, which, want = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3]), sys.argv[4], {int(x) for x in sys.argv[5:]}
-    spec = json.loads((ROOT/'tools'/SPEC.format('-labtwo-tsspare-pilab' if which.startswith('pilab') else '')).read_text())
+    spec = json.loads((ROOT/'tools'/SPEC.format({'plain': '', 'tsspare': '-labtwo-tsspare'}.get(which, '-labtwo-tsspare-pilab'))).read_text())
     result = json.loads((game/'result.json').read_text())
     budget_teacher.install(spec['comparisons'], max_seconds=spec['max_seconds'])
     budget_teacher.set_horizon(spec['horizon_incomes'])
