@@ -3,6 +3,7 @@ continuation, plus the recorded move, the best ranked lab, Twilight and second t
 
   scratch_157_pilab.py <game dir> <faction> <processes> plain|tsspare|pilab|pilab-nofirst <row> [<row> ...]
 plain = the stack of 157; tsspare = the stack of pilab without pi_after_lab (the pair that isolates the rule)
+e529:pi_after_lab+first_open+firaks_twilight = the E529 stack with only the named flags on ('e529:' = none), the arms that differ by one flag
 """
 import gzip
 import json
@@ -42,7 +43,8 @@ def main():
     from faction_teachers.clock import AdaptiveClock
     from gaia_rl import Environment
     game, faction, processes, which, want = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3]), sys.argv[4], {int(x) for x in sys.argv[5:]}
-    spec = json.loads((ROOT/'tools'/SPEC.format({'plain': '', 'tsspare': '-labtwo-tsspare'}.get(which, '-labtwo-tsspare-pilab'))).read_text())
+    spec = json.loads((ROOT/'tools'/SPEC.format({'plain': '', 'tsspare': '-labtwo-tsspare', 'pilab': '-labtwo-tsspare-pilab', 'pilab-nofirst': '-labtwo-tsspare-pilab'}.get(
+        which, '-labtwo-tsspare-pilab-firstopen-twilight'))).read_text())
     result = json.loads((game/'result.json').read_text())
     budget_teacher.install(spec['comparisons'], max_seconds=spec['max_seconds'])
     budget_teacher.set_horizon(spec['horizon_incomes'])
@@ -51,6 +53,10 @@ def main():
                                                adaptive_clock=clock, **spec['kwargs'])
     if which == 'pilab-nofirst':        # what-if: without track_first, which with the pruning closes every lab
         tp.TRACK_FIRST_LAST_ROUND = 0
+    if which.startswith('e529'):        # e529:<flags on, joined by +>, the others of the three off; the same stack for every arm
+        on = set(which.partition(':')[2].split('+'))
+        tp._guide.update({k: k in on for k in ('pi_after_lab', 'first_open', 'firaks_twilight')})
+        print('flags', {k: tp._guide[k] for k in ('pi_after_lab', 'first_open', 'firaks_twilight')})
     import four_factions.preparation as p
     settings = {'shared_factions': True, 'delta_factions': (), 'fixed_openings': False}
     seat, env, memory, plan = result['factions'].index(faction), Environment(result['seed'], 2000), {}, []
