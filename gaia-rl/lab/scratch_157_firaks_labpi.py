@@ -1,7 +1,9 @@
 """E526: could the Firaks of a game build lab + institute and use the ability in round 1, from the same start and booster?  Engine search over the Firaks
 moves; every other seat plays its own logged round-1 moves in order (an illegal one is skipped, when none is left it passes), charges are accepted.
 Not searched: new mines, knowledge to credits (owner rule).  Found = really possible against these replies; not found inside the limit = no proof.
-  scratch_157_firaks_labpi.py <game dir> <seconds> [ships]      ships = exploring and ship actions are searched too
+  scratch_157_firaks_labpi.py <game dir> <seconds> [ships|twilight]      ships = exploring Twilight and its lab action are searched too; twilight = the lab only by that action
+Round 2: 'lab again' = the lab can be built in the first own turn of round 2, with free actions only before it (engine).
+A seat before the Firaks in round 2 plays what is left of its round-1 moves or passes, so nobody is tried as a rival for the Twilight action.
 """
 import gzip
 import heapq
@@ -29,7 +31,7 @@ def short(a):
 
 def main():
     from gaia_rl import Environment
-    game, limit, ships = Path(sys.argv[1]), float(sys.argv[2]), 'ships' in sys.argv
+    game, limit, ships = Path(sys.argv[1]), float(sys.argv[2]), 'ships' in sys.argv or 'twilight' in sys.argv
     result = json.loads((game/'result.json').read_text())
     me, env = result['factions'].index('Firaks'), Environment(result['seed'], 2000)
     rows = [json.loads(x) for x in gzip.open(game/'decisions.jsonl.gz', 'rt')]
@@ -89,11 +91,13 @@ def main():
         nodes += 1
         for i, c in enumerate(s['candidates']):
             a = c['action']
-            if a['type'] not in OWN and not (ships and ('Explore' in a['type'] or 'Eclipse' in a['type'] or 'Rebellion' in a['type'])):
+            if a['type'] not in OWN and not (ships and (a.get('ship') == 'Twilight' or a['type'] == 'TwilightFreeResearchLab')):
                 continue
             if a['type'] == 'FreeAction' and 'Knowledge' in str(a.get('kind')):
                 continue
-            f = e.fork(s['decision_id'], i)
+            if 'twilight' in sys.argv and a['type'] == 'Upgrade' and 'ResearchLab' in str(a['to']):
+                continue
+            f =e.fork(s['decision_id'], i)
             way = path+(short(a),)
             if a['type'] == 'FiraksDowngradeResearchLab':
                 q = json.loads(f.snapshot_json())['state']['players'][me]
@@ -128,7 +132,7 @@ def main():
         """the Firaks pass with this booster, the others go on; the stock at the first real Firaks choice of round 2"""
         while True:
             s = json.loads(e.snapshot_json())
-            if s['state']['round'] == 2 and s['candidates'][0]['action']['type'] != 'ChooseIncomeOrder':
+            if s['state']['round'] == 2 and s['player'] == me and s['candidates'][0]['action']['type'] != 'ChooseIncomeOrder':
                 return s['state']['players'][me], s['state']
             c, who = s['candidates'], s['player']
             pick = next((i for i, x in enumerate(c) if x['action']['type'] == 'ChargePower' and x['action'].get('accept')), None)
@@ -144,6 +148,26 @@ def main():
                 pick = next((i for i, x in enumerate(c) if x['action']['type'] == 'Pass'), 0)
             e.step(s['decision_id'], pick)
 
+    def lab_again(e):
+        """the ways to a lab in this turn: free actions first, then the lab; one shortest way for each kind of lab action"""
+        todo, known, out = [(e, ())], set(), {}
+        while todo:
+            e, way = todo.pop(0)
+            s = json.loads(e.snapshot_json())
+            if s['player'] != me:
+                return f"not first in round 2 (seat {s['player']})"
+            for i, c in enumerate(s['candidates']):
+                a = c['action']
+                if a['type'] == 'TwilightFreeResearchLab' or (a['type'] == 'Upgrade' and 'ResearchLab' in str(a['to'])):
+                    out.setdefault(a['type'], ' > '.join(way) or 'at once')
+                elif a['type'] == 'FreeAction' and 'Knowledge' not in str(a.get('kind')) and len(way) < 4:
+                    f = e.fork(s['decision_id'], i)
+                    key = json.dumps(json.loads(f.snapshot_json())['state']['players'][me]['resources'])
+                    if key not in known:
+                        known.add(key)
+                        todo.append((f, way+(short(a),)))
+        return out or 'no'
+
     print('## round 2 start, per ability track and booster (first line found for each track)')
     tracks = {}
     for x in sorted(found, key=lambda x: (sum(w.startswith('FreeAction') for w in x[0]), len(x[0]))):
@@ -158,9 +182,10 @@ def main():
             boosters = [c['action']['booster_id'] for c in s['candidates'] if c['action']['type'] == 'Pass']
             for b in boosters:
                 i = next(i for i, c in enumerate(s['candidates']) if c['action']['type'] == 'Pass' and c['action']['booster_id'] == b)
-                p, _ = next_round(e.fork(s['decision_id'], i), ptr, b)
+                g = e.fork(s['decision_id'], i)
+                p, _ = next_round(g, ptr, b)
                 r = p['resources']
-                print(track, 'booster', b, f"o{r['ore']} c{r['credits']} k{r['knowledge']} q{r['qic']} {r['power']['bowl1']}/{r['power']['bowl2']}/{r['power']['bowl3']}", kinds(p))
+                print(track, 'booster', b, f"o{r['ore']} c{r['credits']} k{r['knowledge']} q{r['qic']} {r['power']['bowl1']}/{r['power']['bowl2']}/{r['power']['bowl3']} vp {p['vp']}", kinds(p), 'lab again:', lab_again(g))
             break
     env = Environment(result['seed'], 2000)
     for row in rows:
