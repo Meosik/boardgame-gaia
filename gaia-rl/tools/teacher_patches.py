@@ -7187,7 +7187,7 @@ def balance_scores(env, snapshot, scores):
     pick = max(picks, key=lambda i: scores[i][0])
     if ore_on_top:
         reason = (f"{player['faction']} next-round credits short (credits {c} vs ore {o}), "
-                  "7 credits before 2 ore (user 2026-12-03, balance)")
+                  "7 credits before 2 ore (E483, balance)")
     elif progress:
         reason = (f"{player['faction']} next-round credits short after {top_type} (credits {c} vs ore {o}), "
                   "7 credits first (user 2026-11-28 먼저해, balance)")
