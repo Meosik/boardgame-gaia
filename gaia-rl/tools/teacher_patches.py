@@ -18,6 +18,7 @@ are rule facts; no new coefficient is introduced (the income term reuses potenti
 """
 import hashlib
 import json
+import os
 import time
 
 from four_factions import value as _value
@@ -88,12 +89,70 @@ def install_symmetric_pass():
     _value.potential = symmetric_potential
 
 
+# Every factory starts here. The wrappers it installs are process-wide, and the live worker calls the factory once per room
+# (ai_worker.py): an installer that does not carry the flags of the wrapper below hides them, so the next call installed all of
+# them again (5 more layers of Policies.rank per room in the deployed stack, 45 in ..._tsonward; starting places +5 VP a
+# call; user 2026-12-03 「문제는 고쳐」, E518). So a call first takes the wrappers of the calls before it off; the first call is as it was.
+_tree = {}      # (owner, name) -> the function there before the first factory call of this process
+
+
+def _is_patch(function, seen=None):
+    """Whether a function of this module is in the wrapper chain of `function` (or is it)."""
+    import types
+    seen = set() if seen is None else seen
+    if not isinstance(function, types.FunctionType) or id(function) in seen:
+        return False
+    seen.add(id(function))
+    return function.__module__ == __name__ or any(_is_patch(c.cell_contents, seen) for c in _cells(function))
+
+
+def _cells(function):
+    for cell in function.__closure__ or ():
+        try:
+            cell.cell_contents
+        except ValueError:      # a name its function has not bound yet
+            continue
+        yield cell
+
+
+def _fresh_tree():
+    """First call: remember the functions of the loaded teacher tree. Later calls: put back those that carry our wrappers (parallel_search
+    re-installs its own above them, as its install says; budget_teacher's choose, which may be newer than the first call, stays)."""
+    import sys
+    import types
+    if _tree:
+        for (owner, name), original in _tree.items():
+            now = vars(owner).get(name)
+            if now is original or not _is_patch(now):
+                continue
+            if name == 'choose':
+                while now is not None and _is_patch(now):
+                    now = getattr(now, '__wrapped__', None)
+                original = now or original
+            setattr(owner, name, original)
+        return
+    import bgg_openings.fixed       # noqa: F401  (these four the installers import themselves, after this point)
+    import bgg_openings.planning    # noqa: F401
+    import faction_teachers.clock   # noqa: F401
+    import faction_teachers.paths   # noqa: F401
+    root = os.path.dirname(os.path.dirname(os.path.abspath(sys.modules['four_factions.preparation'].__file__)))
+    for module in list(sys.modules.values()):
+        if not (getattr(module, '__file__', None) or '').startswith(root+os.sep):
+            continue
+        for name, value in list(vars(module).items()):
+            if isinstance(value, types.FunctionType):
+                _tree[module, name] = value
+            elif isinstance(value, type) and value.__module__ == module.__name__:
+                _tree.update({(value, k): v for k, v in vars(value).items() if isinstance(v, types.FunctionType)})
+
+
 def symmetric_pass(seed, **kwargs):
     """Teacher factory: frozen A's TimedPreparationTeacher with the symmetric pass patch."""
     import four_factions.preparation   # noqa: F401  (import every user of `potential` first)
     import four_factions.teacher       # noqa: F401
     import four_factions.quick         # noqa: F401
     from four_factions.timed import TimedPreparationTeacher
+    _fresh_tree()
     install_symmetric_pass()
     return TimedPreparationTeacher(seed, **kwargs)
 
