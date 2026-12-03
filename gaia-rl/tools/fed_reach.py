@@ -11,7 +11,8 @@ FAR = 99
 MAX_GROUPS = 9          # exact up to here; beyond, the weakest and then most remote groups are left out
 CACHE = 20000
 _space = {}             # frozenset of empty hexes -> (index by hex, distance matrix)
-_fronts = {}            # (empty hexes, buildings, two-power cap) -> front
+_subsets = {}           # (empty hexes, buildings, two-power cap) -> subsets
+_fronts = {}            # the same key -> front
 
 
 def neighbors(hex_):
@@ -27,7 +28,7 @@ def distance(a, b):
 def _space_distances(space):
     """(index by hex, satellites on the shortest path between two empty hexes, both ends counted)."""
     if space not in _space:
-        if len(_space) > 8:
+        if len(_space) > 64:        # one per board, and one per set of own federations (plan)
             _space.clear()
         at = {h: i for i, h in enumerate(sorted(space))}
         near = {h: [n for n in neighbors(h) if n in at] for h in at}
@@ -63,13 +64,16 @@ def _groups(power):
     return sorted(groups, key=keep)[:MAX_GROUPS]
 
 
-def front(space, power, two_cap=None):
-    """((satellites, power), ...), both rising: the most power one federation of `power` {hex: power value} can hold for
-    that many satellites. two_cap: of the two-power buildings in a federation only that many count."""
-    space = frozenset(space) - set(power)
-    key = space, tuple(sorted(power.items())), two_cap
-    if key in _fronts:
-        return _fronts[key]
+def _key(space, power, two_cap):
+    return frozenset(space) - set(power), tuple(sorted(power.items())), two_cap
+
+
+def subsets(space, power, two_cap=None):
+    """[(satellites, power, hexes)] of every federation that can be made of the groups of touching buildings."""
+    key = _key(space, power, two_cap)
+    if key in _subsets:
+        return _subsets[key]
+    space = key[0]
     groups = _groups(power)
     at, dist = _space_distances(space)
     n, k = len(at), len(groups)
@@ -86,7 +90,7 @@ def front(space, power, two_cap=None):
     weight = np.array([1]*n + [0]*k, dtype=np.int16)
     step = d - weight[:, None]          # from a tree that already holds the row's node
     tree = np.full((1 << k, n+k), FAR, dtype=np.int16)
-    best = {}
+    out = []
     for mask in range(1, 1 << k):
         if mask & (mask-1) == 0:
             tree[mask] = d[n+mask.bit_length()-1]
@@ -101,10 +105,26 @@ def front(space, power, two_cap=None):
         satellites = int(tree[mask, n:].min())      # a tree of the set ends in one of its groups
         if satellites >= FAR:
             continue
-        values = [power[h] for g in range(k) if mask >> g & 1 for h in groups[g]]
+        hexes = [h for g in range(k) if mask >> g & 1 for h in groups[g]]
+        values = [power[h] for h in hexes]
         total = sum(values)
         if two_cap is not None:
             total -= 2*max(0, values.count(2)-two_cap)
+        out.append((satellites, total, tuple(hexes)))
+    if len(_subsets) > CACHE//4:
+        _subsets.clear()
+    _subsets[key] = out
+    return out
+
+
+def front(space, power, two_cap=None):
+    """((satellites, power), ...), both rising: the most power one federation of `power` {hex: power value} can hold for
+    that many satellites. two_cap: of the two-power buildings in a federation only that many count."""
+    key = _key(space, power, two_cap)
+    if key in _fronts:
+        return _fronts[key]
+    best = {}
+    for satellites, total, _ in subsets(space, power, two_cap):
         best[satellites] = max(best.get(satellites, 0), total)
     out, top = [], 0
     for satellites in sorted(best):
@@ -122,3 +142,21 @@ def reach(points, limit, enough):
     inside = [(min(p, enough), -s) for s, p in points if s <= limit]
     power, satellites = max(inside, default=(0, 0))
     return power, -satellites
+
+
+def plan(space, power, limit, enough, count, two_cap=None):
+    """[(power, satellites, hexes)] of up to `count` federations, one after the other: each the most power (counted up to
+    `enough`) within the satellites left, then the fewest satellites, then the fewest buildings, so that more stay for the next
+    one. Ends with the first one that does not reach `enough`. Satellites of one federation do not close space for the next."""
+    out, left = [], dict(power)
+    while left and len(out) < count:
+        inside = [(min(p, enough), -s, -len(h), h) for s, p, h in subsets(space, left, two_cap) if s <= limit]
+        if not inside:
+            break
+        held, satellites, _, hexes = max(inside)
+        out.append((held, -satellites, hexes))
+        if held < enough:
+            break
+        limit += satellites
+        left = {h: p for h, p in left.items() if h not in hexes}
+    return out

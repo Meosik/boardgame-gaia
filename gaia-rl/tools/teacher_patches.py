@@ -611,7 +611,11 @@ def _federation_progress3(state, player, left, capped, weight, federated=frozens
     total = _capped_components(player, left, capped, threshold)
     total += _formed_excess(player, federated, capped, threshold)
     near = total
-    if _guide.get('fed_reach') and not federated and left and player['faction'] not in FED_TS_FIRST_EXCEPT:
+    if _guide.get('fed_next') and remaining and left and player['faction'] not in FED_TS_FIRST_EXCEPT:
+        # fed_next (E492): every federation still to form, one after the other, from the buildings outside (_fed_next).
+        held, satellites, limit = _fed_next(state, player, {str(s['hex']): _fed_power(player, s) for s in left})
+        near = held - satellites/(limit+1) + _formed_excess(player, federated, capped, threshold)
+    elif _guide.get('fed_reach') and not federated and left and player['faction'] not in FED_TS_FIRST_EXCEPT:
         # fed_reach (E473-E475): the next federation's share is the power one federation can hold with the satellites we can
         # pay; what lies beyond counts only once that federation is possible. On equal power fewer satellites, worth less
         # than one power in all. The weight's extra share (three federations) still counts every building.
@@ -647,6 +651,22 @@ def _fed_reach(state, player, power):
     points = fed_reach.front(space, power, FED_PLAN_TWO_POWER if _part(player, 'fed_plan') else None)
     limit = _fed_satellite_limit(state, player)
     return (*fed_reach.reach(points, limit, _fed_threshold(player)), limit)
+
+
+def _fed_next(state, player, power):
+    """(power, satellites, limit) over all federations still to form (FED_PROGRESS_GOAL) of the buildings outside {hex: power}:
+    the next one within the satellites we can pay, then the one after it from what is left (fed_reach.plan). A new federation
+    may not touch an old one (rulebook p.14), so the space next to ours is closed."""
+    import fed_reach
+    board = state['board']
+    federated = {str(h) for h in player.get('federated_hexes') or ()}
+    closed = federated | {str(n) for h in federated for n in _hex_neighbors(h)}
+    closed |= {str(c) for c in (board.get('spaceship_tiles') or {}).values()}
+    space = [h for h, c in board['hexes'].items() if not c.get('planet') and not c.get('structures') and h not in closed]
+    limit = _fed_satellite_limit(state, player)
+    feds = fed_reach.plan(space, power, limit, _fed_threshold(player), max(0, FED_PROGRESS_GOAL-_federations_formed(player)),
+                          FED_PLAN_TWO_POWER if _part(player, 'fed_plan') else None)
+    return sum(p for p, _, _ in feds), sum(s for _, s, _ in feds), limit
 
 
 def _coming_mines(state, player, federated):
@@ -7676,24 +7696,29 @@ def target_mine_slot(snapshot, scores, goals):
 def fed_seed_index(snapshot, scores):
     """Index of the unblocked mine or mine -> trading station after which, before our first federation, one federation could
     hold the most power within the satellite limit, then with the fewest satellites, then the best ranked; None when no move
-    improves on now or the power is there already."""
+    improves on now or the power is there already. With fed_next (E492) the same for all federations still to form, from the
+    buildings outside ours."""
     from current_actions.conservation import blocked
     state, actor = snapshot['state'], snapshot.get('player')
     if actor is None or not isinstance(state.get('phase'), dict) or 'ActionPhase' not in state['phase']:
         return None
     player = state['players'][actor]
-    if player.get('federated_hexes') or player['faction'] in FED_TS_FIRST_EXCEPT:
+    later = _guide.get('fed_next')
+    federated = {str(h) for h in player.get('federated_hexes') or ()}
+    if (federated and not later) or player['faction'] in FED_TS_FIRST_EXCEPT:
         return None
-    own = {str(s['hex']): _fed_power(player, s) for s in player['structures'] if _structure_power(s)}
-    if not own:
+    own = {str(s['hex']): _fed_power(player, s) for s in player['structures']
+           if _structure_power(s) and str(s['hex']) not in federated}
+    if not own and not federated:
         return None
+    joins = {str(n) for h in federated for n in _hex_neighbors(h)}      # a building there becomes part of the old federation
     kinds = _structure_kinds(player)
 
     def near(power):
-        held, satellites, _ = _fed_reach(state, player, power)
+        held, satellites, _ = (_fed_next if later else _fed_reach)(state, player, power)
         return held, -satellites
     now = near(own)
-    if now[0] >= _fed_threshold(player):
+    if now[0] >= _fed_threshold(player)*(max(0, FED_PROGRESS_GOAL-_federations_formed(player)) if later else 1):
         return None
     best = None
     for i, c in enumerate(snapshot['candidates']):
@@ -7701,6 +7726,8 @@ def fed_seed_index(snapshot, scores):
         if blocked(scores[i]) or not isinstance(a, dict) or not a.get('coord'):
             continue
         target, coord = _fed_up_target(a), str(a['coord'])
+        if coord in federated or coord in joins:
+            continue
         if target is not None:
             if target[1] != 'TradingStation' or kinds.get(coord) != 'Mine':
                 continue
@@ -8108,6 +8135,14 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     Twilight research lab is compared with the 7-credit power action (credit_paths_slot). Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens(seed, **kwargs)
     _guide['credit_paths'] = True
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext(seed, **kwargs):
+    """Teacher factory: ..._formtokens_creditpaths + fed_next (user 2026-12-03 「둘째 세째 연방 계획도 다 맞춰」, E492): fed_seed and
+    the federation score plan all federations still to form, not only the first. Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths(seed, **kwargs)
+    _guide['fed_next'] = True
     return teacher
 
 

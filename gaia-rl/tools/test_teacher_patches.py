@@ -4688,6 +4688,29 @@ class FedSeedTests(unittest.TestCase):
         seven = tuple(f'0,{r}' for r in range(-2, 5)) + ('5,0', '7,0')
         self.assertAlmostEqual(self.progress(seven, 0), 9*one)
 
+    def test_fed_next_plans_every_federation_still_to_form(self):
+        # E492 (user 2026-12-03 「둘째 세째 연방 계획도 다 맞춰」).
+        import fed_reach
+        row = [f'{q},0' for q in range(12)]
+        power = {'0,0': 3, '2,0': 4, '4,0': 3, '6,0': 4, '9,0': 1}
+        space = [h for h in row if h not in power]
+        feds = fed_reach.plan(space, power, 9, 7, 3)
+        self.assertEqual([(p, s) for p, s, _ in feds], [(7, 1), (7, 1), (1, 0)])
+        self.assertEqual(len(fed_reach.plan(space, power, 9, 7, 2)), 2)               # no more than still to form
+        self.assertEqual([p for p, _, _ in fed_reach.plan(space, power, 1, 7, 3)], [7, 4])      # satellites are shared
+        self.assertEqual(fed_reach.plan(space, {}, 9, 7, 3), [])
+
+    def test_fed_next_seed_after_the_first_federation(self):
+        acts = [self.PASS, self.build('1,0'), self.build('6,1'), self.build('0,3')]
+        snap = self.snap(acts, mines=('0,0', '6,0'), tokens=3)
+        player = snap['state']['players'][0]
+        player['federated_hexes'], player['federation_tokens'] = ['0,0'], [1]
+        self.assertIsNone(tp.fed_seed_index(snap, self.scores(4)))                    # off: only the first federation
+        with mock.patch.dict(tp._guide, {'fed_next': True}):
+            self.assertEqual(tp.fed_seed_index(snap, self.scores(4)), 2)              # 1,0 would join the old federation
+            player['federation_tokens'] = [1, 1, 1]
+            self.assertIsNone(tp.fed_seed_index(snap, self.scores(4)))                # three formed
+
 
 class FormTokensTests(unittest.TestCase):
     """form_tokens (user 2026-12-03, E474): a Gaia formation leaves at least 2 power tokens in the bowls; instant ones are free."""
