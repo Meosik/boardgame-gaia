@@ -666,7 +666,7 @@ def _fed_next(state, player, power):
     limit = _fed_satellite_limit(state, player)
     feds = fed_reach.plan(space, power, limit, _fed_threshold(player), max(0, FED_PROGRESS_GOAL-_federations_formed(player)),
                           FED_PLAN_TWO_POWER if _part(player, 'fed_plan') else None)
-    return sum(p for p, _, _ in feds), sum(s for _, s, _ in feds), limit
+    return sum(f[0] for f in feds), sum(f[1] for f in feds), limit
 
 
 def _coming_mines(state, player, federated):

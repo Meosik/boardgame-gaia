@@ -5,6 +5,8 @@ counts is the number of satellites of the whole federation, not a gap between tw
 Exact node-weighted Steiner trees (Dreyfus-Wagner) over the groups of touching buildings: own building 0, empty space 1,
 everything else closed. Empty space does not change in a game, so its distances are computed once per board.
 """
+import heapq
+
 import numpy as np
 
 FAR = 99
@@ -13,6 +15,7 @@ CACHE = 20000
 _space = {}             # frozenset of empty hexes -> (index by hex, distance matrix)
 _subsets = {}           # (empty hexes, buildings, two-power cap) -> subsets
 _fronts = {}            # the same key -> front
+_plans = {}             # arguments of plan -> its result
 
 
 def neighbors(hex_):
@@ -144,19 +147,92 @@ def reach(points, limit, enough):
     return power, -satellites
 
 
+def tree(space, groups):
+    """The empty hexes of a smallest federation holding exactly these groups of touching buildings, None when they cannot be
+    joined over `space` (Dreyfus-Wagner with the way back; groups are nodes of weight 0)."""
+    if len(groups) < 2:
+        return frozenset()
+    near = {h: [n for n in neighbors(h) if n in space] for h in space}
+    for g, group in enumerate(groups):
+        near[g] = sorted({n for h in group for n in neighbors(h) if n in space})
+        for h in near[g]:
+            near[h].append(g)
+    best, back, full = {}, {}, (1 << len(groups))-1
+    for mask in range(1, full+1):
+        cost, way = {}, {}
+        if mask & (mask-1) == 0:
+            cost[mask.bit_length()-1] = 0
+        sub = (mask-1) & mask
+        while sub > mask ^ sub:
+            a, b = best[sub], best[mask ^ sub]
+            for v in a.keys() & b.keys():
+                c = a[v]+b[v]-isinstance(v, str)
+                if c < cost.get(v, FAR):
+                    cost[v], way[v] = c, (sub, mask ^ sub)
+            sub = (sub-1) & mask
+        heap = [(c, str(v), v) for v, c in cost.items()]
+        heapq.heapify(heap)
+        while heap:
+            c, _, v = heapq.heappop(heap)
+            if c > cost[v]:
+                continue
+            for n in near[v]:
+                if c+isinstance(n, str) < cost.get(n, FAR):
+                    cost[n], way[n] = c+isinstance(n, str), v
+                    heapq.heappush(heap, (cost[n], str(n), n))
+        best[mask], back[mask] = cost, way
+    if 0 not in best[full]:
+        return None
+    used, todo = set(), [(full, 0)]
+    while todo:
+        mask, v = todo.pop()
+        if isinstance(v, str):
+            used.add(v)
+        step = back[mask].get(v)
+        if isinstance(step, tuple):
+            todo += [(step[0], v), (step[1], v)]
+        elif step is not None:
+            todo.append((mask, step))
+    return frozenset(used)
+
+
+def _touching(hexes):
+    return {n for h in hexes for n in neighbors(h)}
+
+
 def plan(space, power, limit, enough, count, two_cap=None):
-    """[(power, satellites, hexes)] of up to `count` federations, one after the other: each the most power (counted up to
-    `enough`) within the satellites left, then the fewest satellites, then the fewest buildings, so that more stay for the next
-    one. Ends with the first one that does not reach `enough`. Satellites of one federation do not close space for the next."""
-    out, left = [], dict(power)
+    """[(power, satellites, hexes, satellite hexes)] of up to `count` federations that can stand together, one after the other:
+    each the most power (counted up to `enough`) within the satellites left, then the fewest satellites, then the fewest
+    buildings, so that more stay for the next one. Ends with the first one that does not reach `enough`.
+    A building next to a satellite belongs to that federation, and two federations do not touch (rulebook p.14): the space next
+    to the buildings left out, and next to the federations before, is closed. `subsets` ignores both, so its satellites are a
+    lower bound; candidates are taken best first and kept once their real tree is as good."""
+    space = frozenset(space) - set(power)
+    key = space, tuple(sorted(power.items())), limit, enough, count, two_cap
+    if key in _plans:
+        return _plans[key]
+    out, left, open_ = [], dict(power), space
     while left and len(out) < count:
-        inside = [(min(p, enough), -s, -len(h), h) for s, p, h in subsets(space, left, two_cap) if s <= limit]
-        if not inside:
+        heap = [(-min(p, enough), s, len(h), h, None) for s, p, h in subsets(space, left, two_cap) if s <= limit]
+        heapq.heapify(heap)
+        while heap:
+            held, satellites, size, hexes, used = heapq.heappop(heap)
+            if used is not None:
+                break
+            chosen = {h: left[h] for h in hexes}
+            used = tree(open_ - _touching(left.keys() - chosen.keys()), _groups(chosen))
+            if used is not None and len(used) <= limit:
+                heapq.heappush(heap, (held, len(used), size, hexes, tuple(sorted(used))))
+            used = None
+        else:
             break
-        held, satellites, _, hexes = max(inside)
-        out.append((held, -satellites, hexes))
-        if held < enough:
+        out.append((-held, satellites, hexes, used))
+        if -held < enough:
             break
-        limit += satellites
+        limit -= satellites
         left = {h: p for h, p in left.items() if h not in hexes}
+        open_ = open_ - set(used) - _touching((*hexes, *used))
+    if len(_plans) > CACHE:
+        _plans.clear()
+    _plans[key] = out
     return out

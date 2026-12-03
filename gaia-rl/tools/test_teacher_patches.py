@@ -4695,10 +4695,46 @@ class FedSeedTests(unittest.TestCase):
         power = {'0,0': 3, '2,0': 4, '4,0': 3, '6,0': 4, '9,0': 1}
         space = [h for h in row if h not in power]
         feds = fed_reach.plan(space, power, 9, 7, 3)
-        self.assertEqual([(p, s) for p, s, _ in feds], [(7, 1), (7, 1), (1, 0)])
+        self.assertEqual([f[:2] for f in feds], [(7, 1), (7, 1), (1, 0)])
         self.assertEqual(len(fed_reach.plan(space, power, 9, 7, 2)), 2)               # no more than still to form
-        self.assertEqual([p for p, _, _ in fed_reach.plan(space, power, 1, 7, 3)], [7, 4])      # satellites are shared
+        self.assertEqual([f[0] for f in fed_reach.plan(space, power, 1, 7, 3)], [7, 4])      # satellites are shared
         self.assertEqual(fed_reach.plan(space, {}, 9, 7, 3), [])
+
+    def test_plan_takes_the_buildings_its_satellites_touch(self):
+        # Codex debate 1/1 (E492): the satellites 1,0 and 3,0 join the mine between them too.
+        import fed_reach
+        power = {'0,0': 3, '2,0': 1, '4,0': 4}
+        feds = fed_reach.plan(['1,0', '3,0'], power, 9, 7, 3)
+        self.assertEqual([(p, s, sorted(h), u) for p, s, h, u in feds], [(7, 2, sorted(power), ('1,0', '3,0'))])
+
+    def test_planned_federations_do_not_touch(self):
+        # Codex debate 1/1 (E492): the second federation's only way runs next to / over the first one's.
+        import fed_reach
+        power = {'0,0': 4, '3,0': 3, '0,2': 4, '2,2': 3}
+        space = ['1,0', '2,0', '1,1', '2,1']             # the second pair alone needs 1,1 and 2,1, beside the first pair
+        feds = fed_reach.plan(space, power, 9, 7, 3)
+        self.assertEqual([f[0] >= 7 for f in feds], [True, False])     # two satellites each, but never both
+        import random
+        rng = random.Random(1)
+        for _ in range(60):
+            hexes = [f'{q},{r}' for q in range(7) for r in range(7)]
+            own = {h: rng.choice((1, 2, 3, 4)) for h in rng.sample(hexes, 7)}
+            space = [h for h in hexes if h not in own and rng.random() < .8]
+            feds = fed_reach.plan(space, own, 6, 7, 3)
+            self.assertLessEqual(sum(f[1] for f in feds), 6)
+            parts = [set(f[2]) | set(f[3]) for f in feds]
+            for k, (held, satellites, members, used) in enumerate(feds):
+                self.assertEqual((held, satellites), (min(7, sum(own[h] for h in members)), len(used)))
+                self.assertLessEqual(set(used), set(space))
+                seen, todo = {members[0]}, [members[0]]                 # connected
+                while todo:
+                    new = [n for n in fed_reach.neighbors(todo.pop()) if n in parts[k] and n not in seen]
+                    seen.update(new)
+                    todo += new
+                self.assertEqual(seen, parts[k])
+                around = {n for h in parts[k] for n in fed_reach.neighbors(h)}
+                self.assertFalse(around & (set(own) - set(members)))    # no own building beside it left out
+                self.assertFalse(any(around & other for j, other in enumerate(parts) if j != k))
 
     def test_fed_next_seed_after_the_first_federation(self):
         acts = [self.PASS, self.build('1,0'), self.build('6,1'), self.build('0,3')]
