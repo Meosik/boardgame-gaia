@@ -1300,10 +1300,28 @@ class OpeningBudgetTests(unittest.TestCase):
         snapshot['candidates'] = [{'action': up(5)}, {'action': up(6)}, {'action': {'type': 'Pass'}}]
         scores = [(9.0, 't5'), (4.0, 't6'), (1.0, 'pass')]
         self.assertIs(tp.tile_prefs_scores(None, snapshot, scores), scores)
-        ability = lambda tile: {'type': 'ItarsGaiaTechTile', 'tile': tile, 'track': 'GaiaProject'}
-        snapshot['candidates'] = [{'action': ability(5)}, {'action': ability(6)}, {'action': {'type': 'Pass'}}]
-        self.assertEqual([s[0] for s in tp.tile_prefs_scores(None, snapshot, scores)], [4.0, 9.0, 1.0])
+        # The real engine shape: ItarsGaiaTechChoice in a GaiaDecisionPending phase (other candidate: FinishGaiaDecision).
+        action_phase = state['phase']
+        state['phase'] = {'GaiaDecisionPending': {'queue': [{'player': 0, 'kind': 'ItarsTechTile',
+                                                              'remaining_power': 4}], 'round': 1}}
+        ability = lambda tile, track=None: {'type': 'ItarsGaiaTechChoice',
+                                            'choice': {'kind': 'Standard', 'tile': tile, 'advance_track': track,
+                                                       'bonus_build_coord': None}}
+        advanced = {'type': 'ItarsGaiaTechChoice',
+                    'choice': {'kind': 'Advanced', 'track': 'Science', 'covered_tile': 3, 'advance_track': None,
+                               'bonus_build_coord': None}}
+        snapshot['candidates'] = [{'action': ability(5)}, {'action': ability(6, 'Science')}, {'action': ability(6)},
+                                  {'action': {'type': 'FinishGaiaDecision'}}, {'action': advanced}]
+        scores = [(9.0, 't5'), (4.0, 't6sci'), (6.0, 't6'), (1.0, 'finish'), (3.0, 'adv')]
+        # tile 6 leads through its best-scored variant (6.0 -> 9.0); finish and the Advanced choice keep their scores
+        self.assertEqual([s[0] for s in tp.tile_prefs_scores(None, snapshot, scores)], [6.0, 4.0, 9.0, 1.0, 3.0])
+        player['faction'] = 'Bescods'                                           # not an ability faction: untouched
+        self.assertIs(tp.tile_prefs_scores(None, snapshot, scores), scores)
+        player['faction'] = 'HadschHallas'
+        self.assertIs(tp.tile_prefs_scores(None, snapshot, scores), scores)
+        state['phase'] = action_phase
         # Bescods' big-building tile comes with the institute or academy, not the first lab.
+        scores = [(9.0, 't5'), (4.0, 't6'), (1.0, 'pass')]
         player['faction'] = 'Bescods'
         snapshot['candidates'] = [{'action': up(2)}, {'action': up(6)}, {'action': {'type': 'Pass'}}]
         self.assertIs(tp.tile_prefs_scores(None, snapshot, scores), scores)

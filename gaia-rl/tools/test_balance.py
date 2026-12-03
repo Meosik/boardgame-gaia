@@ -103,7 +103,39 @@ class Balance(unittest.TestCase):
         self.assertEqual(best, 0)
 
     def test_d5_power_action_top_unchanged(self):
+        PA5 = {'type': 'PowerAction', 'id': 5, 'coord': None}
+        PA7 = {'type': 'PowerAction', 'id': 7, 'coord': None}
+        for other in (PA5, PA7):
+            snap = snapshot(self.res(10, 0), [], [other, PA4])
+            best, _ = run(snap)
+            self.assertEqual(best, 0)
+
+    def test_d6_ore_action_top_credits_short_lifts_pa4(self):
         snap = snapshot(self.res(10, 0), [], [PA3, PA4])
+        inc = income(snap)
+        self.assertLess(0 + inc[1], 10 + inc[0])
+        best, out = run(snap)
+        self.assertEqual(best, 1)
+        self.assertIn('7 credits before 2 ore', out[1][1])
+
+    def test_d7_ore_action_top_credits_enough_unchanged(self):
+        snap = snapshot(self.res(10, 0), [], [PA3, PA4])
+        inc = income(snap)
+        snap = snapshot(self.res(10, 10 + inc[0] - inc[1]), [], [PA3, PA4])
+        self.assertEqual(income(snap), inc)
+        best, out = run(snap)    # next credits == next ore
+        self.assertEqual(best, 0)
+        snap = snapshot(self.res(0, 60), [], [PA3, PA4])    # plenty of credits: ore stays on top
+        best, _ = run(snap)
+        self.assertEqual(best, 0)
+
+    def test_d8_ore_action_top_pa4_not_legal_unchanged(self):
+        snap = snapshot(self.res(10, 0), [], [PA3, PASS])
+        best, _ = run(snap)
+        self.assertEqual(best, 0)
+
+    def test_d9_ore_action_top_bescods_unchanged(self):
+        snap = self.faction(snapshot(self.res(10, 0), [], [PA3, PA4]), 'Bescods')
         best, _ = run(snap)
         self.assertEqual(best, 0)
 

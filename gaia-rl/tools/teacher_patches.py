@@ -3486,7 +3486,7 @@ def install_fixed_academy():
 #   Geodens: prefer 10 in rounds 1-3, 9 from round 4 (B14-01).
 # Scope (091: Itars −63.4 charges, 6/6 — the income tiles 2 and 5 never taken; HANDOFF E35): a guide names
 # the tiles for one way of taking them. Itars' list is "의회로 가져갈 기술" (B7-01) — the institute's Gaia-phase
-# tile (ItarsGaiaTechTile), so 'only': 'ability'; Bescods' big-building tile comes with the institute or
+# tile (ItarsGaiaTechChoice), so 'only': 'ability'; Bescods' big-building tile comes with the institute or
 # academy after two labs (B13-04 "연구소 2개 → 행성 의회와 지식 아카데미(4티어 기술)"), so 'only': 'big' (an
 # upgrade to the institute or an academy). The lab and academy tiles of those two factions stay the search's.
 TILE_PREFS = {
@@ -3512,11 +3512,14 @@ GAIA_SLOT = 3      # tech_tile_slots: the six track columns in ResearchTrack ord
 def _tile_choice(action, scope=None):
     """(variant group key, standard tile id) when `action` takes a standard tile inside `scope` — None:
     any lab / academy / institute tile choice; 'big': an upgrade to the institute or an academy;
-    'ability': the Itars institute's Gaia-phase tile (ItarsGaiaTechTile) — else None."""
+    'ability': the Itars institute's Gaia-phase tile (ItarsGaiaTechChoice with a Standard choice, in a
+    GaiaDecisionPending phase; the group key leaves out the whole choice) — else None."""
     if scope == 'ability':
-        if action.get('type') != 'ItarsGaiaTechTile':
+        choice = action.get('choice')
+        if action.get('type') != 'ItarsGaiaTechChoice' or not isinstance(choice, dict) \
+                or choice.get('kind') != 'Standard':
             return None
-        return json.dumps({k: v for k, v in action.items() if k != 'tile'}, sort_keys=True), action.get('tile')
+        return json.dumps({k: v for k, v in action.items() if k != 'choice'}, sort_keys=True), choice.get('tile')
     choice = action.get('tech_tile_choice')
     if not isinstance(choice, dict) or choice.get('kind') != 'Standard':
         return None
@@ -3530,10 +3533,14 @@ def _tile_choice(action, scope=None):
 def tile_prefs_scores(env, snapshot, scores):
     from current_actions.conservation import blocked
     state, actor = snapshot['state'], snapshot.get('player')
-    if actor is None or 'ActionPhase' not in state['phase']:
+    if actor is None:
         return scores
+    phase = state['phase']
     player = state['players'][actor]
     prefs = TILE_PREFS.get(player['faction'])
+    if 'ActionPhase' not in phase and not ('GaiaDecisionPending' in phase and prefs is not None
+                                           and prefs.get('only') == 'ability'):
+        return scores
     if prefs is None or not _part(player, 'tile_prefs'):
         return scores
     prefer, avoid = prefs['prefer'], prefs['avoid']
@@ -7139,7 +7146,8 @@ def balance_scores(env, snapshot, scores):
     """User 2026-11-28 (E380): look one round ahead. Next-round holdings = current resources + next-round income
     (production, include_booster=False). Best ore:credits is 1:1.5, 1:1 to 1:2 allowed (conflicts/general-and-lf.md B5).
     When next credits < next ore, the 7-credit power action (id 4) takes the top place; when next credits >
-    2 * next ore, the 2-ore power action (id 3). Order only; a power action on top is left alone; when a
+    2 * next ore, the 2-ore power action (id 3). Order only; a power action on top is left alone, except the
+    2-ore action (id 3) on top: when next credits < next ore the 7-credit action goes before it (2026-12-03); when a
     build/upgrade/research/federation/gaia move is on top, its forked result is the balance and only the 7-credit
     action is lifted before it (user 2026-11-28 「먼저해」). No conversions added.
     Faction exceptions in BALANCE_SKIP (faction guides)."""
@@ -7153,11 +7161,12 @@ def balance_scores(env, snapshot, scores):
         return scores
     top = max(act, key=lambda i: scores[i][0])
     top_type = act[top].get('type')
-    if top_type == 'PowerAction':
+    ore_on_top = top_type == 'PowerAction' and act[top].get('id') == BALANCE_POWER['ore']
+    if top_type == 'PowerAction' and not ore_on_top:
         return scores
     from four_factions.value import production
     player = state['players'][actor]
-    progress = top_type in POWER_FIRST_PROGRESS
+    progress = top_type in POWER_FIRST_PROGRESS and not ore_on_top
     if progress:
         after_player = json.loads(env.fork(snapshot['decision_id'], top).snapshot_json())['state']['players'][actor]
         res = after_player['resources']
@@ -7167,7 +7176,7 @@ def balance_scores(env, snapshot, scores):
         income = production(state, player, include_booster=False)
     o = res.get('ore', 0) + income[0]
     c = res.get('credits', 0) + income[1]
-    want = 'credits' if c < o else 'ore' if (c > 2*o and not progress) else None
+    want = 'credits' if c < o else 'ore' if (c > 2*o and not progress and not ore_on_top) else None
     if want is None:
         return scores
     if want in BALANCE_SKIP.get(player['faction'], ()):
@@ -7176,7 +7185,10 @@ def balance_scores(env, snapshot, scores):
     if not picks:
         return scores
     pick = max(picks, key=lambda i: scores[i][0])
-    if progress:
+    if ore_on_top:
+        reason = (f"{player['faction']} next-round credits short (credits {c} vs ore {o}), "
+                  "7 credits before 2 ore (user 2026-12-03, balance)")
+    elif progress:
         reason = (f"{player['faction']} next-round credits short after {top_type} (credits {c} vs ore {o}), "
                   "7 credits first (user 2026-11-28 먼저해, balance)")
     else:
