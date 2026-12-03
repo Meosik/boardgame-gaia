@@ -334,7 +334,9 @@ def compared_plans(audit):
                if spec is not None else None)       # same name, different content (or the same plan twice) shows here
         rows.append({'goal': plan.get('goal'), 'spec': key, 'family': plan.get('family'), 'first': plan.get('first'),
                      'complete': bool(plan.get('complete')),
-                     'value': round(value, 2) if isinstance(value, (int, float)) and math.isfinite(value) else None})
+                     'value': round(value, 2) if isinstance(value, (int, float)) and math.isfinite(value) else None,
+                     # teacher_patches.install_fed_only: what the value was made of
+                     **({'fed_only': plan['fed_only']} if plan.get('fed_only') else {})})
     return rows
 
 

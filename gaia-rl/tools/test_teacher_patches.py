@@ -4909,6 +4909,52 @@ class FedSeedTests(unittest.TestCase):
             base.assert_called_once_with(5, x=1)
             self.assertTrue(tp._guide['pass_alt'])
 
+    def test_fed_only_orders_formed_then_held_then_the_old_value(self):
+        # E504: ends = what each rollout reaches, the old value (30, 20, ...) only breaks ties
+        import four_factions.preparation as p
+        for name in ('rollout', 'leaf_value'):
+            self.addCleanup(setattr, p, name, getattr(p, name))
+        ends = {}
+
+        def inner(env, snapshot, first, *args, **kwargs):
+            state, old = ends[first]
+            if state is None:
+                return {'complete': False, 'value': None}
+            return {'complete': True, 'value': p.leaf_value({'state': state}, 0, None)+old}
+        inner._charge_r3 = True
+        p.rollout, p.leaf_value = inner, lambda snapshot, actor, root_player: 0.0
+        tp.install_fed_only()
+        wrapped = p.rollout
+        tp.install_fed_only()
+        self.assertIs(p.rollout, wrapped)                           # once
+        self.assertTrue(wrapped._charge_r3)                         # the marks of the wrappers below stay readable
+
+        def end(tokens=(), mines=('0,0',), federated=()):
+            state = self.snap([self.PASS], mines=mines, tokens=3)['state']
+            state['players'][0].update(federation_tokens=list(tokens), federated_hexes=list(federated))
+            return state
+        ends.update({0: (end(), 300.0), 1: (end(mines=('0,0', '0,1')), 20.0), 2: (end((1,), federated=('0,0',)), -50.0),
+                     3: (end(), 310.0), 4: (None, 0)})
+
+        def run(rnd=3):
+            return [p.rollout(None, {'state': {'round': rnd}}, i) for i in range(5)]
+        rows = run()
+        self.assertEqual([r['fed_only']['formed'] for r in rows[:4]], [0, 0, 1, 0])
+        self.assertEqual([r['fed_only']['held'] for r in rows[:4]], [1, 2, 0, 1])
+        self.assertEqual([r['fed_only']['old'] for r in rows[:4]], [300.0, 20.0, -50.0, 310.0])
+        self.assertEqual(sorted(range(4), key=lambda i: -rows[i]['value']), [2, 1, 3, 0])
+        self.assertEqual(rows[4], {'complete': False, 'value': None})
+        last = run(6)                                               # the game ends: power held for later is worth nothing
+        self.assertEqual([r['fed_only']['held'] for r in last[:4]], [0, 0, 0, 0])
+        self.assertEqual(sorted(range(4), key=lambda i: -last[i]['value']), [2, 3, 0, 1])
+
+    def test_factory_installs_fed_only(self):
+        name = next(n for n in dir(tp) if n.endswith('_creditpaths_fednext'))
+        with mock.patch.object(tp, name, return_value='teacher') as base, mock.patch.object(tp, 'install_fed_only') as install:
+            self.assertEqual(getattr(tp, name+'_fedonly')(5, x=1), 'teacher')
+            base.assert_called_once_with(5, x=1)
+            install.assert_called_once_with()
+
 
 class FormTokensTests(unittest.TestCase):
     """form_tokens (user 2026-12-03, E474): a Gaia formation leaves at least 2 power tokens in the bowls; instant ones are free."""

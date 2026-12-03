@@ -674,6 +674,55 @@ def _fed_next(state, player, power, limit=None, count=FED_PROGRESS_GOAL):
     return sum(f[0] for f in feds), sum(f[1] for f in feds), limit
 
 
+FED_ONLY_FORMED = 1e6       # fed_only: one federation formed is worth more than any power held ...
+FED_ONLY_HELD = 1e3         # ... and one power held for the next federations more than any difference of the old value
+
+
+def fed_only_leaf(state, player, last_round):
+    """{'formed', 'held', 'satellites'}: federations formed, and the power our buildings outside already hold for the ones still
+    to form (_fed_next, up to the threshold each). Nothing is held for later at the end of the game."""
+    formed, held, satellites = _federations_formed(player), 0, 0
+    if not last_round and formed < FED_PROGRESS_GOAL:
+        federated = {str(h) for h in player.get('federated_hexes') or ()}
+        left = [s for s in player['structures'] if str(s['hex']) not in federated and _structure_power(s)]
+        left += _coming_mines(state, player, federated)
+        if left:
+            held, satellites, _ = _fed_next(state, player, {str(s['hex']): _fed_power(player, s) for s in left})
+    return {'formed': formed, 'held': held, 'satellites': satellites}
+
+
+def install_fed_only():
+    """fed_only (user 2026-12-03 「지금 점수 다 버리고 연방만 하라해도 못하지?」 → 「한번 해봐」, E504; a diagnosis, not a candidate):
+    a comparison is worth its federations formed at the horizon, then the power held for the next ones, and the old value only
+    breaks ties. Every plan keeps what it was made of under `fed_only` (old value included), so the decision log answers how
+    often the federations differed and what the old value would have played. Only the comparison changes: the ranking, which
+    moves are compared, how a rollout goes on and the horizon stay."""
+    import four_factions.preparation as p
+    if getattr(p.rollout, '_fed_only', False):
+        return
+    inner_rollout, inner_leaf, seen = p.rollout, p.leaf_value, {}
+
+    def leaf_value(snapshot, actor, root_player, *args, **kwargs):      # the value is unchanged, the end state is only read
+        state = snapshot['state']
+        seen['leaf'] = fed_only_leaf(state, state['players'][actor], seen.get('round', 0) >= 6)
+        return inner_leaf(snapshot, actor, root_player, *args, **kwargs)
+
+    def rollout(env, snapshot, *args, **kwargs):
+        seen.clear()
+        seen['round'] = snapshot['state']['round']                      # round 6 is compared at the end of the game
+        result = inner_rollout(env, snapshot, *args, **kwargs)
+        if result.get('complete') and 'leaf' in seen:
+            leaf = seen['leaf']
+            result['fed_only'] = {**leaf, 'old': round(result['value'], 2)}
+            result['value'] += FED_ONLY_FORMED*leaf['formed'] + FED_ONLY_HELD*leaf['held']
+        return result
+    rollout.__dict__.update(inner_rollout.__dict__)
+    rollout.__wrapped__ = getattr(inner_rollout, '__wrapped__', inner_rollout)
+    rollout._fed_only = True
+    leaf_value.__wrapped__ = getattr(inner_leaf, '__wrapped__', inner_leaf)
+    p.rollout, p.leaf_value = rollout, leaf_value
+
+
 def _coming_mines(state, player, federated):
     """fed_absorb (user 2026-11-28 「포밍할 예정인 행성이 강제 편입되는데 그것도 계산 안 되고」, known-bad 37, E383): our
     planets without a building (a Gaia project under way or a formed Gaia planet) as coming mines of power 1. One next
@@ -8400,6 +8449,14 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     that is neither a pass nor a conversion takes one place. Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext(seed, **kwargs)
     _guide['pass_alt'] = True
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_fedonly(seed, **kwargs):
+    """Teacher factory: ..._creditpaths_fednext + fed_only (user 2026-12-03, E504): comparisons are decided by federations
+    first, the old value breaks ties. A diagnosis, never in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext(seed, **kwargs)
+    install_fed_only()
     return teacher
 
 
