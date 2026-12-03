@@ -7971,7 +7971,7 @@ def fed_seed_index(snapshot, scores):
     now = near(own)
     if now[0] >= _fed_threshold(player)*(max(0, FED_PROGRESS_GOAL-_federations_formed(player)) if later else 1):
         return None
-    best = None
+    best = cheap = None         # cheap: the best mine that pays no terraforming ore (fed_seed_cheap, E514)
     for i, c in enumerate(snapshot['candidates']):
         a = c['action']
         if blocked(scores[i]) or not isinstance(a, dict) or not a.get('coord'):
@@ -7991,7 +7991,93 @@ def fed_seed_index(snapshot, scores):
         key = (after, scores[i][0], -i)
         if after > now and (best is None or key > best):
             best = key
+        if after > now and target is None and (cheap is None or key > cheap):
+            steps, free = _terraform_paid(state, player, a)
+            if steps <= free and (steps or not free):       # a given step on a planet that needs none is wasted
+                cheap = key
+    if (best is not None and cheap is not None and _guide.get('fed_seed_cheap')
+            and _terraform_ore(state, player, snapshot['candidates'][-best[-1]]['action'])):
+        best = cheap
     return None if best is None else -best[-1]
+
+
+# fed_seed_cheap (user 2026-12-03 「테라포밍 부스터 썼는데 광석 4개를 왜 쓰는지」, E514): 156 Itars round 1 took a two-step planet with
+# the one-step booster (3 + 1 ore) as its fed_seed; a mine that also brings the federation nearer without terraforming ore goes first.
+TERRAFORM_FREE_STEPS = {**TARGET_MINE_FREE_STEPS, 2: 1, 6: 2}       # power action ids: 2 = one step, 6 = two
+
+
+def _terraform_paid(state, player, action):
+    """(steps the planet of a mine action needs, steps the action gives); (0, 0) for anything but a mine on a ring / proto planet."""
+    if _fed_up_target(action) is not None or action.get('type') == 'EclipseAsteroidMine':
+        return 0, 0
+    kind = ((state['board']['hexes'].get(str(action.get('coord'))) or {}).get('planet') or {}).get('planet_type')
+    steps = 3 if kind == 'ProtoPlanet' else (_terraform_steps(state, player, kind) or 0)
+    return steps, TERRAFORM_FREE_STEPS.get(action.get('id') if action.get('type') == 'PowerAction' else action.get('type'), 0)
+
+
+def _terraform_ore(state, player, action):
+    """Ore a mine action pays for terraforming beyond the steps the action gives."""
+    from economy.teacher import ORE_PER_STEP
+    steps, free = _terraform_paid(state, player, action)
+    return max(0, steps-free)*ORE_PER_STEP[player['research_tracks'].get('terraforming', 0)]
+
+
+# ts_onward (user 2026-12-03 「교역소에서 멈추지 말라그랬던거 같은데. 있어도 최대 2개?」, E514): a trading station alone adds no income
+# (-1 ore +3 credits), it is the step to a research lab (IR01-03), and no more than two stay in rounds 1-3 (SH3-04).
+# 156 Itars round 2 made trading stations of its last two mines: 1 ore at the start of round 3, no lab.
+# Mine -> trading station in rounds 1-3 is blocked when the ore left + next round's income cannot pay the lab (the
+# institute once three labs stand), or when it would be the third. Credits are not asked: the station brings them, and
+# the uiqoo openings with a standing station start round 2 at 3 credits (B13-03). Open all the same: a federation it
+# completes within the satellites we can pay, and Bescods (their trading stations bring knowledge, B13-01).
+TS_ONWARD_ROUNDS = 3
+TS_ONWARD_MOST = 2
+TS_ONWARD_EXCEPT = frozenset({'Bescods'})
+TS_ORE = {'Upgrade': 2, 'RebellionFreeTradingStation': 1}
+
+
+def _ts_onward_ore(state, player, coord, paid):
+    """Ore at the start of the next round with the mine at `coord` a trading station and `paid` ore spent (no booster income)."""
+    from four_factions.value import production
+    after = {**player, 'structures': [{**s, 'kind': 'TradingStation'} if str(s['hex']) == coord else s for s in player['structures']]}
+    return player['resources']['ore']-paid+production(state, after, include_booster=False)[0]
+
+
+def _ts_completes_federation(state, player, coord):
+    """Whether our buildings outside, with the mine at `coord` a trading station, hold a federation we can pay the satellites of."""
+    federated = {str(h) for h in player.get('federated_hexes') or ()}
+    if coord in federated:
+        return False
+    power = {str(s['hex']): _fed_power(player, s) for s in player['structures'] if _structure_power(s) and str(s['hex']) not in federated}
+    power[coord] = _POWER_VALUE['TradingStation']
+    need = _fed_threshold(player)
+    return sum(power.values()) >= need and _fed_next(state, player, power, _fed_satellite_limit(state, player), 1)[0] >= need
+
+
+def ts_onward_scores(env, snapshot, scores):
+    from current_actions.conservation import blocked
+    state, actor = snapshot['state'], snapshot.get('player')
+    if (not _guide.get('ts_onward') or actor is None or not isinstance(state.get('phase'), dict) or 'ActionPhase' not in state['phase']
+            or not 1 <= (state.get('round') or 0) <= TS_ONWARD_ROUNDS):
+        return scores
+    player = state['players'][actor]
+    if player['faction'] in TS_ONWARD_EXCEPT:
+        return scores
+    kinds = _structure_kinds(player)
+    count = list(kinds.values()).count
+    many, need = count('TradingStation') >= TS_ONWARD_MOST, 3 if count('ResearchLab') < 3 else 4
+    out, completes = set(), {}
+    for i, c in enumerate(snapshot['candidates']):
+        target = _fed_up_target(c['action'])
+        if (target is None or target[1] != 'TradingStation' or kinds.get(target[0]) != 'Mine' or blocked(scores[i])
+                or str(scores[i][1]).startswith('fed_ts_first')):
+            continue
+        coord = target[0]
+        if many or _ts_onward_ore(state, player, coord, TS_ORE[c['action']['type']]) < need:
+            if coord not in completes:
+                completes[coord] = _ts_completes_federation(state, player, coord)
+            if not completes[coord]:
+                out.add(i)
+    return _block_out(scores, out, 'ts_onward: a third trading station, or no ore for the research lab next round (IR01-03, SH3-04)')
 
 
 def fed_seed_slot(snapshot, scores, goals):
@@ -8449,6 +8535,15 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     that is neither a pass nor a conversion takes one place. Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext(seed, **kwargs)
     _guide['pass_alt'] = True
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward(seed, **kwargs):
+    """Teacher factory: ..._fednext_passalt + ts_onward + fed_seed_cheap (user 2026-12-03, E514): no trading station in rounds 1-3
+    that cannot go on to a research lab, at most two; fed_seed prefers a mine without terraforming ore. Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt(seed, **kwargs)
+    _guide.update({'ts_onward': True, 'fed_seed_cheap': True})
+    _wrap_rank('_ts_onward', ts_onward_scores)
     return teacher
 
 

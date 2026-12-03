@@ -4909,6 +4909,84 @@ class FedSeedTests(unittest.TestCase):
             base.assert_called_once_with(5, x=1)
             self.assertTrue(tp._guide['pass_alt'])
 
+    def test_fed_seed_cheap_prefers_a_mine_without_terraforming_ore(self):
+        from economy.teacher import RING
+        home = tp_home('Firaks')
+        acts = [self.PASS, self.build('1,0', 'RoundBoosterTerraformBuild'), self.build('2,0', 'RoundBoosterTerraformBuild')]
+        snap = self.snap(acts, mines=('0,0', '0,1'))
+        planets = snap['state']['board']['hexes']
+        planets['1,0']['planet'] = {'planet_type': ring_step(home, 2)}                  # touching, but one step more than the booster gives
+        planets['2,0']['planet'] = {'planet_type': ring_step(home, 1)}
+        player = snap['state']['players'][0]
+        self.assertEqual([tp._terraform_ore(snap['state'], player, a) for a in acts[1:]], [3, 0])
+        self.assertEqual(tp._terraform_ore(snap['state'], player, {'type': 'PowerAction', 'id': 6, 'coord': '1,0'}), 0)
+        self.assertEqual(tp._terraform_ore(snap['state'], player, {'type': 'PowerAction', 'id': 2, 'coord': '1,0'}), 3)
+        with mock.patch.dict(tp._guide, {'fed_seed_cheap': False}):
+            self.assertEqual(tp.fed_seed_index(snap, self.scores(3)), 1)
+        with mock.patch.dict(tp._guide, {'fed_seed_cheap': True}):
+            self.assertEqual(tp.fed_seed_index(snap, self.scores(3)), 2)
+            planets['2,0']['planet'] = {'planet_type': ring_step(home, 2)}              # none without ore: as before
+            self.assertEqual(tp.fed_seed_index(snap, self.scores(3)), 1)
+            planets['2,0']['planet'] = {'planet_type': home}                            # the booster's step would be wasted there
+            self.assertEqual(tp.fed_seed_index(snap, self.scores(3)), 1)
+            snap['candidates'].append({'action': self.build('2,0')})                    # the plain mine is fine
+            self.assertEqual(tp.fed_seed_index(snap, self.scores(4)), 3)
+
+    def ts_onward(self, ore, income=1, rnd=2, on=True, faction='Itars', acts=None, scores=None, completes=False, **kw):
+        """Blocked candidates: [pass, 0,0 -> trading station, lab on 0,1, Rebellion trading station on 6,0]."""
+        from current_actions.conservation import blocked
+        acts = acts or [self.PASS, {'type': 'Upgrade', 'coord': '0,0', 'to': 'TradingStation'},
+                        {'type': 'Upgrade', 'coord': '0,1', 'to': 'ResearchLab'}, {'type': 'RebellionFreeTradingStation', 'coord': '6,0'}]
+        snap = self.snap(acts, round_=rnd, **kw)
+        snap['state']['players'][0].update(faction=faction)
+        snap['state']['players'][0]['resources']['ore'] = ore
+        with mock.patch.dict(tp._guide, {'ts_onward': on}), mock.patch('four_factions.value.production', return_value=[income]+[0]*6), \
+                mock.patch.object(tp, '_ts_completes_federation', return_value=completes):
+            out = tp.ts_onward_scores(None, snap, scores or self.scores(len(acts)))
+        return [i for i, s in enumerate(out) if blocked(s)]
+
+    def test_ts_onward_needs_the_ore_of_the_lab_next_round(self):
+        self.assertEqual(self.ts_onward(2), [1, 3])                                     # 156 Itars row75: 2 - 2 + 1 = 1
+        self.assertEqual(self.ts_onward(3), [1])                                        # the Rebellion one costs 1 ore
+        self.assertEqual(self.ts_onward(4), [])
+        self.assertEqual(self.ts_onward(2, income=3), [])
+        three = {'0,1': 'ResearchLab', '1,1': 'ResearchLab', '2,2': 'ResearchLab'}
+        self.assertEqual(self.ts_onward(4, mines=('0,0', '6,0', *three), kinds=three), [1])     # three labs: the institute's 4 ore
+
+    def test_ts_onward_at_most_two_stations(self):
+        two = {'1,1': 'TradingStation', '2,2': 'TradingStation'}
+        self.assertEqual(self.ts_onward(9, mines=('0,0', '6,0', *two), kinds=two), [1, 3])
+        self.assertEqual(self.ts_onward(9, mines=('0,0', '6,0', '1,1'), kinds={'1,1': 'TradingStation'}), [])
+
+    def test_ts_onward_exceptions(self):
+        self.assertEqual(self.ts_onward(2, rnd=4), [])
+        self.assertEqual(self.ts_onward(2, on=False), [])
+        self.assertEqual(self.ts_onward(2, faction='Bescods'), [])
+        self.assertEqual(self.ts_onward(2, completes=True), [])
+        first = [(1.0, 'x'), (9.0, 'fed_ts_first: trading station before the federation'), (1.0, 'x'), (1.0, 'x')]
+        self.assertEqual(self.ts_onward(2, scores=first), [3])
+        self.assertEqual(self.ts_onward(2, acts=[{'type': 'Upgrade', 'coord': '0,0', 'to': 'TradingStation'}]), [])     # never the whole menu
+
+    def test_ts_completes_federation(self):
+        def completes(mines, tokens, coord='0,0', federated=()):
+            state = self.snap([self.PASS], mines=mines, tokens=tokens)['state']
+            state['players'][0]['federated_hexes'] = list(federated)
+            return tp._ts_completes_federation(state, state['players'][0], coord)
+        six = tuple(f'0,{r}' for r in range(6))
+        self.assertTrue(completes(six, 2))                                              # 5 mines + trading station = 7
+        self.assertFalse(completes(six[:5], 2))
+        self.assertFalse(completes(six, 2, federated=('0,0',)))
+        self.assertFalse(completes(six[:5]+('0,7',), 1))                                # two satellites, one token
+
+    def test_factory_sets_ts_onward(self):
+        name = next(n for n in dir(tp) if n.endswith('_fednext_passalt'))
+        with mock.patch.dict(tp._guide), mock.patch.object(tp, name, return_value='teacher') as base, \
+                mock.patch.object(tp, '_wrap_rank') as wrap:
+            self.assertEqual(getattr(tp, name+'_tsonward')(5, x=1), 'teacher')
+            base.assert_called_once_with(5, x=1)
+            wrap.assert_called_once_with('_ts_onward', tp.ts_onward_scores)
+            self.assertTrue(tp._guide['ts_onward'] and tp._guide['fed_seed_cheap'])
+
     def test_fed_only_orders_formed_then_held_then_the_old_value(self):
         # E504: ends = what each rollout reaches, the old value (30, 20, ...) only breaks ties
         import four_factions.preparation as p
