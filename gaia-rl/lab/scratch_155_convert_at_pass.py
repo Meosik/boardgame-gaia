@@ -77,7 +77,8 @@ def main():
                     elif path and a['type'] != 'Pass' and (key(a) not in root or root[key(a)] and not why):
                         status = (2, shut) if shut else (1, why) if why else (0, '')
                         if name(a) not in found or status[0] < found[name(a)][0]:
-                            found[name(a)] = (*status, path+(['UNBLOCKED'] if key(a) in root else []))
+                            found[name(a)] = (*status, path+(['UNBLOCKED'] if key(a) in root else [])
+                                              + [f"at {a.get('coord')} score {scores[j][0]:.1f}, best pass {max(scores[n][0] for n, x in enumerate(s['candidates']) if x['action']['type'] == 'Pass'):.1f}"])
             r = st['players'][seat]['resources']
             w = r['power']
             best = min((v[0] for v in found.values()), default=3)
