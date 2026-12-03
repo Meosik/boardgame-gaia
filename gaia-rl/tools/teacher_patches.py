@@ -653,8 +653,8 @@ def _fed_reach(state, player, power):
     return (*fed_reach.reach(points, limit, _fed_threshold(player)), limit)
 
 
-def _fed_next(state, player, power, limit=None):
-    """(power, satellites, limit) over all federations still to form (FED_PROGRESS_GOAL) of the buildings outside {hex: power}:
+def _fed_next(state, player, power, limit=None, count=FED_PROGRESS_GOAL):
+    """(power, satellites, limit) over all federations still to form (FED_PROGRESS_GOAL; at most `count`) of the buildings outside {hex: power}:
     the next one within the satellites we can pay, then the one after it from what is left (fed_reach.plan). A new federation
     may not touch an old one (rulebook p.14), so the space next to ours is closed. After the first federation the tokens are
     spent and come back until the next one, so before round 6 at least FED_SITE_SATELLITES are planned with."""
@@ -668,7 +668,8 @@ def _fed_next(state, player, power, limit=None):
         limit = _fed_satellite_limit(state, player)
         if federated and (state.get('round') or 0) < FED_TOKENS_LAST_ROUND:
             limit = max(limit, FED_SITE_SATELLITES)
-    feds = fed_reach.plan(space, power, limit, _fed_threshold(player), max(0, FED_PROGRESS_GOAL-_federations_formed(player)),
+    feds = fed_reach.plan(space, power, limit, _fed_threshold(player),
+                          min(count, max(0, FED_PROGRESS_GOAL-_federations_formed(player))),
                           FED_PLAN_TWO_POWER if _part(player, 'fed_plan') else None)
     return sum(f[0] for f in feds), sum(f[1] for f in feds), limit
 
@@ -5767,6 +5768,8 @@ def install_task_dedup():
             _credit_root[0] = None
             if _guide.get('credit_paths'):
                 credit_paths_slot(snapshot, scores, goals)
+            if _guide.get('fed_next'):
+                fed_refill_slot(snapshot, scores, goals)
             kept = []
             for goal in goals:
                 if not _task_in(goal, kept):
@@ -5798,7 +5801,7 @@ def install_task_dedup():
             result = inner_interleave(items, family)
             # Only search's roots call (all root-N); quick.py / source_paths.py pass other items through.
             roots = items and all(str(getattr(g, 'name', '')).startswith('root-') for g in items)
-            if roots and _credit_root[0] is not None:       # credit_paths: this root is compared first
+            if roots and _credit_root[0] is not None:       # credit_paths / fed_refill: this root is compared first
                 result = sorted(result, key=lambda g: g.first != _credit_root[0])
                 _credit_root[0] = None
             if _task_seen and roots:
@@ -7458,6 +7461,89 @@ def fed_site_scores(env, snapshot, scores):
     return lifted
 
 
+# fed_refill (part of fed_next; user 2026-12-03 「3파워만 남겼다가 3파워 2토큰 충전을 하면?」 · 「연방 효과로 얻는 토큰도 있을거 아냐」,
+# E498): after the first federation, while the next one lacks tokens, power action 7 (3 power -> 2 tokens) is compared and the
+# 3 power it needs are not turned into credits.
+FED_REFILL_ACTION, FED_REFILL_POWER, FED_REFILL_TOKENS = 7, 3, 2
+
+
+def _fed_refill_short(state, player):
+    """Do the tokens held (Gaia area included before round 6) fall short of the next federation: its satellites, and what has to
+    be left after it (_fed_tokens_left) less the 2-token reward while the supply has it?  The reward comes after the satellites
+    are paid, so it never pays those.  Satellites: the plan for the buildings outside now, also when they do not reach the
+    threshold yet; in round 6 only a federation that the 2 tokens make payable counts."""
+    rnd, federated = state.get('round') or 0, {str(h) for h in player.get('federated_hexes') or ()}
+    if not _guide.get('fed_next') or not federated or rnd < 1 or player['faction'] in FED_TS_FIRST_EXCEPT \
+            or _federations_formed(player) >= FED_PROGRESS_GOAL:
+        return False
+    outside = {str(s['hex']): _fed_power(player, s) for s in player['structures']
+               if _structure_power(s) and str(s['hex']) not in federated}
+    if not outside:
+        return False
+    if rnd >= FED_TOKENS_LAST_ROUND:
+        tokens = _fed_satellite_limit(state, player)
+        held, satellites, _ = _fed_next(state, player, outside, tokens+FED_REFILL_TOKENS, 1)
+        return held >= _fed_threshold(player) and satellites > tokens
+    tokens = _power_tokens(player)
+    satellites = _fed_next(state, player, outside, max(tokens, FED_SITE_SATELLITES), 1)[1]
+    gain = 2*(FED_TOKEN_OF_POWER in ((state.get('research_board') or {}).get('federation_tokens') or ()))
+    return max(satellites, satellites+_fed_tokens_left(player)-gain) > tokens
+
+
+def _fed_refill_power(player):
+    """(power in bowl 3, power if every token were there); Nevlas' institute counts a token twice, the Brainstone is 3."""
+    power = player['resources']['power']
+    each = 2 if player['faction'] == 'Nevlas' and any(_kind_of(s) == 'PlanetaryInstitute' for s in player['structures']) else 1
+    stone = power.get('brainstone')
+    return (each*(power.get('bowl3') or 0) + 3*(stone == 'Area3'), each*_power_tokens(player) + 3*(stone is not None))
+
+
+def fed_refill_scores(env, snapshot, scores):
+    """Block power -> credit that leaves less than the 3 power of action 7 in bowl 3 while the next federation lacks tokens.
+    Open: credits that a building we could otherwise pay lacks; when all our tokens together cannot make 3 power; in round 6
+    once the action is not on offer."""
+    state, actor = snapshot['state'], snapshot.get('player')
+    if actor is None or not _guide.get('fed_next'):
+        return scores
+    candidates = snapshot['candidates']
+    convs = {i: c['action'].get('count', 1) for i, c in enumerate(candidates) if _free_kind(c['action'], 'PowerToCredit')}
+    if not convs:
+        return scores
+    player = state['players'][actor]
+    ready, reachable = _fed_refill_power(player)
+    convs = {i: n for i, n in convs.items() if ready-n < FED_REFILL_POWER}
+    if not convs or reachable < FED_REFILL_POWER or ((state.get('round') or 0) >= FED_TOKENS_LAST_ROUND and not any(
+            c['action'].get('type') == 'PowerAction' and c['action'].get('id') == FED_REFILL_ACTION for c in candidates)):
+        return scores
+    if not _fed_refill_short(state, player):
+        return scores
+    res = player['resources']
+    lacking = [cost['credits']-res['credits'] for _, cost, _big, built in _pay_targets(state, player, candidates)
+               if built and all(res.get(k, 0) >= cost.get(k, 0) for k in ('ore', 'knowledge', 'qic'))]
+    need = max((n for n in lacking if 0 < n <= ready), default=0)
+    return _block_out(scores, {i for i, n in convs.items() if n > need}, 'fed_refill: the power is for 2 tokens (E498)')
+
+
+def fed_refill_slot(snapshot, scores, goals):
+    """Comparison place for action 7 while the next federation lacks tokens: in front of search's goals list, or at the head of the
+    roots when a federation, target mine, fed-seed or credit path is there (the 7-credit action keeps that head). Order only."""
+    from current_actions.conservation import blocked
+    from four_factions.preparation import Goal, best_index
+    state, actor = snapshot['state'], snapshot.get('player')
+    if actor is None or not isinstance(state.get('phase'), dict) or 'ActionPhase' not in state['phase']:
+        return
+    index = next((i for i, c in enumerate(snapshot['candidates']) if not blocked(scores[i]) and isinstance(c['action'], dict)
+                  and c['action'].get('type') == 'PowerAction' and c['action'].get('id') == FED_REFILL_ACTION), None)
+    if index is None or index == best_index(scores, range(len(scores))) or not _fed_refill_short(state, state['players'][actor]):
+        return
+    if goals and (goals[0].name.startswith(('target-mine@', 'fed-seed@', 'credit-path@')) or (
+            goals[0].first is not None and snapshot['candidates'][goals[0].first]['action'].get('type') == 'FormFederation')):
+        if _credit_root[0] is None:
+            _credit_root[0] = index
+        return
+    goals.insert(0, Goal('fed-refill', 'root', first=index))
+
+
 POWER_FIRST_PROGRESS = frozenset({'Build', 'Upgrade', 'ResearchAdvance', 'FormFederation', 'GaiaFormation',
                                   'PowerAction'})
 
@@ -8234,6 +8320,7 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths(seed, **kwargs)
     _guide['fed_next'] = True
     _wrap_rank('_fed_site', fed_site_scores)
+    _wrap_rank('_fed_refill', fed_refill_scores)
     return teacher
 
 

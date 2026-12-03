@@ -4777,6 +4777,76 @@ class FedSeedTests(unittest.TestCase):
             player['federation_tokens'] = [1, 1, 1]
             self.assertIsNone(tp.fed_seed_index(snap, self.scores(4)))                # three formed
 
+    # fed_refill (E498). Supply [3] = the 2-token reward is there; setUp: 2 tokens left after a federation.
+    SEVEN = {'type': 'PowerAction', 'id': 7, 'coord': None}
+
+    def refill(self, actions, bowls=(0, 0, 3), supply=(1,), rnd=3, credits=20, ore=0, formed=1, mines=('0,0', '3,0', '6,0')):
+        snap = self.snap(actions, mines=mines)
+        snap['state']['round'] = rnd
+        snap['state']['research_board']['federation_tokens'] = list(supply)
+        player = snap['state']['players'][0]
+        player['federated_hexes'], player['federation_tokens'] = ['0,0'], [1]*formed
+        player['resources'].update(power=dict(zip(('bowl1', 'bowl2', 'bowl3'), bowls)), credits=credits, ore=ore, knowledge=0, qic=0)
+        return snap
+
+    def test_fed_refill_counts_satellites_and_the_reward(self):
+        # 3,0 and 6,0 outside: 2 satellites between them, 2 tokens to be left
+        def short(on=True, **kw):
+            snap = self.refill([self.PASS], **kw)
+            with mock.patch.dict(tp._guide, {'fed_next': on}):
+                return tp._fed_refill_short(snap['state'], snap['state']['players'][0])
+        self.assertTrue(short())                                    # 2 + 2 > 3
+        self.assertFalse(short(bowls=(1, 0, 3)))
+        self.assertFalse(short(supply=(3,)))                        # 2 + 2 - 2 of the reward
+        self.assertTrue(short(supply=(3,), bowls=(1, 0, 0)))        # the reward does not pay the satellites
+        self.assertFalse(short(on=False))
+        self.assertFalse(short(formed=3))
+        self.assertFalse(short(mines=('0,0',)))
+        self.assertFalse(short(rnd=6, bowls=(1, 0, 0)))             # round 6: these two make no federation
+        strong = ('0,0',) + tuple(f'3,{r}' for r in range(4)) + tuple(f'6,{r}' for r in range(3))
+        self.assertTrue(short(rnd=6, bowls=(1, 0, 0), mines=strong))
+        self.assertFalse(short(rnd=6, bowls=(2, 0, 0), mines=strong))
+
+    def test_fed_refill_keeps_the_three_power(self):
+        from current_actions.conservation import blocked
+        free = lambda n: {'type': 'FreeAction', 'kind': 'PowerToCredit', 'count': n}
+
+        def run(acts=(self.PASS, free(1), free(2)), on=True, **kw):
+            snap = self.refill(list(acts), **kw)
+            with mock.patch.dict(tp._guide, {'fed_next': on}):
+                return [i for i, s in enumerate(tp.fed_refill_scores(None, snap, self.scores(len(acts)))) if blocked(s)]
+        self.assertEqual(run(), [1, 2])
+        self.assertEqual(run(on=False), [])
+        self.assertEqual(run(supply=(3,)), [])                      # not short
+        self.assertEqual(run(bowls=(0, 0, 2)), [])                  # 2 tokens never make 3 power
+        self.assertEqual(run(bowls=(0, 2, 1)), [1, 2])              # still gathering
+        self.assertEqual(run(credits=1, ore=1), [2])                # one credit short of a mine
+        self.assertEqual(run(credits=1, ore=0), [1, 2])             # no ore for it either
+        with mock.patch.object(tp, '_fed_refill_short', return_value=True):
+            self.assertEqual(run(bowls=(0, 0, 4)), [2])             # the fourth is spare
+            self.assertEqual(run(rnd=6), [])                        # round 6, action taken
+            self.assertEqual(run((self.PASS, free(1), self.SEVEN), rnd=6), [1])
+
+    def test_fed_refill_slot(self):
+        from four_factions.preparation import Goal
+        from current_actions.conservation import BLOCKED, PREFIX
+        plan = Goal('colony@9,9', 'colony', '9,9')
+
+        def run(goals, scores=None, root=None, **kw):
+            snap, goals = self.refill([self.PASS, self.SEVEN, {'type': 'FormFederation'}], **kw), list(goals)
+            with mock.patch.dict(tp._guide, {'fed_next': True}), mock.patch.object(tp, '_credit_root', [root]):
+                tp.fed_refill_slot(snap, scores or self.scores(3), goals)
+                return [g.name for g in goals], tp._credit_root[0]
+        self.assertEqual(run([plan]), (['fed-refill', 'colony@9,9'], None))
+        self.assertEqual(run([]), (['fed-refill'], None))
+        self.assertEqual(run([plan], supply=(3,)), (['colony@9,9'], None))                            # not short
+        self.assertEqual(run([plan], [(1.0, 'x'), (9.0, 'x'), (0.0, 'x')]), (['colony@9,9'], None))   # the current choice
+        self.assertEqual(run([plan], [(1.0, 'x'), (BLOCKED, PREFIX+'x'), (0.0, 'x')]), (['colony@9,9'], None))
+        seed = Goal('fed-seed@1,1', 'root', first=0)
+        self.assertEqual(run([seed]), (['fed-seed@1,1'], 1))
+        self.assertEqual(run([seed], root=5), (['fed-seed@1,1'], 5))
+        self.assertEqual(run([Goal('federation-2', 'root', first=2)]), (['federation-2'], 1))
+
 
 class FormTokensTests(unittest.TestCase):
     """form_tokens (user 2026-12-03, E474): a Gaia formation leaves at least 2 power tokens in the bowls; instant ones are free."""
