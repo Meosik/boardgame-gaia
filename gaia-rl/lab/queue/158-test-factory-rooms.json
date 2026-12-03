@@ -1,0 +1,18 @@
+{
+ "kind": "command",
+ "note": "공장을 다시 부를 때 덧씌운 함수를 걷어내는 수정(08499a7, HANDOFF E518)의 긴 테스트 — 봇 턴에서 시간이 넘어 못 끝낸 것(사용자 2026-12-03 「테스트 한번 돌려볼래?」). 실험 아님, 판정 없음. test_factory_twice(실서버 순서로 방 3개, 배포 · 최신 공장의 층이 같음) · test_ai_worker(실서버 작업자를 실제로 띄워 쉬움 40 · 보통 30 · 어려움 25결정, 결정마다 30초 안) · test_parallel_search(둘째 방을 만든 뒤 순차 대 병렬 90결정이 모두 같음, geodens_guide) · test_teacher_patches. 건강 기준: 종료 코드 0, 실패 · 오류 0. 읽는 법: test_parallel_search의 결정이 다르거나 test_ai_worker가 실패 응답을 내면 E518을 먼저 의심하고, 08499a7 전 코드로도 같은지 확인한다; 결정 시간(30초)만 넘은 실패는 기계 부하 탓일 수 있으니 따로 다시 잰다. 배포는 사용자가 보류(「배포는 아직」). 예상 ≈30–60분(못 끝내 본 것이라 어림), 제한 3시간.",
+ "run": [
+  "env",
+  "GAIA_ENGINE_FIXES_2=1",
+  "PYTHONPATH=python:baseline-teacher-20260917:tools",
+  "{python}",
+  "-m",
+  "unittest",
+  "-v",
+  "test_factory_twice",
+  "test_ai_worker",
+  "test_parallel_search",
+  "test_teacher_patches"
+ ],
+ "timeout_hours": 3
+}
