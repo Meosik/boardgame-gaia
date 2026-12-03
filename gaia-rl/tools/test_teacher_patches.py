@@ -4639,12 +4639,13 @@ class FormTokensTests(unittest.TestCase):
     ACTS = [{'type': 'GaiaFormation', 'coord': '1,0'}, {'type': 'RoundBoosterImmediateGaiaFormation', 'coord': '1,0'},
             {'type': 'TFMarsGaiaFormation', 'coord': '1,0'}, {'type': 'GleensGaiaFormation', 'coord': '1,0'}, {'type': 'Pass'}]
 
-    def blocked(self, tokens, gaia, acts=None, on=True, brainstone=None):
+    def blocked(self, tokens, gaia, acts=None, on=True, brainstone=None, rnd=3):
         from current_actions.conservation import blocked
         acts = acts or self.ACTS
         player = {'research_tracks': {'gaia': gaia},
                   'resources': {'power': {'bowl1': 0, 'bowl2': tokens, 'bowl3': 0, 'gaia_forming': 9, 'brainstone': brainstone}}}
-        snap = {'player': 0, 'state': {'players': [player]}, 'candidates': [{'action': a} for a in acts]}
+        snap = {'player': 0, 'state': {'players': [player], 'round': rnd},
+                'candidates': [{'action': a} for a in acts]}
         with mock.patch.dict(tp._guide, {'form_tokens': on}):
             out = tp.form_tokens_scores(None, snap, [(1.0, 'x')]*len(acts))
         return [i for i, s in enumerate(out) if blocked(s)]
@@ -4658,6 +4659,11 @@ class FormTokensTests(unittest.TestCase):
         self.assertEqual(self.blocked(4, 5), [0, 3])
         self.assertEqual(self.blocked(7, 1, brainstone='Area2'), [])
         self.assertEqual(self.blocked(7, 1, brainstone='Gaia'), [0, 3])
+
+    def test_round_6_blocks_every_token_formation(self):
+        self.assertEqual(self.blocked(9, 4, rnd=6), [0, 3])     # enough tokens, but it never completes
+        self.assertEqual(self.blocked(9, 4, rnd=5), [])
+        self.assertEqual(self.blocked(9, 4, rnd=6, on=False), [])
 
     def test_off_and_never_the_whole_menu(self):
         self.assertEqual(self.blocked(6, 1, on=False), [])

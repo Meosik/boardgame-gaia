@@ -7457,6 +7457,8 @@ def fed_seed_slot(snapshot, scores, goals):
 # form_tokens (user 2026-12-03 「가이아 포밍은 내 파워 토큰을 다 쓰면서 하는게 아니야. 최소 2 3개는 남겨야지」 · 「아니면 즉시
 # 포밍을 하던지」, E474): a formation that moves tokens to the Gaia area leaves at least FORM_TOKENS_LEFT in the bowls. Instant
 # formations (booster, TF Mars) move none and are free of it. 154: 4 of 8 left 0 or 1.
+# Round 6 (user 2026-12-03 「6라운드는 가이아 포밍 하지마. 광산도 못짓는데」): a formation started then never completes (the
+# Gaia phase runs only when a new round starts), so no mine follows; every token formation is blocked, however many tokens remain.
 FORM_TOKENS_LEFT = 2
 FORM_TOKENS_COST = (0, 6, 6, 4, 3, 3)       # by Gaia track level (rulebook p.11; engine GAIA_POWER_COST)
 FORM_TOKENS_TYPES = frozenset({'GaiaFormation', 'RoundBoosterRangeGaiaFormation', 'TwilightRangeGaiaFormation',
@@ -7471,6 +7473,8 @@ def form_tokens_scores(env, snapshot, scores):
            if isinstance(c['action'], dict) and c['action'].get('type') in FORM_TOKENS_TYPES}
     if not out:
         return scores
+    if (state.get('round') or 0) >= 6:
+        return _block_out(scores, out, 'form_tokens: a formation started in round 6 never completes (user 2026-12-03)')
     player = state['players'][actor]
     power = player['resources']['power']
     tokens = sum(power.get(k) or 0 for k in ('bowl1', 'bowl2', 'bowl3'))
@@ -7737,7 +7741,7 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
 
 def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens(seed, **kwargs):
     """Teacher factory: ..._fedseed_fedreach + form_tokens (user 2026-12-03, E474): no formation that leaves fewer than 2 power
-    tokens; instant formations stay open. Not in the base stack."""
+    tokens, none at all in round 6; instant formations stay open. Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach(seed, **kwargs)
     _guide['form_tokens'] = True
     _wrap_rank('_form_tokens', form_tokens_scores)
