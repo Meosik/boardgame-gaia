@@ -4849,6 +4849,61 @@ class FedSeedTests(unittest.TestCase):
         self.assertEqual(run([seed], root=5), (['fed-seed@1,1'], 5))
         self.assertEqual(run([Goal('federation-2', 'root', first=2)]), (['federation-2'], 1))
 
+    # pass_alt (E501): candidates 0 · 1 = passes, 2 = conversion, 3 = mine 2,0, 4 = mine 3,3
+    def pass_alt(self, values=(0.0, -1.0, -2.0, -9.0, -7.0), goals=(), paired=(), shut=(), on=True):
+        import four_factions.preparation as p
+        from current_actions.conservation import BLOCKED, PREFIX
+        for name in ('goals_for', 'interleave_families', 'scoring_pairs'):
+            self.addCleanup(setattr, p, name, getattr(p, name))
+        acts = [{'type': 'Pass', 'booster_id': 1}, {'type': 'Pass', 'booster_id': 2},
+                {'type': 'FreeAction', 'kind': 'OreToCredit', 'count': 1}, self.build('2,0'), self.build('3,3')]
+        snap = self.snap(acts)
+        scores = [(BLOCKED, PREFIX+'x') if i in shut else (v, 'x') for i, v in enumerate(values)]
+        p.goals_for = lambda snapshot, **kw: []
+        p.scoring_pairs = lambda snapshot, scores, goals: list(paired)
+        tp.install_task_dedup()
+        with mock.patch.dict(tp._guide, {'pass_alt': on, 'fed_seed': False, 'fed_next': False, 'target_mine': False,
+                                         'credit_paths': False}), mock.patch.object(tp, 'setup_places', return_value=0):
+            p.goals_for(snap)
+            plans = list(goals)+[p.Goal(f'plan@{c}', 'colony', c, first=0) for c in ('8,8', '9,9')]     # plans that start with the pass
+            p.scoring_pairs(snap, scores, plans)
+            top = p.best_index(scores, range(len(scores)))
+            roots = [p.Goal(f'root-{i}', 'root', first=i) for i in sorted(range(len(scores)), key=lambda i: -scores[i][0])
+                     if i not in shut and i != top]
+            result = [g.first for g in p.interleave_families(roots, lambda g: acts[g.first]['type'])]
+            self.assertIsNone(tp._pass_alt[0])
+            return result
+
+    def test_pass_alt_gives_the_best_other_move_a_place(self):
+        from four_factions.preparation import Goal
+        self.assertEqual(self.pass_alt(), [4, 1, 2, 3])
+        self.assertEqual(self.pass_alt(on=False), [1, 2, 4, 3])                                 # off by default
+        self.assertEqual(self.pass_alt(shut=(4,)), [3, 1, 2])
+        self.assertEqual(self.pass_alt(shut=(3, 4)), [1, 2])                                    # passes and conversions only
+        self.assertEqual(self.pass_alt((0.0, -1.0, -2.0, -9.0, -1003.0)), [3, 1, 2, 4])         # held move stays away
+        self.assertEqual(self.pass_alt((0.0, -5.0, -2.0, -9.0, -7.0)), [2, 1, 4, 3])            # a conversion is compared
+        self.assertEqual(self.pass_alt((0.0, -1.0, -2.0, -9.0, 7.0))[0], 0)                     # the current choice is a mine
+        self.assertEqual(self.pass_alt(goals=[Goal('fed-seed@2,0', 'root', first=3)]), [1, 2, 4, 3])  # a mine is compared
+        self.assertEqual(self.pass_alt(paired=[Goal('pair', 'root', first=3)]), [1, 2, 4, 3])
+
+    def test_pass_alt_reads_the_first_move_of_a_plan(self):
+        import four_factions.preparation as p
+        plan = p.Goal('colony@2,0', 'colony', '2,0')
+        with mock.patch.object(p, 'achieved', return_value=False), mock.patch.object(p, 'viable', return_value=True):
+            with mock.patch.object(p, 'predicate_for', return_value=lambda a: a.get('coord') == '2,0'):
+                self.assertEqual(self.pass_alt(goals=[plan])[0], 1)                             # the plan builds it now
+                self.assertEqual(self.pass_alt(goals=[plan], shut=(3,))[0], 4)                  # blocked: the plan starts with the pass
+            with mock.patch.object(p, 'predicate_for', return_value=lambda a: False):
+                self.assertEqual(self.pass_alt(goals=[plan])[0], 4)
+
+    def test_factory_sets_pass_alt(self):
+        name = next(n for n in dir(tp) if n.endswith('_creditpaths_fednext'))
+        with mock.patch.dict(tp._guide), mock.patch.object(tp, name, return_value='teacher') as base:
+            tp._guide.pop('pass_alt', None)
+            self.assertEqual(getattr(tp, name+'_passalt')(5, x=1), 'teacher')
+            base.assert_called_once_with(5, x=1)
+            self.assertTrue(tp._guide['pass_alt'])
+
 
 class FormTokensTests(unittest.TestCase):
     """form_tokens (user 2026-12-03, E474): a Gaia formation leaves at least 2 power tokens in the bowls; instant ones are free."""
