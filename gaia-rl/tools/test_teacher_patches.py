@@ -4479,6 +4479,34 @@ class FedTsFirstTests(unittest.TestCase):
             scores, out, _ = self.run_rule(self.snapshot(), after)
             self.assertIs(out, scores)
 
+    def two(self, after, ore=4, rnd=4, on=True, second_fed=False):
+        """(index picked, upgrades the engine was asked for) when one trading station frees nothing and the second gives `after`."""
+        snap = self.snapshot()
+        snap['state']['round'] = rnd
+        snap['candidates'].append({'action': {'type': 'Upgrade', 'coord': '3,0', 'to': 'TradingStation'}})
+        player = {**snap['state']['players'][0], 'resources': {'ore': ore-2, 'credits': 7}}
+        mid = {'player': 0, 'decision_id': 2, 'candidates': snap['candidates'], 'state': {'round': rnd, 'players': [player]}}
+        asked = []
+
+        def after_upgrade(env, s, index, satellites):
+            asked.append(s['decision_id'])
+            return {**mid, 'candidates': after if s['decision_id'] == 2 else []}
+        env = mock.Mock(snapshot_json=lambda: json.dumps(mid))
+        tp._fed_ts_memo.clear()
+        with mock.patch.dict(tp._guide, {'fed_ts_two': on}), mock.patch.object(tp, '_after_upgrade', side_effect=after_upgrade), \
+                mock.patch('gaia_rl.Environment.from_state_json', return_value=env), \
+                mock.patch.object(tp, '_two_federations', return_value=second_fed):
+            return tp.fed_ts_first_index(object(), snap, [(9.0, 'fed'), (1.0, 'pass'), (5.0, 'r'), (2.0, 'up'), (2.0, 'up')]), asked.count(2)
+
+    def test_two_trading_stations(self):
+        small, one_less = [self.fed(self.HEXES[:2], 2)], [self.fed(self.HEXES[:3], 2)]
+        self.assertIn(self.two(small)[0], (3, 4))                      # two buildings freed
+        self.assertIsNone(self.two(one_less)[0])                       # one building for two upgrades
+        self.assertIn(self.two(one_less, second_fed=True)[0], (3, 4))  # the rest makes a second federation
+        self.assertEqual(self.two(small, ore=3), (None, 0))            # the second is not payable
+        self.assertEqual(self.two(small, rnd=6), (None, 0))
+        self.assertEqual(self.two(small, on=False), (None, 0))
+
     def test_a_federation_the_pruning_drops_does_not_count(self):
         self.prune.return_value = {0}
         scores, out, _ = self.run_rule(self.snapshot(), [self.fed(self.HEXES[:3], 2)])
@@ -4985,8 +5013,42 @@ class FedSeedTests(unittest.TestCase):
             self.assertEqual(getattr(tp, name+'_tsonward')(5, x=1), 'teacher')
             base.assert_called_once_with(5, x=1)
             self.assertEqual([c.args for c in wrap.call_args_list], [
-                ('_ts_onward', tp.ts_onward_scores), ('_burn_short', tp.burn_short_scores), ('_charge_tie', tp.charge_tie_scores)])
-            self.assertTrue(all(tp._guide[k] for k in ('ts_onward', 'fed_seed_cheap', 'burn_short', 'charge_tie')))
+                ('_start_spread', tp.start_spread_scores), ('_ts_onward', tp.ts_onward_scores), ('_burn_short', tp.burn_short_scores),
+                ('_charge_tie', tp.charge_tie_scores)])
+            self.assertTrue(all(tp._guide[k] for k in ('ts_onward', 'fed_seed_cheap', 'burn_short', 'charge_tie', 'keep_two',
+                                                       'start_spread', 'fed_ts_two')))
+
+    def test_start_spread(self):
+        from current_actions.conservation import blocked
+
+        def out(scores, near, own=('9,9',), faction='Itars', on=True):
+            coords = ('a', 'b', 'c')
+            snap = {'player': 0, 'state': {'players': [{'faction': faction, 'structures': [{'hex': h} for h in own]}]},
+                    'candidates': [{'action': {'type': 'PlaceStartingStructure', 'coord': c}} for c in coords]}
+            with mock.patch.dict(tp._guide, {'start_spread': on}), mock.patch.object(tp, '_future_opponent_sites', return_value=[]), \
+                    mock.patch.object(tp, '_near_sites', side_effect=lambda s, a, c, sites: c == 'c' and c in near), \
+                    mock.patch.object(tp, '_next_to_opponent', side_effect=lambda s, a, c: c != 'c' and c in near):
+                return [i for i, s in enumerate(tp.start_spread_scores(None, snap, [(v, 'x') for v in scores])) if blocked(s)]
+        near = {'9,9', 'a', 'c'}                                                        # ours, two places; b is away from everybody
+        self.assertEqual(out((26.328886, 26.328671, 13.9), near), [0, 2])               # 146 Itars: a tie but for rounding
+        self.assertEqual(out((26.53, 26.33, 13.9), near), [2])
+        self.assertEqual(out((30.0, 26.33, 13.9), near), [2])                           # the better ranked place near one stays
+        self.assertEqual(out((26.33, 26.33, 13.9), near-{'9,9'}), [])                   # ours is not near anybody yet
+        self.assertEqual(out((26.33, 26.33, 13.9), near, own=()), [])                   # the first mine
+        self.assertEqual(out((26.33, 26.33, 13.9), near | {'b'}), [])                   # no place away
+        self.assertEqual(out((26.33, 26.33, 13.9), near, faction='Lantids'), [])
+        self.assertEqual(out((26.33, 26.33, 13.9), near, on=False), [])
+
+    def test_keep_two_compares_a_mine_for_every_faction_below_two(self):
+        home = tp_home('Itars')
+
+        def pick(rnd=3, mines=('0,0',), on=True):
+            snap = TargetMineTests.snapshot([self.PASS, self.build('1,0')], {'1,0': home}, faction='Itars', gaia=0, round_=rnd, mines=mines)
+            with mock.patch.dict(tp._guide, {'keep_two': on}):
+                return tp.target_mine_index(snap, self.scores(2))
+        self.assertEqual([pick(rnd=r) for r in (1, 2, 5, 6)], [None, 1, 1, None])
+        self.assertIsNone(pick(mines=('0,0', '0,1')))
+        self.assertIsNone(pick(on=False))
 
     class Forks:
         """fork(decision, i) returns the i-th prepared snapshot."""

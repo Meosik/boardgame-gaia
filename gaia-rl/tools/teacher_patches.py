@@ -1801,6 +1801,36 @@ def _one_start_is_enough(state, actor):
     return any(_next_to_opponent(state, actor, c) or _near_sites(state, actor, c, sites) for c in mine)
 
 
+# start_spread (user 2026-11-27 「상대 건물 근처에 있는건 좋은데 굳이 둘 다 가까운 위치에 둘 필요는 없다」, E377, known-bad 27-28; E517): once one
+# of our starting mines is near an opponent (or a home planet an opponent still has to choose), a further place that is near one too
+# is dropped when a place away from them ranks at least as high. The rollouts had turned that order round (146 Itars
+# -11,3 over -6,0 at equal rank). How far apart our own mines stand is no rule (E451). Lantids live beside opponents (B16-S09).
+START_SPREAD_EXCEPT = frozenset({'Lantids'})
+START_SPREAD_TIE = 0.01         # VP: 146 Itars' two places differed by 0.0002 (rounding of the soft terms)
+
+
+def start_spread_scores(env, snapshot, scores):
+    from current_actions.conservation import blocked
+    actor = snapshot.get('player')
+    if not _guide.get('start_spread') or actor is None:
+        return scores
+    state = snapshot['state']
+    player = state['players'][actor]
+    places = {i: c['action']['coord'] for i, c in enumerate(snapshot['candidates'])
+              if c['action'].get('type') == 'PlaceStartingStructure' and not blocked(scores[i])}
+    if not places or not player['structures'] or player['faction'] in START_SPREAD_EXCEPT:
+        return scores
+    sites = _future_opponent_sites(state, actor)
+    near = lambda coord: _next_to_opponent(state, actor, coord) or _near_sites(state, actor, coord, sites)
+    if not any(near(s['hex']) for s in player['structures']):
+        return scores
+    crowded = {i for i, coord in places.items() if near(coord)}
+    away = max((scores[i][0] for i in places if i not in crowded), default=None)
+    if away is None:
+        return scores
+    return _block_out(scores, {i for i in crowded if scores[i][0] <= away+START_SPREAD_TIE}, 'start_spread: one start near an opponent is enough (E377)')
+
+
 def guide_r1_scores(snapshot, scores):
     from current_actions.conservation import BLOCKED, PREFIX, blocked
     state, actor = snapshot['state'], snapshot['player']
@@ -7900,6 +7930,16 @@ def target_mine_time(state, player):
     return gaia >= 4 or RANGE_TILE in active
 
 
+# keep_two (user 2026-12-02, E439-E440 「2번째 광산까지는 무조건 유지하면서 건물을 위로」, 2026-12-03 「다 고치고」, E517; B02-S17): the other
+# factions too compare that mine while they have fewer than two. Round 1 belongs to the openings; in round 6 no income follows.
+KEEP_TWO_ROUNDS = range(2, 6)
+
+
+def keep_two_time(state, player):
+    return bool(_guide.get('keep_two')) and state['round'] in KEEP_TWO_ROUNDS \
+        and sum(kind == 'Mine' for kind in _structure_kinds(player).values()) < TARGET_MINE_KEEP
+
+
 def _target_mine_price(state, player, action):
     """(QIC, terraforming ore) this mine-building action pays, or None when the sources would not build it: 2+ range QIC
     (PG14-S04), terraforming paid at 3 ore a step (conflicts C1), an Asteroid with a former in rounds 1-3 while a Transdim
@@ -7943,7 +7983,10 @@ def target_mine_index(snapshot, scores):
     if actor is None or not isinstance(state.get('phase'), dict) or 'ActionPhase' not in state['phase']:
         return None
     player = state['players'][actor]
-    if player['faction'] not in TARGET_MINE_FACTIONS or not target_mine_time(state, player):
+    if player['faction'] not in TARGET_MINE_FACTIONS:
+        if not keep_two_time(state, player):
+            return None
+    elif not target_mine_time(state, player):
         return None
     federated = {str(h) for h in player.get('federated_hexes') or ()}
     outside = [s['hex'] for s in player['structures'] if str(s['hex']) not in federated]
@@ -8338,6 +8381,49 @@ def _after_upgrade(env, snapshot, index, satellites):
     return sub
 
 
+# fed_ts_two (user 2026-12-03 「가끔 연방 2개 나올 자리를 하나씩밖에 못짓는 경우도 있는데」, E496, E517): when one trading station frees nothing,
+# two are tried, both payable now (4 ore): they must free two buildings, or leave buildings for a second federation (at most
+# FED_SITE_SATELLITES satellites each, the measure of E496). Not in round 6: two turns before the declaration.
+def _fed_ts_two(once, members, satellites, buildings, better_feds):
+    """Best (buildings, satellites, mines, -credits, (coord, type) of the first upgrade), or None; `once` = {name: snapshot after it}."""
+    from gaia_rl import Environment
+    best, done = None, set()
+    for name, sub in once.items():
+        actor = sub['player']
+        if sub['state']['players'][actor]['resources']['ore'] < TS_ORE['Upgrade']:
+            continue
+        env = Environment.from_state_json(json.dumps(sub['state']), 2000)       # the real power again
+        snap = json.loads(env.snapshot_json())
+        kinds = _structure_kinds(snap['state']['players'][actor])
+        for i, c in enumerate(snap['candidates']):
+            target = _fed_up_target(c['action'])
+            if (c['action'].get('type') != 'Upgrade' or target is None or target[1] != 'TradingStation' or target[0] not in members
+                    or kinds.get(target[0]) != 'Mine' or (frozenset((name[0], target[0])), name[1]) in done):
+                continue
+            done.add((frozenset((name[0], target[0])), name[1]))
+            after = _after_upgrade(env, snap, i, satellites)
+            if after.get('player') != actor:
+                continue
+            player = after['state']['players'][actor]
+            better = better_feds(after)
+            if better and min(better)[0] > buildings-2 and not _two_federations(after['state'], player):
+                continue
+            if better:
+                key = (*min(better), -player['resources']['credits'], name)
+                if best is None or key < best:
+                    best = key
+    return best
+
+
+def _two_federations(state, player):
+    """Whether the buildings outside our federations hold two more within FED_SITE_SATELLITES satellites each."""
+    federated = {str(h) for h in player.get('federated_hexes') or ()}
+    power = {str(s['hex']): _fed_power(player, s) for s in player['structures'] if _structure_power(s) and str(s['hex']) not in federated}
+    need = 2*_fed_threshold(player)
+    return _federations_formed(player)+2 <= FED_PROGRESS_GOAL and sum(power.values()) >= need \
+        and _fed_next(state, player, power, FED_SITE_SATELLITES, 2)[0] >= need
+
+
 def fed_ts_first_index(env, snapshot, scores):
     """Index of the live mine → trading station upgrade, on a mine of the best federation open now (fewest buildings, then
     satellites), after which a federation of fewer buildings and fewer mines without more satellites can be declared;
@@ -8364,24 +8450,32 @@ def fed_ts_first_index(env, snapshot, scores):
     if not upgrades or not mines:
         return None
     # The whole state, opponents and board included: they decide which links and tokens are open (debate 1/1).
-    memo = hashlib.sha1(json.dumps([actor, least, sorted(upgrades), state], sort_keys=True, default=str).encode()).digest()
+    memo = hashlib.sha1(json.dumps([actor, least, sorted(upgrades), bool(_guide.get('fed_ts_two')), state],
+                                   sort_keys=True, default=str).encode()).digest()
     if memo in _fed_ts_memo:
         return upgrades.get(_fed_ts_memo[memo])
-    best = None
-    for name, i in upgrades.items():
-        sub = _after_upgrade(env, snapshot, i, satellites)
-        if sub.get('player') != actor:
-            continue
+
+    def better_feds(sub):
         better = {j: f for j, f in _fed_shapes(sub).items() if f[0] < buildings and f[1] <= satellites and f[2] < mines}
         if better:
             # Menu filters only: not more satellites than a federation that passed fed_tokens leaves enough tokens too.
             out = _menu_fed_out(state, sub['state']['players'][actor], sub['candidates'])
             better = [f for j, f in better.items() if j not in out]
+        return better
+    best, once = None, {}
+    for name, i in upgrades.items():
+        sub = _after_upgrade(env, snapshot, i, satellites)
+        if sub.get('player') != actor:
+            continue
+        once[name] = sub
+        better = better_feds(sub)
         if better:
             credits = sub['state']['players'][actor]['resources']['credits']
             key = (*min(better), -credits, name)
             if best is None or key < best:
                 best = key
+    if best is None and _guide.get('fed_ts_two') and (state.get('round') or 0) < FED_TOKENS_LAST_ROUND:
+        best = _fed_ts_two(once, members, satellites, buildings, better_feds)
     if len(_fed_ts_memo) > 5000:
         _fed_ts_memo.clear()
     _fed_ts_memo[memo] = None if best is None else best[-1]
@@ -8591,9 +8685,11 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
 def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward(seed, **kwargs):
     """Teacher factory: ..._fednext_passalt + ts_onward + fed_seed_cheap (user 2026-12-03, E514): no trading station in rounds 1-3
     that cannot go on to a research lab, at most two; fed_seed prefers a mine without terraforming ore. + burn_short + charge_tie
-    (E516): no burn while the next federation lacks tokens; a charge worth its VP is accepted. Not in the base stack."""
+    (E516): no burn while the next federation lacks tokens; a charge worth its VP is accepted. + keep_two + start_spread + fed_ts_two (E517). Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt(seed, **kwargs)
-    _guide.update({'ts_onward': True, 'fed_seed_cheap': True, 'burn_short': True, 'charge_tie': True})
+    _guide.update({'ts_onward': True, 'fed_seed_cheap': True, 'burn_short': True, 'charge_tie': True,
+                   'keep_two': True, 'start_spread': True, 'fed_ts_two': True})      # E517
+    _wrap_rank('_start_spread', start_spread_scores)
     _wrap_rank('_ts_onward', ts_onward_scores)
     _wrap_rank('_burn_short', burn_short_scores)
     _wrap_rank('_charge_tie', charge_tie_scores)
