@@ -1052,8 +1052,142 @@ def darkanian_terraforming(snapshot):
     return supply
 
 
+# opening_needs (E486; user 2026-12-03 「종족별 오프닝 + 필요한 거 적혀있는데」; off by default): what uiqoo's faction guides call
+# required (필수) for each round-1 opening. An opening whose needs are not met goes behind the others of the guide order - never
+# removed: the guides are base game, a Lost Fleet ship may supply what is missing. The starting booster reads the same table
+# (booster_tier_key). Keys:
+#   boosters: one of them held (at the pick: still open); ids engine apply_round_booster_income. 광석(지식) = 13, 광석 = any ore one
+#   cheap_ts: so many sites - our buildings, or home / 1-step planets in reach with the QIC - with a rival within 2 (3 credits)
+#   near:     (count, distance from our buildings, kinds) free planets; 'home' and 'step1' are the faction's own
+#   tiles:    (standard tile, tracks): the tile lies under one of them or in a free slot
+# Left out: 이득 (a bonus, not a need), "any one planet" (QIC or booster always gives one), Ivits (one opening), Terrans academy
+# ("the tile where we want it" names no track), round 2-3 follow-ups.
+QIC_B, RANGE_B, TERRA_B, CHARGE_B, KNOWLEDGE_B, TOKENS_B = 9, 8, 12, 4, 13, 2
+ORE_BS = frozenset({2, 3, 6, 7, 10, 13})
+_EXPAND_BS = frozenset({QIC_B, RANGE_B, TERRA_B})
+_PARASITE = {'near_rival': 1}                                                        # Lantids B16-S20: a rival within range 2
+OPENING_NEEDS = {
+    'Terrans': {'1PI+2M': {'near': ((1, 1, ('Transdim',)),)},                                                     # B04-S15
+                '1PI+1TS+2M': {'boosters': _EXPAND_BS | {CHARGE_B, TOKENS_B}, 'cheap_ts': 2,
+                               'near': ((1, 1, ('Transdim',)),)},                                                 # B04-S17
+                '1RL+2M': {'near': ((1, 2, ('Transdim',)),), 'tiles': ((10, ('navigation', 'economy', 'science')),)}},  # S18
+    'Taklons': {'1RL+1TS+2M': {'cheap_ts': 2, 'tiles': ((10, ('economy', 'science')),)},                          # B10-S15
+                '1RL+5M': {'boosters': _EXPAND_BS | {KNOWLEDGE_B}, 'tiles': ((10, ('navigation',)),)}},           # B10-S16
+    'Geodens': {'1AC+2M': {'near': ((1, 3, ('home',)),)},                                                         # B14-03
+                '1PI+1TS+2M': {'boosters': _EXPAND_BS | {KNOWLEDGE_B}, 'cheap_ts': 2, 'near': ((1, 1, ('step1',)),)},  # S17
+                '1RL+1TS+2M': {'boosters': frozenset({QIC_B, RANGE_B}), 'cheap_ts': 2,
+                               'near': ((1, 3, ('home',)), (2, 4, ('home',)))}},                                  # B14-S18
+    'Xenos': {label: {'boosters': _EXPAND_BS | ORE_BS, 'tiles': (((3, 10), ('navigation',)),)}
+              for label in ('1RL+4M', '1RL+5M', '1RL+6M')},                                                       # B15-S17
+    'Gleens': {'1TS+5M': {'near': ((4, 2, ('home', 'Gaia')),)},                           # B5-03 "즐비": its 4 new planets
+               '1AC+1M': {'boosters': ORE_BS | {QIC_B, CHARGE_B}},
+               '1RL+1TS+2M': {'boosters': _EXPAND_BS | ORE_BS, 'cheap_ts': 2, 'near': ((1, 2, ('home', 'Gaia')),),
+                              'tiles': ((8, ('navigation', 'gaia')),)}},
+    'Ambas': {'1RL+1TS+2M': {'boosters': _EXPAND_BS, 'cheap_ts': 2}, '1RL+4M': {'boosters': _EXPAND_BS},
+              '1AC+2M': {'boosters': _EXPAND_BS}, '1TS+6M': {'near': ((1, 2, ('home',)),)}},                      # B6-03
+    'Itars': {'1PI+1TS+2M': {'boosters': _EXPAND_BS, 'cheap_ts': 2},                                              # B07-S18
+              '1AC+1M': {'boosters': _EXPAND_BS | ORE_BS | {CHARGE_B}}, '1AC+2M': {'boosters': _EXPAND_BS}},      # B07-S19
+    'Nevlas': {'1PI+1RL+1M': {'boosters': _EXPAND_BS | {CHARGE_B}, 'cheap_ts': 2},                                # B08-S17
+               '1PI+2M': {'boosters': frozenset({QIC_B, RANGE_B, CHARGE_B})},                                     # B08-S18
+               '1AC+1M': {'boosters': frozenset({CHARGE_B, KNOWLEDGE_B}),
+                          'tiles': ((4, ('economy', 'science')), (10, ('terraforming', 'economy', 'science')))}},  # B08-S19
+    'Firaks': {'1PI+1TS': {'cheap_ts': 2},                                                                        # B09-S22
+               '1RL+1TS+2M': {'boosters': _EXPAND_BS | {KNOWLEDGE_B}, 'cheap_ts': 2}},                            # B09-S21
+    'BalTaks': {'1AC+1M': {'boosters': ORE_BS | {QIC_B, CHARGE_B}}, '1RL+2M': {'near': ((1, 3, ('home',)),)},     # B11-03
+                '1RL+1TS+2M': {'boosters': _EXPAND_BS | ORE_BS, 'cheap_ts': 2, 'near': ((1, 3, ('home',)),)}},    # B11-S11
+    'Bescods': {'1RL+1TS+2M': {'boosters': _EXPAND_BS, 'cheap_ts': 2},                                            # B13-S22
+                '1RL+2M': {'boosters': frozenset({KNOWLEDGE_B}), 'near': ((1, 3, ('home',)),)},                   # B13-S23
+                '2RL': {'boosters': ORE_BS | {QIC_B}, 'cheap_ts': 2},                                             # B13-S25
+                '1AC+2M': {'boosters': _EXPAND_BS | {CHARGE_B, KNOWLEDGE_B}}},                                    # B13-S24
+    'Lantids': {'1PI+2M': _PARASITE, '1PI+3M': _PARASITE, '1PI+4M': _PARASITE,                                    # B16-S20
+                '1RL+1TS+2M': {'boosters': ORE_BS | {QIC_B, TERRA_B}}},                                           # B16-S21
+    'HadschHallas': {'1RL+4M': {'boosters': _EXPAND_BS}},                                                         # B17-S15
+}
+# User 2026-11-29: academy or institute is PPO's choice - the order stays, the booster pick reads all its openings.
+OPENING_NEEDS_KEEP_ORDER = frozenset({'Itars'})
+CHEAP_TS_RANGE = 2          # rulebook p.13
+_TRACK_SLOTS = ('terraforming', 'navigation', 'ai', 'gaia', 'economy', 'science')    # tech_tile_slots order, then 3 free
+
+
+def _rival_near(state, actor, coord):
+    from strategy_teacher import distance
+    return any(distance(s['hex'], coord) <= CHEAP_TS_RANGE for i, p in enumerate(state['players']) if i != actor
+               for s in p.get('structures') or ())
+
+
+def _need_planets(state, player, reach, kinds):
+    home = _home_type(player)
+    def fits(cell):
+        kind = cell['planet']['planet_type']
+        return kind in kinds or ('home' in kinds and kind == home) \
+            or ('step1' in kinds and _terraform_steps(state, player, kind) == 1)
+    from strategy_teacher import distance
+    sites = _sites(player)
+    return [c for c, cell in state['board']['hexes'].items() if _free_planet(cell) and fits(cell)
+            and any(distance(s, c) <= reach for s in sites)]
+
+
+def opening_need_missing(snapshot, label):
+    """Names of the needs of `label` the actor does not meet now ([]: all met, or the guides name none)."""
+    state, actor = snapshot['state'], snapshot['player']
+    player = state['players'][actor]
+    needs = OPENING_NEEDS.get(player['faction'], {}).get(label, {})
+    missing = []
+    if needs.get('boosters'):
+        held = player.get('booster')
+        have = {held} if held is not None else {c['action'].get('booster_id') for c in snapshot['candidates']
+                                                if c['action'].get('type') == 'SelectStartingBooster'}
+        if not have & needs['boosters']:
+            missing.append('boosters')
+    if needs.get('cheap_ts'):
+        sites = {*map(str, _sites(player)), *_need_planets(state, player, _gaia_reach(player), ('home', 'step1'))}
+        if sum(_rival_near(state, actor, c) for c in sites) < needs['cheap_ts']:
+            missing.append('cheap_ts')
+    if needs.get('near_rival') and not any(_rival_near(state, actor, c) for c in _sites(player)):
+        missing.append('near_rival')
+    if any(len(_need_planets(state, player, reach, kinds)) < count for count, reach, kinds in needs.get('near', ())):
+        missing.append('near')
+    slots = (state.get('research_board') or {}).get('tech_tile_slots') or ()
+    for tiles, tracks in needs.get('tiles', ()):
+        tiles = tiles if isinstance(tiles, tuple) else (tiles,)
+        if slots and not any(t in tiles and (i >= len(_TRACK_SLOTS) or _TRACK_SLOTS[i] in tracks)
+                             for i, t in enumerate(slots)):
+            missing.append('tiles')
+            break
+    return missing
+
+
+def _opening_needs_on(snapshot):
+    """From the starting-booster pick to the end of round 1 (before it the buildings are not all placed)."""
+    if not _guide.get('opening_needs') or snapshot is None or snapshot.get('player') is None:
+        return False
+    state = snapshot['state']
+    return state['round'] <= 1 and (state['players'][snapshot['player']].get('booster') is not None
+                                    or any(c['action'].get('type') == 'SelectStartingBooster' for c in snapshot['candidates']))
+
+
+def opening_needs_boosters(snapshot):
+    """Starting boosters the actor's first opening needs (all openings for OPENING_NEEDS_KEEP_ORDER), empty when none."""
+    if not _opening_needs_on(snapshot):
+        return frozenset()
+    faction = snapshot['state']['players'][snapshot['player']]['faction']
+    labels = guide_opening_labels(faction, snapshot)
+    if faction not in OPENING_NEEDS_KEEP_ORDER:
+        labels = labels[:1]
+    return frozenset().union(*(OPENING_NEEDS.get(faction, {}).get(label, {}).get('boosters', ()) for label in labels))
+
+
 def guide_opening_labels(faction, snapshot=None):
-    """The guide's round-1 opening order for a faction, () when no guide order applies."""
+    """The guide's round-1 opening order for a faction, () when no guide order applies; with opening_needs the openings
+    whose needs are not met come last (stable). The tech-federation and Darkanian branches have their own condition."""
+    labels = _guide_opening_labels(faction, snapshot)
+    if not _opening_needs_on(snapshot) or faction in OPENING_NEEDS_KEEP_ORDER or faction not in OPENING_NEEDS \
+            or labels is TECH_FEDERATION_OPENINGS.get(faction):
+        return labels
+    return tuple(sorted(labels, key=lambda label: bool(opening_need_missing(snapshot, label))))
+
+
+def _guide_opening_labels(faction, snapshot=None):
     if snapshot is not None and _part({'faction': faction}, 'opening_res'):
         if faction == 'Darkanians':
             return DARKANIAN_OPENINGS[darkanian_terraforming(snapshot) >= DARKANIAN_TERRA_RICH]
@@ -3481,8 +3615,8 @@ def install_fixed_academy():
 # a preferred tile (in the guide's order) that is offered leads. Order only.
 #   HadschHallas: avoid 3 (B17-01, H01, LF2-01 "4돈보다 1광석1충전"), prefer 2.  Bescods: avoid 3 (IR01-03),
 #   prefer 6 (B13-04 "큰 건물 4티어 확보").  Ambas: avoid 2 (B6-01 "1광석 1충전을 제외한 … 모두 좋음").
-#   BalTaks: prefer 3, 5, 10 (B11-03 "추천 기술 4돈·1지식1돈·4충전"), avoid 2.  Itars: prefer 6, 8, 4, 10, 7
-#   (B7-01).  Ivits: prefer 10, then 4 or 9 (B12-01).  Lantids: prefer 3, avoid 10 (B16-01).
+#   BalTaks: prefer 3, 5, 10 (B11-03 "추천 기술 4돈·1지식1돈·4충전"), avoid 2.  Itars: itars_ability_order
+#   (E486).  Ivits: prefer 10, then 4 or 9 (B12-01).  Lantids: prefer 3, avoid 10 (B16-01).
 #   Geodens: prefer 10 in rounds 1-3, 9 from round 4 (B14-01).
 # Scope (091: Itars −63.4 charges, 6/6 — the income tiles 2 and 5 never taken; HANDOFF E35): a guide names
 # the tiles for one way of taking them. Itars' list is "의회로 가져갈 기술" (B7-01) — the institute's Gaia-phase
@@ -3494,7 +3628,7 @@ TILE_PREFS = {
     'Bescods': {'prefer': (6,), 'avoid': (3,), 'only': 'big'},
     'Ambas': {'prefer': (), 'avoid': (2,)},
     'BalTaks': {'prefer': (3, 5, 10), 'avoid': (2,)},
-    'Itars': {'prefer': (6, 8, 4, 10, 7), 'avoid': (), 'only': 'ability'},
+    'Itars': {'prefer': (), 'avoid': (), 'only': 'ability'},       # order: itars_ability_order (E486)
     'Ivits': {'prefer': (10, 4, 9), 'avoid': ()},
     'Lantids': {'prefer': (3,), 'avoid': (10,)},
     'Geodens': {'prefer': (10,), 'avoid': (), 'late_prefer': (9,), 'late_from': 4},
@@ -3528,6 +3662,66 @@ def _tile_choice(action, scope=None):
         if action.get('type') != 'Upgrade' or not (to == 'PlanetaryInstitute' or isinstance(to, dict) and 'Academy' in to):
             return None
     return json.dumps({k: v for k, v in action.items() if k != 'tech_tile_choice'}, sort_keys=True), choice.get('tile')
+
+
+# Itars institute tiles (E486; user 2026-12-03 「어잌후 자료에 있을텐데」). The ability's tile arrives after the income of the
+# round that starts, so an income tile pays one round late (B07-S03, B7-05, PG23-S03); weak-factions.md:95/110: income tiles in
+# rounds 1-3, the tiles that work at once from round 4.
+#   first: the free 2-step mine (tile 11; SH02-S04 "better than a normal tile") only on a planet that uses both free steps
+#     (two or more away; a proto planet is 3, the third paid in ore, Lost Fleet p.15) and whose type we do not hold
+#     (LF2-05: worth it when the 2 steps are needed, for the planet type). No source compares it with tile 6.
+#   rounds 1-3: knowledge + credit (5) on the science path, else 4 credits (3) or ore + charge (2) (weak-factions.md:96): the
+#     credits when next round is short of them (_credits_short_next), else the better scored; then the other income tile.
+#   round 4 on, and when no income tile is left: big buildings power 4 (6; LF2-07), VP per Gaia mine (8) only under
+#     _itars_gaia_tile, ore + QIC (4), charge-4 (10), VP now (7).
+FREE_MINE_TILE = 11
+FREE_MINE_STEPS = 2
+ITARS_INCOME_ROUNDS = 3
+ITARS_GAIA_RIVALS = frozenset({'Terrans', 'BalTaks'})      # weak-factions.md:87
+
+
+def _itars_gaia_tile(state, player):
+    """VP per Gaia mine is worth it: the Gaia final scoring, or on the Gaia track without a Gaia rival (general-and-lf.md:56,
+    weak-factions.md:92; debate 2/2)."""
+    if any(isinstance(t, dict) and t.get('condition') == 'MostGaiaPlanets' for t in state.get('final_scoring_tiles') or ()):
+        return True
+    return (player.get('research_tracks') or {}).get('gaia', 0) >= 1 \
+        and not any(p.get('faction') in ITARS_GAIA_RIVALS for p in state['players'])
+
+
+def itars_ability_order(state, player):
+    """Tile groups (frozensets, best first) for the institute's Gaia-phase tile. state['round'] is still the round that
+    ended (engine finish_round_transition), the tile belongs to the next one."""
+    late = [frozenset({t}) for t in ((6, 8, 4, 10, 7) if _itars_gaia_tile(state, player) else (6, 4, 10, 7))]
+    if state['round']+1 > ITARS_INCOME_ROUNDS:
+        return late
+    levels = player.get('research_tracks') or {}
+    if levels.get('science', 0) > levels.get('economy', 0):
+        income = [{5}, {2, 3}]
+    elif _credits_short_next(state, player):
+        income = [{3}, {2}, {5}]
+    else:
+        income = [{2, 3}, {5}]
+    return [*map(frozenset, income), *late]
+
+
+def _needed_free_mine(state, player, action):
+    """The choice's free mine goes on a planet FREE_MINE_STEPS or more steps away whose type the player does not hold."""
+    choice = action['choice']
+    if choice.get('tile') != FREE_MINE_TILE or not choice.get('bonus_build_coord'):
+        return False
+    hexes = state['board']['hexes']
+    kind = lambda coord: ((hexes.get(str(coord)) or {}).get('planet') or {}).get('planet_type')
+    target = kind(choice['bonus_build_coord'])
+    steps = 3 if target == 'ProtoPlanet' else (_terraform_steps(state, player, target) or 0)
+    return steps >= FREE_MINE_STEPS \
+        and target not in {kind(s['hex']) for s in player.get('structures') or ()}
+
+
+def _itars_ability_wanted(state, player, candidates, members, tiles):
+    mines = [i for i in members if _needed_free_mine(state, player, candidates[i]['action'])]
+    return mines or next((found for group in itars_ability_order(state, player)
+                          if (found := [i for i in members if tiles[i] in group])), [])
 
 
 def tile_prefs_scores(env, snapshot, scores):
@@ -3566,7 +3760,10 @@ def tile_prefs_scores(env, snapshot, scores):
         if len({tile(i) for i in members}) < 2:
             continue
         top = max(members, key=lambda i: lifted[i][0])
-        wanted = next(([i for i in members if tile(i) == t] for t in prefer if any(tile(i) == t for i in members)), [])
+        if prefs.get('only') == 'ability':
+            wanted = _itars_ability_wanted(state, player, candidates, members, tiles)
+        else:
+            wanted = next(([i for i in members if tile(i) == t] for t in prefer if any(tile(i) == t for i in members)), [])
         if wanted and top not in wanted:
             _swap(lifted, list(lifted), max(wanted, key=lambda i: lifted[i][0]), top,
                   f'{player["faction"]} guide tile {tile(wanted[0])} (tile_prefs)')
@@ -5935,7 +6132,8 @@ def booster_tier_key(snapshot, booster):
     tiles = state.get('round_tiles') or []
     required = int(booster == BIG_BUILDING_BOOSTER and bool(tiles) and tiles[0].get('condition') == BIG_BUILDING_ROUND)
     first = int(booster in _faction_first_boosters(snapshot, player))
-    return (required, first, booster_tier_value(snapshot, booster))
+    needed = int(booster in opening_needs_boosters(snapshot))          # opening_needs (E486), 0 while it is off
+    return (required, first, needed, booster_tier_value(snapshot, booster))
 
 
 def _faction_first_boosters(snapshot, player):
@@ -7854,6 +8052,14 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     Twilight research lab is compared with the 7-credit power action (credit_paths_slot). Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens(seed, **kwargs)
     _guide['credit_paths'] = True
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_openingneeds(seed, **kwargs):
+    """Teacher factory: ..._fedreach_formtokens + opening_needs (E486): round-1 openings whose uiqoo needs are not met go last,
+    and the starting booster comes from the opening's needs first. Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens(seed, **kwargs)
+    _guide['opening_needs'] = True
     return teacher
 
 
