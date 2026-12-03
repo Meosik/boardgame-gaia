@@ -7599,6 +7599,56 @@ def fed_refill_scores(env, snapshot, scores):
     return _block_out(scores, {i for i, n in convs.items() if n > need}, 'fed_refill: the power is for 2 tokens (E498)')
 
 
+# burn_short (user 2026-12-01 「소각을 최대한 하지 말고」, 2026-12-03 「소각을 꼭 해야했던 순간이었나?」, E499 rest, E516): after the first
+# federation a burn that leaves fewer tokens than the next federation needs (_fed_refill_short) is blocked. Open: a burn of 1
+# that puts action 7 (3 power -> 2 tokens) on offer, one token more in the end; Itars before round 6 (burned tokens come back).
+def burn_short_scores(env, snapshot, scores):
+    state, actor = snapshot['state'], snapshot.get('player')
+    if actor is None or not _guide.get('burn_short'):
+        return scores
+    from current_actions.conservation import blocked
+    player, rnd = state['players'][actor], state.get('round') or 0
+    burns = {i: c['action'].get('count', 1) for i, c in enumerate(snapshot['candidates'])
+             if _free_kind(c['action'], 'BurnPower') and not blocked(scores[i])}
+    if not burns or (player['faction'] == 'Itars' and rnd < FED_TOKENS_LAST_ROUND):
+        return scores
+    power = player['resources']['power']
+    refill = lambda candidates: any(c['action'].get('type') == 'PowerAction' and c['action'].get('id') == FED_REFILL_ACTION
+                                    for c in candidates)
+    out = set()
+    for i, n in burns.items():
+        after = {**player, 'resources': {**player['resources'], 'power': {**power, 'bowl2': power['bowl2']-n}}}     # only the number of tokens counts
+        if not _fed_refill_short(state, after):
+            continue
+        if n < FED_REFILL_TOKENS and not refill(snapshot['candidates']) and refill(
+                json.loads(env.fork(snapshot['decision_id'], i).snapshot_json())['candidates']):
+            continue
+        out.add(i)
+    return _block_out(scores, out, 'burn_short: the next federation needs the tokens (user 2026-12-03, E516)')
+
+
+# charge_tie (E500, E516): a neighbour's charge worth exactly its VP (round 4: 3 power = 2 VP) was declined, because the decline comes
+# first among equals. Through round 5 a tie is accepted when the power really moves; what it opens is not in the value.
+CHARGE_TIE_LAST = 5
+
+
+def charge_tie_scores(env, snapshot, scores):
+    state, actor = snapshot['state'], snapshot.get('player')
+    if actor is None or not _guide.get('charge_tie') or not 1 <= (state.get('round') or 0) <= CHARGE_TIE_LAST:
+        return scores
+    from current_actions.conservation import blocked
+    answer = {c['action'].get('accept'): i for i, c in enumerate(snapshot['candidates']) if c['action'].get('type') == 'ChargePower'}
+    yes, no = answer.get(True), answer.get(False)
+    if yes is None or no is None or blocked(scores[yes]) or blocked(scores[no]) or abs(scores[yes][0]-scores[no][0]) > 1e-9:
+        return scores
+    after = json.loads(env.fork(snapshot['decision_id'], yes).snapshot_json())['state']['players'][actor]
+    if after['resources']['power'] == state['players'][actor]['resources']['power']:
+        return scores
+    lifted = list(scores)
+    lifted[yes] = (scores[no][0]+1e-6, 'charge_tie: worth its VP, accepted through round 5 (E516)', *scores[yes][2:])
+    return lifted
+
+
 def fed_refill_slot(snapshot, scores, goals):
     """Comparison place for action 7 while the next federation lacks tokens: in front of search's goals list, or at the head of the
     roots when a federation, target mine, fed-seed or credit path is there (the 7-credit action keeps that head). Order only."""
@@ -8540,10 +8590,13 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
 
 def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward(seed, **kwargs):
     """Teacher factory: ..._fednext_passalt + ts_onward + fed_seed_cheap (user 2026-12-03, E514): no trading station in rounds 1-3
-    that cannot go on to a research lab, at most two; fed_seed prefers a mine without terraforming ore. Not in the base stack."""
+    that cannot go on to a research lab, at most two; fed_seed prefers a mine without terraforming ore. + burn_short + charge_tie
+    (E516): no burn while the next federation lacks tokens; a charge worth its VP is accepted. Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt(seed, **kwargs)
-    _guide.update({'ts_onward': True, 'fed_seed_cheap': True})
+    _guide.update({'ts_onward': True, 'fed_seed_cheap': True, 'burn_short': True, 'charge_tie': True})
     _wrap_rank('_ts_onward', ts_onward_scores)
+    _wrap_rank('_burn_short', burn_short_scores)
+    _wrap_rank('_charge_tie', charge_tie_scores)
     return teacher
 
 

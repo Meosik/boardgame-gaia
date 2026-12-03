@@ -4984,8 +4984,57 @@ class FedSeedTests(unittest.TestCase):
                 mock.patch.object(tp, '_wrap_rank') as wrap:
             self.assertEqual(getattr(tp, name+'_tsonward')(5, x=1), 'teacher')
             base.assert_called_once_with(5, x=1)
-            wrap.assert_called_once_with('_ts_onward', tp.ts_onward_scores)
-            self.assertTrue(tp._guide['ts_onward'] and tp._guide['fed_seed_cheap'])
+            self.assertEqual([c.args for c in wrap.call_args_list], [
+                ('_ts_onward', tp.ts_onward_scores), ('_burn_short', tp.burn_short_scores), ('_charge_tie', tp.charge_tie_scores)])
+            self.assertTrue(all(tp._guide[k] for k in ('ts_onward', 'fed_seed_cheap', 'burn_short', 'charge_tie')))
+
+    class Forks:
+        """fork(decision, i) returns the i-th prepared snapshot."""
+        def __init__(self, after):
+            self.after = after
+
+        def fork(self, decision_id, index):
+            return mock.Mock(snapshot_json=lambda: json.dumps(self.after[index]))
+
+    def burn_short(self, tokens, need, faction='Firaks', rnd=3, on=True, opens=False):
+        """Blocked candidates of [pass, burn 1, burn 2] when the next federation needs `need` tokens."""
+        from current_actions.conservation import blocked
+        acts = [self.PASS] + [{'type': 'FreeAction', 'kind': 'BurnPower', 'count': n} for n in (1, 2)]
+        snap = self.snap(acts, round_=rnd)
+        player = snap['state']['players'][0]
+        player['faction'] = faction
+        player['resources']['power'].update(bowl1=0, bowl2=tokens)
+        seven = {'candidates': [{'action': {'type': 'PowerAction', 'id': 7}}] if opens else []}
+        with mock.patch.dict(tp._guide, {'burn_short': on}), \
+                mock.patch.object(tp, '_fed_refill_short', side_effect=lambda state, p: tp._power_tokens(p) < need):
+            out = tp.burn_short_scores(self.Forks([None, seven, seven]), snap, self.scores(3))
+        self.assertEqual(player['resources']['power']['bowl2'], tokens)                 # the snapshot is not touched
+        return [i for i, s in enumerate(out) if blocked(s)]
+
+    def test_burn_short(self):
+        self.assertEqual(self.burn_short(5, 8), [1, 2])                                 # short already
+        self.assertEqual(self.burn_short(9, 8), [2])                                    # only the burn that makes it short
+        self.assertEqual(self.burn_short(10, 8), [])
+        self.assertEqual(self.burn_short(5, 8, opens=True), [2])                        # burn 1, then 3 power -> 2 tokens
+        self.assertEqual(self.burn_short(5, 8, on=False), [])
+        self.assertEqual(self.burn_short(5, 8, faction='Itars'), [])                    # the burned tokens come back next round
+        self.assertEqual(self.burn_short(5, 8, faction='Itars', rnd=6), [1, 2])
+
+    def test_charge_tie(self):
+        def first(yes, no=0.0, rnd=4, on=True, moves=True):
+            snap = self.snap([{'type': 'ChargePower', 'accept': False}, {'type': 'ChargePower', 'accept': True}], round_=rnd)
+            after = json.loads(json.dumps(snap))
+            if moves:
+                after['state']['players'][0]['resources']['power']['bowl2'] += 1
+            scores = [(no, 'n'), (yes, 'y')]
+            with mock.patch.dict(tp._guide, {'charge_tie': on}):
+                out = tp.charge_tie_scores(self.Forks([None, after]), snap, scores)
+            return max(range(2), key=lambda i: (out[i][0], -i))
+        self.assertEqual(first(0.0), 1)
+        self.assertEqual(first(-0.5), 0)                                                # costs more than it is worth
+        self.assertEqual(first(0.0, rnd=6), 0)
+        self.assertEqual(first(0.0, moves=False), 0)
+        self.assertEqual(first(0.0, on=False), 0)
 
     def test_fed_only_orders_formed_then_held_then_the_old_value(self):
         # E504: ends = what each rollout reaches, the old value (30, 20, ...) only breaks ties
