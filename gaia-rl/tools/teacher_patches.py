@@ -8003,7 +8003,7 @@ def fed_seed_index(snapshot, scores):
 
 # fed_seed_cheap (user 2026-12-03 「테라포밍 부스터 썼는데 광석 4개를 왜 쓰는지」, E514): 156 Itars round 1 took a two-step planet with
 # the one-step booster (3 + 1 ore) as its fed_seed; a mine that also brings the federation nearer without terraforming ore goes first.
-TERRAFORM_FREE_STEPS = {**TARGET_MINE_FREE_STEPS, 2: 1, 6: 2}       # power action ids: 2 = one step, 6 = two
+TERRAFORM_FREE_STEPS = {**TARGET_MINE_FREE_STEPS, 2: 2, 6: 1}       # power action ids (engine free_terraform_steps_for_power_action)
 
 
 def _terraform_paid(state, player, action):

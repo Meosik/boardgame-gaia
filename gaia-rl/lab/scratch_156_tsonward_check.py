@@ -53,6 +53,20 @@ def main():
                         count['stations played, now blocked'] += row['index'] in out
                         print(head, 'played', short(act[row['index']]), '| BLOCKED, first now' if row['index'] in out else '| open',
                               short(act[best_index(on, range(len(on)))]) if row['index'] in out else '')
+                seen = set()
+                for j, a in enumerate(act):         # the ore the rules reckon with against the engine's
+                    station = a['type'] in tp.TS_ORE and tp._fed_up_target(a)[1] == 'TradingStation'
+                    mine = a['type'] in tp.TARGET_MINE_TYPES - {'EclipseAsteroidMine'} or (a['type'] == 'PowerAction' and a.get('id') in (2, 6))
+                    if not (station or mine) or (a['type'], a.get('id'), a['coord']) in seen:
+                        continue
+                    seen.add((a['type'], a.get('id'), a['coord']))
+                    planet = (st['board']['hexes'][a['coord']].get('planet') or {}).get('planet_type')
+                    left = json.loads(env.fork(snap['decision_id'], j).snapshot_json())['state']['players'][seat]['resources']['ore']
+                    want = tp.TS_ORE[a['type']] if station else (planet != 'Asteroid')+tp._terraform_ore(st, st['players'][seat], a)
+                    count['engine ore checks'] += 1
+                    if r['ore']-left != want:
+                        count['engine ore differs'] += 1
+                        print(head, 'ORE', short(a), planet, 'engine', r['ore']-left, 'rule', want)
                 seeds = []
                 for cheap in (False, True):
                     tp._guide['fed_seed_cheap'] = cheap

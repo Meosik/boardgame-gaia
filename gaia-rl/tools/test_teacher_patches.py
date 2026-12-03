@@ -4919,8 +4919,8 @@ class FedSeedTests(unittest.TestCase):
         planets['2,0']['planet'] = {'planet_type': ring_step(home, 1)}
         player = snap['state']['players'][0]
         self.assertEqual([tp._terraform_ore(snap['state'], player, a) for a in acts[1:]], [3, 0])
-        self.assertEqual(tp._terraform_ore(snap['state'], player, {'type': 'PowerAction', 'id': 6, 'coord': '1,0'}), 0)
-        self.assertEqual(tp._terraform_ore(snap['state'], player, {'type': 'PowerAction', 'id': 2, 'coord': '1,0'}), 3)
+        self.assertEqual(tp._terraform_ore(snap['state'], player, {'type': 'PowerAction', 'id': 2, 'coord': '1,0'}), 0)      # two steps
+        self.assertEqual(tp._terraform_ore(snap['state'], player, {'type': 'PowerAction', 'id': 6, 'coord': '1,0'}), 3)      # one
         with mock.patch.dict(tp._guide, {'fed_seed_cheap': False}):
             self.assertEqual(tp.fed_seed_index(snap, self.scores(3)), 1)
         with mock.patch.dict(tp._guide, {'fed_seed_cheap': True}):
