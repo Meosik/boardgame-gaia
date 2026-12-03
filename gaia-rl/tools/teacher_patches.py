@@ -541,7 +541,7 @@ def federation_progress(state, player):
     and its token reward into VP/stock."""
     import guide_value as gv
     federated = set(map(str, player.get('federated_hexes') or []))
-    left = [s for s in player['structures'] if str(s['hex']) not in federated and _structure_power(s)]
+    left = [s for s in _fed_buildings(state, player) if str(s['hex']) not in federated and _structure_power(s)]
     if _guide.get('fed_absorb'):
         left += _coming_mines(state, player, federated)
     # fed_plan (user 2026-11-27): a set holds at most FED_PLAN_TWO_POWER two-power buildings, so a third one in
@@ -585,12 +585,47 @@ def _structure_kind(structure):
     return next(iter(kind)) if isinstance(kind, dict) else kind
 
 
-def _fed_power(player, structure):
+def _fed_power(player, structure, state=None):
     """_structure_power plus the power-4 tech tile (rulebook p.13/24: every big building — the institute and both
-    academies — while the tile is not covered by an advanced tile)."""
+    academies — while the tile is not covered by an advanced tile), plus _gray_bonus when the state is given."""
     active = set(player.get('tech_tiles') or ()) - set(player.get('covered_tech_tiles') or ())
     big = _structure_kind(structure) in ('PlanetaryInstitute', 'Academy')
-    return _structure_power(structure) + int(big and BIG_POWER_TILE in active)
+    return _structure_power(structure) + int(big and BIG_POWER_TILE in active) \
+        + (_gray_bonus(state, player, structure['hex']) if state else 0)
+
+
+# fed_engine_power (E530-E531, off by default): the federation power of the teacher left out two things the engine counts
+# (bescods_home_planet_power_bonus, player_has_untracked_lost_planet_mine): +1 for every building of Bescods with their institute
+# on a gray (Titanium) planet, and the mine on the Lost Planet, which is not in `structures`.
+def _gray_bonus(state, player, coord):
+    if not _guide.get('fed_engine_power') or player['faction'] != 'Bescods' \
+            or not any(_structure_kind(s) == 'PlanetaryInstitute' for s in player['structures']):
+        return 0
+    planet = (state['board']['hexes'].get(str(coord)) or {}).get('planet') or {}
+    return int(planet.get('planet_type') == 'Titanium' and not planet.get('is_gaia_formed'))
+
+
+def _lost_mine(state, player):
+    """Hex of our mine on the Lost Planet, or None (always None without fed_engine_power)."""
+    coord = state['board'].get('lost_planet') if _guide.get('fed_engine_power') else None
+    if coord is None or player.get('player_id') is None or any(str(s['hex']) == str(coord) for s in player['structures']):
+        return None
+    planet = (state['board']['hexes'].get(str(coord)) or {}).get('planet') or {}
+    return str(coord) if planet.get('owner') == player['player_id'] else None
+
+
+def _fed_buildings(state, player):
+    """Our structures and the Lost Planet mine: what a federation can be made of."""
+    lost = _lost_mine(state, player)
+    return player['structures'] if lost is None else [*player['structures'], {'hex': lost, 'kind': 'Mine'}]
+
+
+def _fed_two_cap(state, player, power):
+    """fed_reach's two_cap: the cap is on trading stations and labs, so a gray mine worth 2 (_gray_bonus) is named as exempt."""
+    if not _part(player, 'fed_plan'):
+        return None
+    gray = frozenset(h for h in power if _gray_bonus(state, player, h))
+    return (FED_PLAN_TWO_POWER, gray) if gray else FED_PLAN_TWO_POWER
 
 
 def _federations_formed(player):
@@ -602,7 +637,7 @@ def _federations_formed(player):
     return max(0, tokens)
 
 
-def _capped_components(player, structures, capped, threshold):
+def _capped_components(state, player, structures, capped, threshold):
     """Sum over directly adjacent components of their power, each counted up to the threshold."""
     hexes = [str(s['hex']) for s in structures]
     total, seen = 0, set()
@@ -613,8 +648,8 @@ def _capped_components(player, structures, capped, threshold):
         seen.add(i)
         while todo:
             j = todo.pop()
-            p = _fed_power(player, structures[j])
-            if capped and p == 2:
+            p = _fed_power(player, structures[j], state)
+            if capped and p == 2 and not _gray_bonus(state, player, hexes[j]):
                 two += 1
                 p = p if two <= FED_PLAN_TWO_POWER else 0
             group += p
@@ -627,7 +662,7 @@ def _capped_components(player, structures, capped, threshold):
     return total
 
 
-def _formed_excess(player, federated, capped, threshold):
+def _formed_excess(state, player, federated, capped, threshold):
     """Per formed federation, its evaluated progress above the threshold (debate 1/1: summed over all federations an
     old one under the threshold, e.g. TS x3 + mine evaluated 5 with fed_plan, ate a new one's excess). A federation is
     a connected set of federated hexes, satellites included (engine federated_hexes); federations do not touch
@@ -645,8 +680,8 @@ def _formed_excess(player, federated, capped, threshold):
                     seen.add(n)
                     part.add(n)
                     todo.append(n)
-        inside = [s for s in player['structures'] if str(s['hex']) in part and _structure_power(s)]
-        excess += max(0, _capped_components(player, inside, capped, threshold) - threshold)
+        inside = [s for s in _fed_buildings(state, player) if str(s['hex']) in part and _structure_power(s)]
+        excess += max(0, _capped_components(state, player, inside, capped, threshold) - threshold)
     return excess
 
 
@@ -667,18 +702,18 @@ def _federation_progress3(state, player, left, capped, weight, federated=frozens
     threshold = _fed_threshold(player)
     formed = _federations_formed(player)
     remaining = max(0, FED_PROGRESS_GOAL - formed)
-    total = _capped_components(player, left, capped, threshold)
-    total += _formed_excess(player, federated, capped, threshold)
+    total = _capped_components(state, player, left, capped, threshold)
+    total += _formed_excess(state, player, federated, capped, threshold)
     near = total
     if _guide.get('fed_next') and remaining and left and player['faction'] not in FED_TS_FIRST_EXCEPT:
         # fed_next (E492): every federation still to form, one after the other, from the buildings outside (_fed_next).
-        held, satellites, limit = _fed_next(state, player, {str(s['hex']): _fed_power(player, s) for s in left})
-        near = held - satellites/(limit+1) + _formed_excess(player, federated, capped, threshold)
+        held, satellites, limit = _fed_next(state, player, {str(s['hex']): _fed_power(player, s, state) for s in left})
+        near = held - satellites/(limit+1) + _formed_excess(state, player, federated, capped, threshold)
     elif _guide.get('fed_reach') and not federated and left and player['faction'] not in FED_TS_FIRST_EXCEPT:
         # fed_reach (E473-E475): the next federation's share is the power one federation can hold with the satellites we can
         # pay; what lies beyond counts only once that federation is possible. On equal power fewer satellites, worth less
         # than one power in all. The weight's extra share (three federations) still counts every building.
-        power, satellites, limit = _fed_reach(state, player, {str(s['hex']): _fed_power(player, s) for s in left})
+        power, satellites, limit = _fed_reach(state, player, {str(s['hex']): _fed_power(player, s, state) for s in left})
         near = (max(total, power) if power >= threshold else power) - satellites/(limit+1)
     open_share = min(near, remaining*threshold)
     goal_share = min(formed*threshold + total, FED_PROGRESS_GOAL*threshold)
@@ -707,7 +742,7 @@ def _fed_reach(state, player, power):
     board = state['board']
     ships = {str(c) for c in (board.get('spaceship_tiles') or {}).values()}
     space = [h for h, c in board['hexes'].items() if not c.get('planet') and not c.get('structures') and h not in ships]
-    points = fed_reach.front(space, power, FED_PLAN_TWO_POWER if _part(player, 'fed_plan') else None)
+    points = fed_reach.front(space, power, _fed_two_cap(state, player, power))
     limit = _fed_satellite_limit(state, player)
     return (*fed_reach.reach(points, limit, _fed_threshold(player)), limit)
 
@@ -729,7 +764,7 @@ def _fed_next(state, player, power, limit=None, count=FED_PROGRESS_GOAL):
             limit = max(limit, FED_SITE_SATELLITES)
     feds = fed_reach.plan(space, power, limit, _fed_threshold(player),
                           min(count, max(0, FED_PROGRESS_GOAL-_federations_formed(player))),
-                          FED_PLAN_TWO_POWER if _part(player, 'fed_plan') else None)
+                          _fed_two_cap(state, player, power))
     return sum(f[0] for f in feds), sum(f[1] for f in feds), limit
 
 
@@ -743,10 +778,10 @@ def fed_only_leaf(state, player, last_round):
     formed, held, satellites = _federations_formed(player), 0, 0
     if not last_round and formed < FED_PROGRESS_GOAL:
         federated = {str(h) for h in player.get('federated_hexes') or ()}
-        left = [s for s in player['structures'] if str(s['hex']) not in federated and _structure_power(s)]
+        left = [s for s in _fed_buildings(state, player) if str(s['hex']) not in federated and _structure_power(s)]
         left += _coming_mines(state, player, federated)
         if left:
-            held, satellites, _ = _fed_next(state, player, {str(s['hex']): _fed_power(player, s) for s in left})
+            held, satellites, _ = _fed_next(state, player, {str(s['hex']): _fed_power(player, s, state) for s in left})
     return {'formed': formed, 'held': held, 'satellites': satellites}
 
 
@@ -788,10 +823,10 @@ def _coming_mines(state, player, federated):
     to our federation joins it when built (engine: 146 step 172 mine -12,5 in federated_hexes at 174), so it is left
     out — the potential then shows the loss of forming a federation beside a planned mine."""
     touching = federated | {n for h in federated for n in _hex_neighbors(h)}
-    actor = player.get('player_id')
+    actor, lost = player.get('player_id'), _lost_mine(state, player)        # the Lost Planet mine stands already (_fed_buildings)
     return [{'hex': coord, 'kind': 'Mine'} for coord, cell in state['board']['hexes'].items()
             if (cell.get('planet') or {}).get('owner') == actor and actor is not None
-            and not cell.get('structures') and coord not in touching]
+            and not cell.get('structures') and coord not in touching and coord != lost]
 
 
 def leech_value(state, player):
@@ -4323,9 +4358,9 @@ def _fed_plan_usable(state, player, planet, gaia_planned=False):
     return steps is not None and steps <= FED_PLAN_MAX_STEPS
 
 
-def _fed_plan_groups(player, touching):
+def _fed_plan_groups(state, player, touching):
     """Groups (lists of structures) of adjacent buildings outside our federations and their neighbourhood."""
-    free = [s for s in player['structures'] if str(s['hex']) not in touching and _structure_power(s)]
+    free = [s for s in _fed_buildings(state, player) if str(s['hex']) not in touching and _structure_power(s)]
     link = 2 if _guide.get('fed_group2') else 1     # fed_group2: buildings within distance 2 share a group
     groups, seen = [], set()
     for i in range(len(free)):
@@ -4378,7 +4413,8 @@ def fed_plan_goals(snapshot, menu=()):
         return []
     federated = {str(h) for h in player.get('federated_hexes', [])}
     touching = federated | {n for h in federated for n in _hex_neighbors(h)}
-    groups = [(sum(_structure_power(s) for s in g), g) for g in _fed_plan_groups(player, touching)]
+    gray = lambda coord: _gray_bonus(state, player, coord)      # fed_engine_power: +1 on it; 0 for everyone but Bescods
+    groups = [(sum(_structure_power(s)+gray(s['hex']) for s in g), g) for g in _fed_plan_groups(state, player, touching)]
     group2 = bool(_guide.get('fed_group2'))
     start = FED_GROUP2_START if group2 else FED_PLAN_START
     groups = [(p, g) for p, g in groups if start <= p < FED_PLAN_POWER]
@@ -4389,13 +4425,14 @@ def fed_plan_goals(snapshot, menu=()):
     hexes = [str(s['hex']) for s in group]
     need = FED_PLAN_POWER - power
     kinds = {str(s['hex']): kind(s['kind']) for s in group}
-    two = sum(_structure_power(s) == 2 for s in group)
+    two = sum(_structure_power(s) == 2 and not gray(s['hex']) for s in group)
     gaia_planned = _fed_plan_gaia_planned(player, menu)
+    lost = _lost_mine(state, player)
     planets = []
     for coord, cell in state['board']['hexes'].items():
         planet = cell.get('planet')
         if (not planet or not _fed_plan_usable(state, player, planet, gaia_planned) or planet['owner'] not in (None, actor)
-                or cell['structures'] or coord in touching):
+                or cell['structures'] or coord in touching or coord == lost):
             continue
         d = min(_hex_distance(coord, h) for h in hexes)
         if d <= 2:
@@ -4403,6 +4440,9 @@ def fed_plan_goals(snapshot, menu=()):
             planets.append((d, cost.get('ore', 0) + cost.get('qic', 0), coord))
     planets.sort()
     colonies = [Goal(f'colony@{c}', 'colony', c) for _, _, c in planets]
+    mines_for = [0]     # mines_for[p]: how many of the nearest planets bring power p (a gray one brings 2)
+    for n, (_, _, c) in enumerate(planets, 1):
+        mines_for += [n]*(1+gray(c))
     has_institute = any(kind(s['kind']) == 'PlanetaryInstitute' for s in player['structures'])
     # Upgrade shapes of the group (one action = +1 power): mine -> station (+1), station -> institute (+1),
     # mine -> institute (+2, two actions); one institute per player. User 2026-11-27: with enough good planets
@@ -4411,9 +4451,9 @@ def fed_plan_goals(snapshot, menu=()):
     for h in hexes:
         k = kinds[h]
         options_h = [(k, 0)]
-        if k == 'Mine':
+        if k == 'Mine' and h != lost:       # the Lost Planet mine cannot be upgraded
             options_h.append(('TradingStation', 1))
-        if k in ('Mine', 'TradingStation') and not has_institute:
+        if k in ('Mine', 'TradingStation') and not has_institute and h != lost:
             options_h.append(('PlanetaryInstitute', 2 if k == 'Mine' else 1))
         choices.append(options_h)
     upgrades = {}   # (gain, limit) -> best upgrade tuple
@@ -4421,10 +4461,10 @@ def fed_plan_goals(snapshot, menu=()):
         if sum(final == 'PlanetaryInstitute' for final, _ in combo) > 1:
             continue
         gain = sum(g for _, g in combo)
-        if gain > need or need - gain > len(colonies):
+        if gain > need or need - gain >= len(mines_for):
             continue
         final_two = two + sum((final in ('TradingStation', 'ResearchLab')) - (_structure_power({'kind': kinds[h]}) == 2)
-                              for h, (final, g) in zip(hexes, combo) if g)
+                              for h, (final, g) in zip(hexes, combo) if g and not gray(h))
         ups = tuple(Goal(f'{final}@{h}', 'upgrade', h, final) for h, (final, g) in zip(hexes, combo) if g)
         for limit in (FED_PLAN_TWO_POWER, FED_PLAN_TWO_POWER + 1):
             if final_two <= limit and (gain, limit) not in upgrades:
@@ -4435,7 +4475,7 @@ def fed_plan_goals(snapshot, menu=()):
         for (gain, lim), ups in sorted(upgrades.items()):
             if lim != limit:
                 continue
-            rest = need - gain
+            rest = mines_for[need - gain]
             steps = tuple(colonies[:rest]) + ups
             satellites = sum(d - 1 for d, _, _ in planets[:rest]) + group_gaps
             name = shape if shape else ('mines' if gain == 0 else f'up{gain}')
@@ -6994,7 +7034,7 @@ def _prune_feds(state, player, candidates):
     """Indices of FormFederation candidates blocked by F1 (one satellite layout per building set:
     fewest satellites, first listed), F2 (a building can be dropped and 7 power remain) and F5
     (4+ satellites in rounds 1-5)."""
-    power = {str(s['hex']): _structure_power(s) for s in player['structures']}
+    power = {str(s['hex']): _structure_power(s)+_gray_bonus(state, player, s['hex']) for s in _fed_buildings(state, player)}
     need = _fed_minimum(player)
     best, blocked = {}, set()
     for i, c in enumerate(candidates):
@@ -7231,8 +7271,8 @@ def _fed_tokens_out(state, actor, candidates):
     federated = {str(h) for h in player.get('federated_hexes') or ()}
     if not _guide.get('fed_tokens') or (federated and not _guide.get('fed_next')):
         return set(), set()
-    outside = {str(s['hex']): _fed_power(player, s) for s in player['structures'] if str(s.get('hex')) not in federated}
-    if sum(_fed_power(player, s) for s in player['structures'] if str(s.get('hex')) not in federated) < _fed_threshold(player):
+    outside = {str(s['hex']): _fed_power(player, s, state) for s in _fed_buildings(state, player) if str(s.get('hex')) not in federated}
+    if sum(outside.values()) < _fed_threshold(player):
         return set(), set()
     if federated and _fed_next(state, player, outside, _power_tokens(player)+FED_TOKENS_ORE)[0] < _fed_threshold(player):
         return set(), set()
@@ -7653,7 +7693,7 @@ def _fed_refill_short(state, player):
     if not _guide.get('fed_next') or not federated or rnd < 1 or player['faction'] in FED_TS_FIRST_EXCEPT \
             or _federations_formed(player) >= FED_PROGRESS_GOAL:
         return False
-    outside = {str(s['hex']): _fed_power(player, s) for s in player['structures']
+    outside = {str(s['hex']): _fed_power(player, s, state) for s in _fed_buildings(state, player)
                if _structure_power(s) and str(s['hex']) not in federated}
     if rnd >= FED_TOKENS_LAST_ROUND:
         if not outside:
@@ -8150,7 +8190,7 @@ def fed_seed_index(snapshot, scores):
     federated = {str(h) for h in player.get('federated_hexes') or ()}
     if (federated and not later) or player['faction'] in FED_TS_FIRST_EXCEPT:
         return None
-    own = {str(s['hex']): _fed_power(player, s) for s in player['structures']
+    own = {str(s['hex']): _fed_power(player, s, state) for s in _fed_buildings(state, player)
            if _structure_power(s) and str(s['hex']) not in federated}
     if not own and not federated:
         return None
@@ -8174,10 +8214,10 @@ def fed_seed_index(snapshot, scores):
         if target is not None:
             if target[1] != 'TradingStation' or kinds.get(coord) != 'Mine':
                 continue
-            after = near({**own, coord: _POWER_VALUE['TradingStation']})
+            after = near({**own, coord: _POWER_VALUE['TradingStation']+_gray_bonus(state, player, coord)})
         elif coord not in own and (a.get('type') in TARGET_MINE_TYPES
                                    or (a.get('type') == 'PowerAction' and a.get('id') in (2, 6))):
-            after = near({**own, coord: _POWER_VALUE['Mine']})
+            after = near({**own, coord: _POWER_VALUE['Mine']+_gray_bonus(state, player, coord)})
         else:
             continue
         key = (after, scores[i][0], -i)
@@ -8239,8 +8279,9 @@ def _ts_completes_federation(state, player, coord):
     federated = {str(h) for h in player.get('federated_hexes') or ()}
     if coord in federated:
         return False
-    power = {str(s['hex']): _fed_power(player, s) for s in player['structures'] if _structure_power(s) and str(s['hex']) not in federated}
-    power[coord] = _POWER_VALUE['TradingStation']
+    power = {str(s['hex']): _fed_power(player, s, state) for s in _fed_buildings(state, player)
+             if _structure_power(s) and str(s['hex']) not in federated}
+    power[coord] = _POWER_VALUE['TradingStation']+_gray_bonus(state, player, coord)
     need = _fed_threshold(player)
     return sum(power.values()) >= need and _fed_next(state, player, power, _fed_satellite_limit(state, player), 1)[0] >= need
 
@@ -8563,7 +8604,8 @@ def _fed_spare_power(state, player, hexes, satellites):
     """Power (up to the threshold) the next federation can hold once this one stands; what touches it can never be in another."""
     federated = {str(h) for h in (*(player.get('federated_hexes') or ()), *hexes, *satellites)}
     closed = federated | {str(n) for h in federated for n in _hex_neighbors(h)}
-    power = {str(s['hex']): _fed_power(player, s) for s in player['structures'] if _structure_power(s) and str(s['hex']) not in closed}
+    power = {str(s['hex']): _fed_power(player, s, state) for s in _fed_buildings(state, player)
+             if _structure_power(s) and str(s['hex']) not in closed}
     return _fed_next(state, {**player, 'federated_hexes': sorted(federated)}, power, FED_SITE_SATELLITES, 1)[0] if power else 0
 
 
@@ -8603,7 +8645,8 @@ def _fed_ts_spare(snapshot, live, once, buildings, satellites):
 def _two_federations(state, player):
     """Whether the buildings outside our federations hold two more within FED_SITE_SATELLITES satellites each."""
     federated = {str(h) for h in player.get('federated_hexes') or ()}
-    power = {str(s['hex']): _fed_power(player, s) for s in player['structures'] if _structure_power(s) and str(s['hex']) not in federated}
+    power = {str(s['hex']): _fed_power(player, s, state) for s in _fed_buildings(state, player)
+             if _structure_power(s) and str(s['hex']) not in federated}
     need = 2*_fed_threshold(player)
     return _federations_formed(player)+2 <= FED_PROGRESS_GOAL and sum(power.values()) >= need \
         and _fed_next(state, player, power, FED_SITE_SATELLITES, 2)[0] >= need
@@ -8904,6 +8947,14 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare(seed, **kwargs)
     _guide['pi_after_lab'] = True
     _wrap_rank('_pi_after_lab', pi_after_lab_scores)
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower(seed, **kwargs):
+    """Teacher factory: ..._tsspare_pilab + fed_engine_power (E531): federation power counts the Bescods institute's +1 on gray
+    planets and the Lost Planet mine, as the engine does. Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab(seed, **kwargs)
+    _guide['fed_engine_power'] = True
     return teacher
 
 

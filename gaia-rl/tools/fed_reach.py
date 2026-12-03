@@ -72,7 +72,8 @@ def _key(space, power, two_cap):
 
 
 def subsets(space, power, two_cap=None):
-    """[(satellites, power, hexes)] of every federation that can be made of the groups of touching buildings."""
+    """[(satellites, power, hexes)] of every federation that can be made of the groups of touching buildings.
+    two_cap: None, how many two-power buildings count, or (that, frozenset of hexes the cap does not apply to)."""
     key = _key(space, power, two_cap)
     if key in _subsets:
         return _subsets[key]
@@ -109,10 +110,10 @@ def subsets(space, power, two_cap=None):
         if satellites >= FAR:
             continue
         hexes = [h for g in range(k) if mask >> g & 1 for h in groups[g]]
-        values = [power[h] for h in hexes]
-        total = sum(values)
+        total = sum(power[h] for h in hexes)
         if two_cap is not None:
-            total -= 2*max(0, values.count(2)-two_cap)
+            cap, exempt = two_cap if isinstance(two_cap, tuple) else (two_cap, ())
+            total -= 2*max(0, sum(power[h] == 2 and h not in exempt for h in hexes)-cap)
         out.append((satellites, total, tuple(hexes)))
     if len(_subsets) > CACHE//4:
         _subsets.clear()
