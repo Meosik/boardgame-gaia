@@ -37,7 +37,8 @@ def main():
                 a = snap['candidates'][j]['action']
                 c = a.get('choice')
                 tile = isinstance(c, dict) and c.get('kind') == 'Standard'
-                if not (tile or a['type'] == 'PowerAction' or n == 0 or j == row['index']):
+                if not (tile or a['type'] in ('PowerAction', 'RebellionFreeTradingStation', 'TwilightFreeResearchLab', 'BurnPower')
+                        or a.get('kind') == 'BurnPower' or n == 0 or j == row['index']):
                     continue
                 name = f"tile {c['tile']} {c.get('advance_track')} {c.get('bonus_build_coord') or ''}" if tile else f"{a['type']} {a.get('id', '')} {a.get('coord') or ''}"
                 print(f"{n}{' PLAYED' if j == row['index'] else ''} {name} | {scores[j][0]:.2f}{' BLOCKED' if blocked(scores[j]) else ''} | {str(scores[j][1])[:420]}")
