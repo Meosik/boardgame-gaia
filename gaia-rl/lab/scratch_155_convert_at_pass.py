@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 os.environ.setdefault('GAIA_ENGINE_FIXES_2', '1')
 sys.path[:0] = [str(Path.home()/'projects/gaia-lab/gaia-rl/python'), str(ROOT/'baseline-teacher-20260917'), str(ROOT/'tools')]
-DEPTH = 3
+DEPTH = int(sys.argv[3]) if len(sys.argv) > 3 else 3  # third argument: most free actions on a route; a pass whose routes were cut there prints CUT
 
 
 def key(a):
@@ -50,9 +50,10 @@ def main():
         acts = [c['action'] for c in snap['candidates']]
         if seat is not None and 'ActionPhase' in str(st['phase']) and acts[row['index']]['type'] == 'Pass' and str(st['round']) in rounds:
             root_scores = rank(env, snap)
-            root = {key(a) for a in acts}
+            root = {key(a): blocked(root_scores[j]) for j, a in enumerate(acts)}  # a move blocked now counts when a route unblocks it
+            root_shut = sum(v for k, v in root.items() if json.loads(k)['type'] not in ('Pass', 'FreeAction'))
             root_open = sorted({name(a) for j, a in enumerate(acts) if a['type'] not in ('Pass', 'FreeAction') and not blocked(root_scores[j])})
-            found, seen, queue, nodes = {}, set(), [(env, snap, root_scores, [], '')], 0
+            found, seen, queue, nodes, cut = {}, set(), [(env, snap, root_scores, [], '')], 0, False
             while queue:
                 e, s, scores, path, shut = queue.pop(0)
                 nodes += 1
@@ -61,27 +62,28 @@ def main():
                     why = str(scores[j][1]).replace('conservation blocked: ', '')[:60] if blocked(scores[j]) else ''
                     if a['type'] == 'FreeAction':
                         if len(path) == DEPTH:
+                            cut = True
                             continue
                         f = e.fork(s['decision_id'], j)
                         t = json.loads(f.snapshot_json())
                         if t.get('player') != seat:
                             continue
                         # a route with no blocked conversion is kept apart from one with a blocked conversion
-                        mark = (key(t['state']['players'][seat]['resources']), bool(shut or why))
+                        mark = (key(t['state']['players'][seat]),bool(shut or why))
                         if mark in seen:
                             continue
                         seen.add(mark)
                         queue.append((f, t, rank(f, t), path+[short(a)], shut or why))
-                    elif path and a['type'] != 'Pass' and key(a) not in root:
+                    elif path and a['type'] != 'Pass' and (key(a) not in root or root[key(a)] and not why):
                         status = (2, shut) if shut else (1, why) if why else (0, '')
                         if name(a) not in found or status[0] < found[name(a)][0]:
-                            found[name(a)] = (*status, path)
+                            found[name(a)] = (*status, path+(['UNBLOCKED'] if key(a) in root else []))
             r = st['players'][seat]['resources']
             w = r['power']
             best = min((v[0] for v in found.values()), default=3)
             total[st['round'], 'root open' if root_open else 'root none', ('FREE', 'MOVE', 'CONV', 'nothing')[best]] += 1
             print(f"R{st['round']} {facs[seat]} o{r['ore']} c{r['credits']} k{r['knowledge']} q{r['qic']} p{w['bowl1']}/{w['bowl2']}/{w['bowl3']}"
-                  f" nodes {nodes} | open now {root_open}")
+                  f" nodes {nodes} {'CUT' if cut else 'all'} | open now {root_open} blocked now {root_shut}")
             for n, (k, why, path) in sorted(found.items(), key=lambda x: x[1][0]):
                 print('   ', ('FREE', 'MOVE', 'CONV')[k], n, path, why)
         env.step(row['decision_id'], row['index'])
