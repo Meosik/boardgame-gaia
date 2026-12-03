@@ -5484,6 +5484,9 @@ def install_task_dedup():
                 target_mine_slot(snapshot, scores, goals)
             if _guide.get('fed_seed'):
                 fed_seed_slot(snapshot, scores, goals)
+            _credit_root[0] = None
+            if _guide.get('credit_paths'):
+                credit_paths_slot(snapshot, scores, goals)
             kept = []
             for goal in goals:
                 if not _task_in(goal, kept):
@@ -5514,7 +5517,11 @@ def install_task_dedup():
                 return inner_interleave(items, family)
             result = inner_interleave(items, family)
             # Only search's roots call (all root-N); quick.py / source_paths.py pass other items through.
-            if _task_seen and items and all(str(getattr(g, 'name', '')).startswith('root-') for g in items):
+            roots = items and all(str(getattr(g, 'name', '')).startswith('root-') for g in items)
+            if roots and _credit_root[0] is not None:       # credit_paths: this root is compared first
+                result = sorted(result, key=lambda g: g.first != _credit_root[0])
+                _credit_root[0] = None
+            if _task_seen and roots:
                 seen = list(_task_seen)
                 _task_seen.clear()
                 kept = []
@@ -7469,6 +7476,84 @@ def fed_seed_slot(snapshot, scores, goals):
                  Goal(f"fed-seed@{snapshot['candidates'][index]['action']['coord']}", 'root', first=index))
 
 
+# credit_paths (E484-E485, research/strategy/resource-shortage-design.md; user 2026-12-03 「확장 들어오고 나서 돈을 대체할 수단이
+# 많아지긴 했지. 3파워 1/2광산 건설행동들」): Rebellion 3 power + 1 ore -> trading station (MJ01-05), Twilight 3 power + 2 ore ->
+# research lab (MJ01-07) build without credits.  When credits are short such a move outside our federations is compared, with the
+# 7-credit power action beside it.  Order and prices stay: the rollout judges.
+CREDIT_PATHS = {'RebellionFreeTradingStation': 'TradingStation', 'TwilightFreeResearchLab': 'ResearchLab'}
+
+
+def _credits_short_now(player, candidates, action):
+    """Does the normal upgrade of the same building fail for credits (stock only, no income)?  A trading station costs 3
+    credits beside an opponent and 6 alone; with the ore there, 3-5 credits and no such upgrade offered it is the 6."""
+    target, coord = CREDIT_PATHS[action['type']], str(action['coord'])
+    if any(_fed_up_target(c['action']) == (coord, target) and c['action'].get('type') == 'Upgrade' for c in candidates):
+        return False
+    _, _, ore, credits = UPGRADE_COST[target]
+    res = player['resources']
+    return res['credits'] < credits or (target == 'TradingStation' and res['credits'] < 6 and res['ore'] >= ore)
+
+
+def _credits_short_next(state, player):
+    """balance_scores' own test on the holdings now: next round's credits (stock + income) below next round's ore."""
+    from four_factions.value import production
+    if state['round'] >= 6:
+        return False
+    income, res = production(state, player, include_booster=False), player['resources']
+    return res['credits']+income[1] < res['ore']+income[0]
+
+
+def credit_paths_index(snapshot, scores):
+    """(ship, seven): the best ranked unblocked ship build outside our federations while credits are short - for that building
+    now, or for the next round - and the unblocked 7-credit power action beside it (None: not offered, or a BALANCE_SKIP
+    faction). (None, None) when no such ship build is offered."""
+    from current_actions.conservation import blocked
+    state, actor = snapshot['state'], snapshot.get('player')
+    if actor is None or not isinstance(state.get('phase'), dict) or 'ActionPhase' not in state['phase']:
+        return None, None
+    player, candidates = state['players'][actor], snapshot['candidates']
+    federated = {str(h) for h in player.get('federated_hexes') or []}
+    ships = [i for i, c in enumerate(candidates) if not blocked(scores[i]) and isinstance(c['action'], dict)
+             and c['action'].get('type') in CREDIT_PATHS and str(c['action']['coord']) not in federated]
+    if not ships:
+        return None, None
+    if not _credits_short_next(state, player):
+        ships = [i for i in ships if _credits_short_now(player, candidates, candidates[i]['action'])]
+        if not ships:
+            return None, None
+    seven = None
+    if 'credits' not in BALANCE_SKIP.get(player['faction'], ()):
+        seven = next((i for i, c in enumerate(candidates) if not blocked(scores[i]) and isinstance(c['action'], dict)
+                      and c['action'].get('type') == 'PowerAction' and c['action'].get('id') == BALANCE_POWER['credits']), None)
+    return max(ships, key=lambda i: (scores[i][0], -i)), seven
+
+
+_credit_root = [None]       # candidate index that leads search's roots list this decision (install_task_dedup)
+
+
+def credit_paths_slot(snapshot, scores, goals):
+    """Comparison places of the two moves: the ship build in front of search's goals list (place 2), the 7-credit action in
+    front of the roots (place 3). The current choice (place 1) needs none. A legal federation, target-mine or fed-seed keeps
+    place 2; the ship build then leads the roots and the 7-credit action gets no place of its own."""
+    from four_factions.preparation import Goal, best_index
+    ship, seven = credit_paths_index(snapshot, scores)
+    if ship is None:
+        return
+    current = best_index(scores, range(len(scores)))
+    if seven != current:
+        _credit_root[0] = seven
+    if ship == current:
+        return
+    first = goals[0].first if goals else None
+    if first == ship:
+        return
+    if first is not None and (snapshot['candidates'][first]['action'].get('type') == 'FormFederation'
+                              or goals[0].name.startswith(('target-mine@', 'fed-seed@'))):
+        _credit_root[0] = ship
+        return
+    goals.insert(0, Goal(f"credit-path@{snapshot['candidates'][ship]['action']['coord']}", 'root', first=ship))
+
+
 # form_tokens (user 2026-12-03 「가이아 포밍은 내 파워 토큰을 다 쓰면서 하는게 아니야. 최소 2 3개는 남겨야지」 · 「아니면 즉시
 # 포밍을 하던지」, E474): a formation that moves tokens to the Gaia area leaves at least FORM_TOKENS_LEFT in the bowls. Instant
 # formations (booster, TF Mars) move none and are free of it. 154: 4 of 8 left 0 or 1.
@@ -7761,6 +7846,14 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach(seed, **kwargs)
     _guide['form_tokens'] = True
     _wrap_rank('_form_tokens', form_tokens_scores)
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths(seed, **kwargs):
+    """Teacher factory: ..._fedreach_formtokens + credit_paths (E485): while credits are short, the Rebellion trading station /
+    Twilight research lab is compared with the 7-credit power action (credit_paths_slot). Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens(seed, **kwargs)
+    _guide['credit_paths'] = True
     return teacher
 
 
