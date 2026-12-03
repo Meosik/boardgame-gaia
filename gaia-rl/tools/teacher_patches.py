@@ -8258,6 +8258,23 @@ def ts_onward_scores(env, snapshot, scores):
     return _block_out(scores, out, 'ts_onward: a third trading station, or no ore for the research lab next round (IR01-03, SH3-04)')
 
 
+# pi_after_lab (user decision trail E525-E527, 2026-12-04): 157 Firaks built the round-1 institute without a lab and first used
+# its ability in round 3. The institute's ability takes a lab down, so without a lab it does nothing (BGGO1-S20: an institute
+# without a lab is pointless; SH04-S39: lab first). Only that upgrade is blocked, in round 1, while no research lab and no academy
+# stand; what is built instead is left to the usual comparison / PPO (user 2026-11-29, conflicts/weak-factions.md line 36).
+def pi_after_lab_scores(env, snapshot, scores):
+    state, actor = snapshot['state'], snapshot.get('player')
+    if (not _guide.get('pi_after_lab') or actor is None or not isinstance(state.get('phase'), dict) or 'ActionPhase' not in state['phase']
+            or state.get('round') != 1):
+        return scores
+    player = state['players'][actor]
+    if player['faction'] != 'Firaks' or {'ResearchLab', 'Academy'} & set(_structure_kinds(player).values()):
+        return scores
+    out = {i for i, c in enumerate(snapshot['candidates'])
+           if c['action'].get('type') == 'Upgrade' and (_fed_up_target(c['action']) or (None, None))[1] == 'PlanetaryInstitute'}
+    return _block_out(scores, out, 'pi_after_lab: no institute in round 1 before the research lab (BGGO1-S20, SH04-S39)')
+
+
 def fed_seed_slot(snapshot, scores, goals):
     """Put that move in front of search's goals list (in place), as target_mine_slot does; behind a target mine, and not at all
     when it is the current choice or a legal federation holds the place. Order only: the rollout judges."""
@@ -8843,6 +8860,15 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     satellites and leaves more for the next federation. Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo(seed, **kwargs)
     _guide['fed_ts_spare'] = True
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab(seed, **kwargs):
+    """Teacher factory: ..._tsonward_labtwo_tsspare + pi_after_lab (E528): Firaks build no institute in round 1 before a research lab
+    (BGGO1-S20, SH04-S39). Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare(seed, **kwargs)
+    _guide['pi_after_lab'] = True
+    _wrap_rank('_pi_after_lab', pi_after_lab_scores)
     return teacher
 
 

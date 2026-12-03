@@ -5060,6 +5060,44 @@ class FedSeedTests(unittest.TestCase):
             self.assertTrue(all(tp._guide[k] for k in ('ts_onward', 'fed_seed_cheap', 'burn_short', 'charge_tie', 'keep_two',
                                                        'start_spread', 'fed_ts_two')))
 
+    def pi_after_lab(self, rnd=1, on=True, faction='Firaks', kinds=None, **kw):
+        """Blocked candidates: [pass, 0,0 -> institute, 0,1 -> trading station, 6,0 -> institute as a dict]."""
+        from current_actions.conservation import blocked
+        acts = [self.PASS, {'type': 'Upgrade', 'coord': '0,0', 'to': 'PlanetaryInstitute'},
+                {'type': 'Upgrade', 'coord': '0,1', 'to': 'TradingStation'}, {'type': 'Upgrade', 'coord': '6,0', 'to': {'PlanetaryInstitute': None}}]
+        snap = self.snap(acts, round_=rnd, kinds=kinds, **kw)
+        snap['state']['players'][0].update(faction=faction)
+        with mock.patch.dict(tp._guide, {'pi_after_lab': on}):
+            out = tp.pi_after_lab_scores(None, snap, self.scores(len(acts)))
+        return [i for i, s in enumerate(out) if blocked(s)], out
+
+    def test_pi_after_lab_blocks_the_round_1_institute_without_a_lab(self):
+        blocked, out = self.pi_after_lab()
+        self.assertEqual(blocked, [1, 3])
+        self.assertEqual([out[0], out[2]], [(10.0, 'x'), (8.0, 'x')])
+
+    def test_pi_after_lab_open_with_a_lab_or_an_academy(self):
+        self.assertEqual(self.pi_after_lab(kinds={'0,1': 'ResearchLab'})[0], [])
+        self.assertEqual(self.pi_after_lab(kinds={'0,1': 'Academy'})[0], [])
+        self.assertEqual(self.pi_after_lab(kinds={'0,1': {'Academy': None}})[0], [])
+
+    def test_pi_after_lab_exceptions(self):
+        self.assertEqual(self.pi_after_lab(rnd=2)[0], [])
+        self.assertEqual(self.pi_after_lab(faction='Itars')[0], [])
+        blocked, out = self.pi_after_lab(on=False)
+        self.assertEqual(blocked, [])
+        self.assertEqual(out, self.scores(4))
+
+    def test_factory_sets_pi_after_lab(self):
+        name = next(n for n in dir(tp) if n.endswith('_tsonward_labtwo_tsspare'))
+        with mock.patch.dict(tp._guide), mock.patch.object(tp, name, return_value='teacher') as base, \
+                mock.patch.object(tp, '_wrap_rank') as wrap:
+            tp._guide.pop('pi_after_lab', None)
+            self.assertEqual(getattr(tp, name+'_pilab')(5, x=1), 'teacher')
+            base.assert_called_once_with(5, x=1)
+            wrap.assert_called_once_with('_pi_after_lab', tp.pi_after_lab_scores)
+            self.assertIs(tp._guide['pi_after_lab'], True)
+
     def test_lab_two(self):
         import strategy_teacher as st
         def player(pid, kinds):

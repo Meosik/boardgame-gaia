@@ -68,7 +68,7 @@ class FactoryTwiceTests(unittest.TestCase):
         self.check('_lf_ts_ships')
 
     def test_newest_stack(self):
-        self.check('_fednext_passalt_tsonward_labtwo_tsspare')
+        self.check('_fednext_passalt_tsonward_labtwo_tsspare_pilab')
 
 
 if __name__ == '__main__':
