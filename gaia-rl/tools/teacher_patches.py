@@ -3659,13 +3659,16 @@ def niche_tracks_scores(env, snapshot, scores):
 def guide_r1_charge3_lf_more_vm_lf_ts_ships_byfaction_guide(seed, **kwargs):
     """Teacher factory: ..._ships_byfaction plus GUIDE_FACTION_PARTS — track_steps, track_caps and
     building_limits from the faction guides, and track_set for the Lost Fleet factions (user 2026-10-19
-    "반영 안된거부터 처리해야지"). track_steps runs after track_set, so a round target wins over the priority."""
+    "반영 안된거부터 처리해야지"). track_steps runs after track_set, so a round target wins over the priority.
+    form_tokens is on here since 2026-12-03 (user 「켜」, E477)."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_byfaction(seed, **kwargs)
     _guide['faction_guide'] = True
     _wrap_rank('_track_steps', track_steps_scores)
     _wrap_rank('_building_limits', building_limits_scores)
     _wrap_rank('_gaia4_first', gaia4_first_scores)
     _wrap_rank('_track_first', track_first_scores)
+    _guide['form_tokens'] = True
+    _wrap_rank('_form_tokens', form_tokens_scores)
     install_opening_only()
     install_fixed_academy()
     _wrap_rank('_tile_prefs', tile_prefs_scores)
@@ -7459,6 +7462,7 @@ def fed_seed_slot(snapshot, scores, goals):
 # formations (booster, TF Mars) move none and are free of it. 154: 4 of 8 left 0 or 1.
 # Round 6 (user 2026-12-03 「6라운드는 가이아 포밍 하지마. 광산도 못짓는데」): a formation started then never completes (the
 # Gaia phase runs only when a new round starts), so no mine follows; every token formation is blocked, however many tokens remain.
+# On in ..._byfaction_guide and everything above it since E477.
 FORM_TOKENS_LEFT = 2
 FORM_TOKENS_COST = (0, 6, 6, 4, 3, 3)       # by Gaia track level (rulebook p.11; engine GAIA_POWER_COST)
 FORM_TOKENS_TYPES = frozenset({'GaiaFormation', 'RoundBoosterRangeGaiaFormation', 'TwilightRangeGaiaFormation',
@@ -7741,7 +7745,7 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
 
 def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens(seed, **kwargs):
     """Teacher factory: ..._fedseed_fedreach + form_tokens (user 2026-12-03, E474): no formation that leaves fewer than 2 power
-    tokens, none at all in round 6; instant formations stay open. Not in the base stack."""
+    tokens, none at all in round 6; instant formations stay open. The rule is in ..._byfaction_guide since E477; the name is kept."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach(seed, **kwargs)
     _guide['form_tokens'] = True
     _wrap_rank('_form_tokens', form_tokens_scores)

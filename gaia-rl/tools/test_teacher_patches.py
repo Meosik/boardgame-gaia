@@ -4669,6 +4669,17 @@ class FormTokensTests(unittest.TestCase):
         self.assertEqual(self.blocked(6, 1, on=False), [])
         self.assertEqual(self.blocked(6, 1, acts=self.ACTS[:1]), [])
 
+    def test_byfaction_guide_sets_form_tokens(self):
+        sentinel = object()
+        with mock.patch.dict(tp._guide), \
+                mock.patch.object(tp, 'guide_r1_charge3_lf_more_vm_lf_ts_ships_byfaction', return_value=sentinel), \
+                mock.patch.object(tp, '_wrap_rank') as wrap, mock.patch.object(tp, 'install_opening_only'), \
+                mock.patch.object(tp, 'install_fixed_academy'):
+            tp._guide.pop('form_tokens', None)
+            self.assertIs(tp.guide_r1_charge3_lf_more_vm_lf_ts_ships_byfaction_guide('seed'), sentinel)
+            self.assertIs(tp._guide['form_tokens'], True)
+            wrap.assert_any_call('_form_tokens', tp.form_tokens_scores)
+
 
 def tp_home(faction):
     """The ring planet with no terraforming step for `faction`."""
