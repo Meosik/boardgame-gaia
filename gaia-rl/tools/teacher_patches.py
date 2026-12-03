@@ -537,8 +537,8 @@ def _fed_power(player, structure):
 def _federations_formed(player):
     """Federation tokens held minus the ones not won by forming (terraforming level 5; Gleens institute)."""
     tokens = len(player.get('federation_tokens') or ()) + len(player.get('gray_federation_tokens') or ())
-    tokens -= int(player['research_tracks'].get('terraforming') == 5)
-    tokens -= int(player['faction'] == 'Gleens'
+    tokens -= int((player.get('research_tracks') or {}).get('terraforming') == 5)
+    tokens -= int(player.get('faction') == 'Gleens'
                   and any(_structure_kind(s) == 'PlanetaryInstitute' for s in player['structures']))
     return max(0, tokens)
 
@@ -638,7 +638,7 @@ def _fed_satellite_limit(state, player):
         return sum(power.get(k) or 0 for k in ('bowl1', 'bowl2', 'bowl3'))
     tokens = _power_tokens(player)
     gain = 2*(FED_TOKEN_OF_POWER in ((state.get('research_board') or {}).get('federation_tokens') or ()))
-    return max(0, min(tokens, tokens+gain-FED_TOKENS_LEFT))
+    return max(0, min(tokens, tokens+gain-_fed_tokens_left(player)))
 
 
 def _fed_reach(state, player, power):
@@ -653,17 +653,21 @@ def _fed_reach(state, player, power):
     return (*fed_reach.reach(points, limit, _fed_threshold(player)), limit)
 
 
-def _fed_next(state, player, power):
+def _fed_next(state, player, power, limit=None):
     """(power, satellites, limit) over all federations still to form (FED_PROGRESS_GOAL) of the buildings outside {hex: power}:
     the next one within the satellites we can pay, then the one after it from what is left (fed_reach.plan). A new federation
-    may not touch an old one (rulebook p.14), so the space next to ours is closed."""
+    may not touch an old one (rulebook p.14), so the space next to ours is closed. After the first federation the tokens are
+    spent and come back until the next one, so before round 6 at least FED_SITE_SATELLITES are planned with."""
     import fed_reach
     board = state['board']
     federated = {str(h) for h in player.get('federated_hexes') or ()}
     closed = federated | {str(n) for h in federated for n in _hex_neighbors(h)}
     closed |= {str(c) for c in (board.get('spaceship_tiles') or {}).values()}
     space = [h for h, c in board['hexes'].items() if not c.get('planet') and not c.get('structures') and h not in closed]
-    limit = _fed_satellite_limit(state, player)
+    if limit is None:
+        limit = _fed_satellite_limit(state, player)
+        if federated and (state.get('round') or 0) < FED_TOKENS_LAST_ROUND:
+            limit = max(limit, FED_SITE_SATELLITES)
     feds = fed_reach.plan(space, power, limit, _fed_threshold(player), max(0, FED_PROGRESS_GOAL-_federations_formed(player)),
                           FED_PLAN_TWO_POWER if _part(player, 'fed_plan') else None)
     return sum(f[0] for f in feds), sum(f[1] for f in feds), limit
@@ -6993,6 +6997,14 @@ def _prune_convs(state, player, candidates):
 # decision) stays when at most FED_TOKENS_ORE single conversions (engine forks) make one exist. Power action 7
 # (3 power → 2 tokens) and booster 2 (ore + 2 tokens) are ordinary candidates already.
 FED_TOKENS_LEFT = 2
+FED_TOKENS_LEFT_MORE = 3    # user 2026-12-03 「3개로 해」 (E494): while more federations are to come; 2 tokens lock the 3-power action
+
+
+def _fed_tokens_left(player):
+    """Tokens to hold after forming the next federation."""
+    return FED_TOKENS_LEFT_MORE if _federations_formed(player)+1 < FED_PROGRESS_GOAL else FED_TOKENS_LEFT
+
+
 FED_TOKENS_ORE = 2
 FED_TOKENS_LAST_ROUND = 6
 _fed_tokens_cache = {}
@@ -7026,26 +7038,33 @@ def _menu_fed_out(state, player, candidates):
 
 
 def _passing_feds(env, actor, last, state):
-    """(snapshot, indices of FormFederation candidates that leave FED_TOKENS_LEFT tokens after the engine applies them
+    """(snapshot, indices of FormFederation candidates that leave _fed_tokens_left tokens after the engine applies them
     and survive the menu filters; Codex debate 2026-12-01: a pruned federation is no way out of the block)."""
     snap = json.loads(env.snapshot_json())
     drop = _menu_fed_out(state, state['players'][actor], snap['candidates'])
+    left = _fed_tokens_left(state['players'][actor])
     ok = []
     for i, c in enumerate(snap['candidates']):
         if i in drop:
             continue
         if isinstance(c['action'], dict) and c['action'].get('type') == 'FormFederation':
             if last or _power_tokens(json.loads(env.preview_state_json(snap['decision_id'], i))['players'][actor]) \
-                    >= FED_TOKENS_LEFT:
+                    >= left:
                 ok.append(i)
     return snap, ok
 
 
 def _fed_tokens_out(state, actor, candidates):
-    """fed_tokens: (indices to block, OreToPower indices kept from the E368 conversion prune)."""
+    """fed_tokens: (indices to block, OreToPower indices kept from the E368 conversion prune). With fed_next also for the later
+    federations (E494), once the buildings outside make one with the tokens held plus FED_TOKENS_ORE."""
     player = state['players'][actor]
-    if not _guide.get('fed_tokens') or player.get('federated_hexes') \
-            or sum(_fed_power(player, s) for s in player['structures']) < _fed_threshold(player):
+    federated = {str(h) for h in player.get('federated_hexes') or ()}
+    if not _guide.get('fed_tokens') or (federated and not _guide.get('fed_next')):
+        return set(), set()
+    outside = {str(s['hex']): _fed_power(player, s) for s in player['structures'] if str(s.get('hex')) not in federated}
+    if sum(_fed_power(player, s) for s in player['structures'] if str(s.get('hex')) not in federated) < _fed_threshold(player):
+        return set(), set()
+    if federated and _fed_next(state, player, outside, _power_tokens(player)+FED_TOKENS_ORE)[0] < _fed_threshold(player):
         return set(), set()
     key = json.dumps(state, sort_keys=True, default=str)
     if key in _fed_tokens_cache:
@@ -7330,7 +7349,7 @@ def prune_indices(snapshot):
         mm, mo, um, uo = _fed_spread_out(state, player, candidates, pre)
         families['fed_spread_mine'] = (mm, mo)
         families['fed_spread_up'] = (um, uo)
-    if _guide.get('fed_gather'):
+    if _guide.get('fed_gather') and not _guide.get('fed_next'):     # fed_next measures satellites, not distance (fed_site_scores)
         pre = set()    # near mines must survive the filters above (fed_spread included), else nothing is dropped
         for members, out in families.values():
             if members - out:
@@ -7364,6 +7383,77 @@ def prune_scores(env, snapshot, scores):
     # was the unpruned one: flip-48 played a pruned federated lab (fed_up_cap debate 1/1). Keep it pruned too.
     remembered = _fed_scores.get(id(snapshot))
     if remembered is not None and len(remembered) == len(lifted):
+        _fed_scores[id(snapshot)] = [lifted[i] if i in out else s for i, s in enumerate(remembered)]
+    return lifted
+
+
+# fed_site (part of fed_next; user 2026-12-03 「근데 토큰수 남기는게 문제가 아니잖아」, E494): in lab 155 the buildings after the first
+# federation went where no second one could be made - Itars formed a planet 16 satellites from its other building with one
+# 1 satellite away on offer, and formations and mines beside the old federation were absorbed by it. fed_gather measures the
+# distance as the crow flies and neither it nor fed_spread looks at Gaia formations.
+FED_SITE_SATELLITES = 5     # user 2026-12-01 「파워 8개 정도 있는데 5개 정도 쓰면 적절」
+FED_SITE_FORM = frozenset({'GaiaFormation', 'RoundBoosterRangeGaiaFormation', 'TwilightRangeGaiaFormation', 'GleensGaiaFormation',
+                           'RoundBoosterImmediateGaiaFormation', 'TFMarsGaiaFormation'})
+
+
+def _fed_sites(state, actor):
+    """(closed, outside, satellites): the hexes of our federations and beside them; our buildings and planets under way outside;
+    {empty hex: satellites from the nearest of those up to and with this hex, not touching an old federation}."""
+    player, hexes = state['players'][actor], state['board']['hexes']
+    federated = {str(h) for h in player.get('federated_hexes') or ()}
+    closed = federated | {str(n) for h in federated for n in _hex_neighbors(h)}
+    ships = {str(c) for c in (state['board'].get('spaceship_tiles') or {}).values()}
+    outside = {str(s['hex']) for s in player['structures'] if str(s['hex']) not in federated and _structure_power(s)}
+    outside |= {c for c, cell in hexes.items() if (cell.get('planet') or {}).get('owner') == actor and c not in closed}
+    satellites, edge, step = {}, outside, 0
+    while edge:
+        step += 1
+        edge = {str(n) for h in edge for n in _hex_neighbors(h)} - closed - ships - outside - satellites.keys()
+        edge = {h for h in edge if h in hexes and not hexes[h].get('planet') and not hexes[h].get('structures')}
+        satellites.update(dict.fromkeys(edge, step))
+    return closed, outside, satellites
+
+
+def fed_site_scores(env, snapshot, scores):
+    """After our first federation, rounds 1-5, until the third: while a live place can be joined to our buildings outside with at
+    most FED_SITE_SATELLITES, the mines, formations and Lost Planet places that cannot - or that the old federation would
+    absorb - are blocked. Our own formed planets are never blocked; without a place that can be joined nothing is."""
+    from current_actions.conservation import blocked
+    from economy.teacher import BUILD_TYPES
+    state, actor = snapshot['state'], snapshot.get('player')
+    if actor is None or not _guide.get('fed_next') or not 1 <= (state.get('round') or 0) < FED_TOKENS_LAST_ROUND:
+        return scores
+    player = state['players'][actor]
+    if not player.get('federated_hexes') or player['faction'] in FED_TS_FIRST_EXCEPT \
+            or _federations_formed(player) >= FED_PROGRESS_GOAL:
+        return scores
+    places = {}
+    for i, c in enumerate(snapshot['candidates']):
+        a = c['action']
+        if isinstance(a, dict) and a.get('coord') and not blocked(scores[i]) \
+                and (a.get('type') in BUILD_TYPES or a.get('type') in FED_SITE_FORM or a.get('type') == 'PlaceLostPlanet'
+                     or (a.get('type') == 'PowerAction' and a.get('id') in (2, 6))):
+            places[i] = str(a['coord'])
+    if not places:
+        return scores
+    closed, outside, satellites = _fed_sites(state, actor)
+    in_federation = any(isinstance(t, dict) and t.get('condition') == 'StructuresInFederation'
+                        for t in state.get('final_scoring_tiles') or [])
+
+    def good(coord):
+        if coord in closed:
+            return False
+        near = [str(n) for n in _hex_neighbors(coord)]
+        return not outside or any(n in outside for n in near) \
+            or min((satellites.get(n, 99) for n in near), default=99) <= FED_SITE_SATELLITES
+    out = {i for i, coord in places.items() if not good(coord)
+           and ((state['board']['hexes'].get(coord) or {}).get('planet') or {}).get('owner') != actor
+           and not (in_federation and coord in closed)}
+    if not out or not any(good(coord) for coord in places.values()):
+        return scores
+    lifted = _block_out(scores, out, 'fed_site: no second federation from there (E494)')
+    remembered = _fed_scores.get(id(snapshot))          # as prune_scores: the federation / flip goals read this ranking
+    if lifted is not scores and remembered is not None and len(remembered) == len(lifted):
         _fed_scores[id(snapshot)] = [lifted[i] if i in out else s for i, s in enumerate(remembered)]
     return lifted
 
@@ -8143,6 +8233,7 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     the federation score plan all federations still to form, not only the first. Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths(seed, **kwargs)
     _guide['fed_next'] = True
+    _wrap_rank('_fed_site', fed_site_scores)
     return teacher
 
 

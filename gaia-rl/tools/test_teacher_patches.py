@@ -4534,6 +4534,11 @@ class FedSeedTests(unittest.TestCase):
             'fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst')
     PASS = {'type': 'Pass'}
 
+    def setUp(self):        # the amounts below are written for 2 tokens left; 3 while more federations come: FormTokensTests
+        patch = mock.patch.object(tp, 'FED_TOKENS_LEFT_MORE', 2)
+        patch.start()
+        self.addCleanup(patch.stop)
+
     def snap(self, actions, mines=('0,0', '0,1', '6,0'), kinds=None, tokens=2, **kw):
         snap = TargetMineTests.snapshot(actions, {}, mines=mines, faction='Firaks', **kw)
         player = snap['state']['players'][0]
@@ -4736,6 +4741,31 @@ class FedSeedTests(unittest.TestCase):
                 self.assertFalse(around & (set(own) - set(members)))    # no own building beside it left out
                 self.assertFalse(any(around & other for j, other in enumerate(parts) if j != k))
 
+    def test_fed_site_blocks_places_no_second_federation_comes_from(self):
+        # E494, lab 155 Itars row 130: formed 16 satellites away with a place 1 satellite away on offer.
+        from current_actions.conservation import blocked
+        form = lambda c: {'type': 'GaiaFormation', 'coord': c}
+        acts = [self.PASS, self.build('5,0'), form('-6,0'), form('0,1'), form('2,3')]
+
+        def run(acts, on=True, rnd=3, mines=('0,0', '3,0'), tokens=(1,), own=None):
+            snap = self.snap(acts, mines=mines, tokens=3)
+            snap['state']['round'] = rnd
+            player = snap['state']['players'][0]
+            player['federated_hexes'], player['federation_tokens'] = ['0,0'], list(tokens)
+            hexes = snap['state']['board']['hexes']
+            for a in acts:
+                if a.get('coord'):
+                    hexes[a['coord']] = {**hexes.get(a['coord'], {}), 'planet': {'planet_type': 'Transdim', 'owner': own}}
+            with mock.patch.dict(tp._guide, {'fed_next': on}):
+                return [i for i, s in enumerate(tp.fed_site_scores(None, snap, self.scores(len(acts)))) if blocked(s)]
+        self.assertEqual(run(acts), [2, 3])                     # out of reach behind the old federation; beside it
+        self.assertEqual(run(acts, on=False), [])
+        self.assertEqual(run(acts, rnd=6), [])                  # round 6 is free
+        self.assertEqual(run(acts, tokens=(1, 1, 1)), [])       # three formed
+        self.assertEqual(run([self.PASS, form('-6,0')]), [])    # no place that can be joined: nothing is blocked
+        self.assertEqual(run(acts, own=0), [])                  # our own formed planets
+        self.assertEqual(run(acts, mines=('0,0',)), [3])        # nothing outside yet: only what the old one absorbs
+
     def test_fed_next_seed_after_the_first_federation(self):
         acts = [self.PASS, self.build('1,0'), self.build('6,1'), self.build('0,3')]
         snap = self.snap(acts, mines=('0,0', '6,0'), tokens=3)
@@ -4773,6 +4803,11 @@ class FormTokensTests(unittest.TestCase):
         self.assertEqual(self.blocked(4, 5), [0, 3])
         self.assertEqual(self.blocked(7, 1, brainstone='Area2'), [])
         self.assertEqual(self.blocked(7, 1, brainstone='Gaia'), [0, 3])
+
+    def test_three_tokens_stay_while_more_federations_come(self):
+        player = lambda n: {'faction': 'Terrans', 'structures': [], 'research_tracks': {'terraforming': 0},
+                            'federation_tokens': [1]*n}
+        self.assertEqual([tp._fed_tokens_left(player(n)) for n in range(4)], [3, 3, 2, 2])
 
     def test_round_6_blocks_every_token_formation(self):
         self.assertEqual(self.blocked(9, 4, rnd=6), [0, 3])     # enough tokens, but it never completes
@@ -4878,6 +4913,11 @@ class PruneMineGaiaTests(unittest.TestCase):
 class FedTokensTests(unittest.TestCase):
     """fed_tokens (user 2026-12-01, cycle 151d): the engine is a fake — FormFederation is legal from `legal_at`
     tokens and places `sats` satellites, `reward` tokens come back with the federation token."""
+
+    def setUp(self):        # the amounts below are written for 2 tokens left; 3 while more federations come: FormTokensTests
+        patch = mock.patch.object(tp, 'FED_TOKENS_LEFT_MORE', 2)
+        patch.start()
+        self.addCleanup(patch.stop)
 
     class FakeEnv:
         def __init__(self, tokens, ore, legal_at, sats, reward=0, fed_sats=0, plain=False):
