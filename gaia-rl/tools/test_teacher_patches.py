@@ -5036,9 +5036,9 @@ class FedSeedTests(unittest.TestCase):
             self.assertEqual(score(None, has_lab, twilight), (65.0, 'why'))
             self.assertEqual(score(None, has_lab, station), (40.0, 'why'))
             self.assertEqual(score(None, has_lab, {'type': 'Pass'}), (40.0, 'why'))
-            no_lab = snap(['Mine', 'TradingStation'])
-            for action in (lab, twilight, station, {'type': 'Pass'}):
-                self.assertEqual(score(None, no_lab, action), (40.0, 'why'))
+            for kinds in (['Mine', 'TradingStation'], ['ResearchLab', 'ResearchLab']):      # the first lab and the third stay as they were
+                for action in (lab, twilight, station, {'type': 'Pass'}):
+                    self.assertEqual(score(None, snap(kinds), action), (40.0, 'why'))
 
     def test_lab_two_bases_are_those_of_the_old_score(self):
         import inspect

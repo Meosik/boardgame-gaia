@@ -7719,6 +7719,7 @@ def burn_short_scores(env, snapshot, scores):
 # lab_two (E521, user 2026-12-04 「일단 해봐」): old score of Xenos and Hadsch Hallas gives the first lab a base of 62 and every later one
 # 37 (strategy_teacher.py:124) whatever the ore, credits and idle stations; 157 Xenos R3-R5: the second lab was never compared and, rolled
 # out, beat the played move in 6 of 6; the ranking also plays the rollouts, so the switch changes both what is compared and how comparisons go on.
+# Only the second lab (one standing): with every later lab at 62 the round-5 rollouts went on to three labs and lost value (E522).
 LAB_FIRST_BASE, LAB_LATER_BASE = 62, 37
 
 
@@ -7733,7 +7734,7 @@ def install_lab_two():
         is_lab = action['type'] == 'TwilightFreeResearchLab' or (action['type'] == 'Upgrade' and st.kind(action.get('to')) == 'ResearchLab')
         if is_lab:
             me = next(p for p in snapshot['state']['players'] if p['player_id'] == snapshot['player'])
-            if any(st.kind(x['kind']) == 'ResearchLab' for x in me['structures']):
+            if sum(st.kind(x['kind']) == 'ResearchLab' for x in me['structures']) == 1:
                 return (got[0] + LAB_FIRST_BASE - LAB_LATER_BASE, *got[1:])
         return got
     score._lab_two = True
