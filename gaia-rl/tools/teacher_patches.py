@@ -3308,8 +3308,20 @@ def track_first_scores(env, snapshot, scores):
     for i, a in enumerate(act):
         if 'tech_tile_choice' in a:
             groups.setdefault(json.dumps({**a, 'tech_tile_choice': None}, sort_keys=True), []).append(i)
+    # first_open (E528): at 157 Firaks row22 the pruning tables had blocked exactly the Economy variants, and this ban then blocked
+    # every other variant, so all 28 research-lab candidates were gone. With the flag a wanted variant counts only when it is
+    # still open (not blocked in scores, not in prune_indices); a group with none left is not banned.
+    pruned = None
     for group in groups.values():
-        if any(_tile_track(state, act[i].get('tech_tile_choice')) in wanted for i in group):
+        on_target = [i for i in group if _tile_track(state, act[i].get('tech_tile_choice')) in wanted]
+        if on_target and _guide.get('first_open'):
+            from current_actions.conservation import blocked
+            on_target = [i for i in on_target if not blocked(scores[i])]
+            if on_target:
+                if pruned is None:
+                    pruned = prune_indices(snapshot)
+                on_target = [i for i in on_target if i not in pruned]
+        if on_target:
             out |= {i for i in group if _tile_track(state, act[i].get('tech_tile_choice')) not in wanted}
     faction = state['players'][actor]['faction']
     return _block_out(scores, out, f'{faction} round target {"/".join(sorted(wanted))} first (track_first)')
@@ -5908,6 +5920,8 @@ def install_task_dedup():
                 credit_paths_slot(snapshot, scores, goals)
             if _guide.get('fed_next'):
                 fed_refill_slot(snapshot, scores, goals)
+            if _guide.get('firaks_twilight'):   # last, so that it ends in front
+                firaks_twilight_slot(snapshot, scores, goals)
             kept = []
             for goal in goals:
                 if not _task_in(goal, kept):
@@ -8289,6 +8303,27 @@ def fed_seed_slot(snapshot, scores, goals):
                  Goal(f"fed-seed@{snapshot['candidates'][index]['action']['coord']}", 'root', first=index))
 
 
+def firaks_twilight_slot(snapshot, scores, goals):
+    """E527-E528 (SH04-S38, MJ01-21: the Twilight lab action, 3 power + 2 ore, fits the Firaks downgrade cycle): in round 1,
+    before a research lab or academy, a Firaks with a trading station gets entering Twilight in front of search's goals, so that
+    it takes one of the four comparisons. Order only: the rollout judges."""
+    from current_actions.conservation import blocked
+    from four_factions.preparation import Goal, best_index
+    state, actor = snapshot['state'], snapshot.get('player')
+    if (not _guide.get('firaks_twilight') or actor is None or not isinstance(state.get('phase'), dict)
+            or 'ActionPhase' not in state['phase'] or state.get('round') != 1):
+        return
+    player = state['players'][actor]
+    kinds = set(_structure_kinds(player).values())
+    if player['faction'] != 'Firaks' or {'ResearchLab', 'Academy'} & kinds or 'TradingStation' not in kinds:
+        return
+    index = next((i for i, c in enumerate(snapshot['candidates'])
+                  if c['action'] == {'type': 'ExploreSpaceship', 'ship': 'Twilight'} and not blocked(scores[i])), None)
+    if index is None or index == best_index(scores, range(len(scores))):
+        return
+    goals.insert(0, Goal('firaks-twilight', 'root', first=index))
+
+
 # credit_paths (E484-E485, research/strategy/resource-shortage-design.md; user 2026-12-03 「확장 들어오고 나서 돈을 대체할 수단이
 # 많아지긴 했지. 3파워 1/2광산 건설행동들」): Rebellion 3 power + 1 ore -> trading station (MJ01-05), Twilight 3 power + 2 ore ->
 # research lab (MJ01-07) build without credits.  When credits are short such a move outside our federations is compared, with the
@@ -8869,6 +8904,15 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare(seed, **kwargs)
     _guide['pi_after_lab'] = True
     _wrap_rank('_pi_after_lab', pi_after_lab_scores)
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_firstopen_twilight(seed, **kwargs):
+    """Teacher factory: ..._tsspare_pilab + first_open + firaks_twilight (E529): the track-first ban does not count tiles the
+    pruning blocks; entering Twilight gets one comparison for Firaks in round 1 before a lab. Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab(seed, **kwargs)
+    _guide['first_open'] = True
+    _guide['firaks_twilight'] = True
     return teacher
 
 

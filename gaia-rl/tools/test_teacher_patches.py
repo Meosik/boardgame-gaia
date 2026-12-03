@@ -2322,6 +2322,31 @@ class OpeningBudgetTests(unittest.TestCase):
         player['faction'] = 'Terrans'
         self.assertIs(tp.track_first_scores(None, snapshot, scores), scores)       # no round target
 
+    def test_track_first_first_open_does_not_count_pruned_or_blocked_tiles(self):
+        from current_actions.conservation import BLOCKED, PREFIX, blocked
+        tp._guide.update(byfaction=True, faction_guide=True)
+        player = {'faction': 'Gleens', 'research_tracks': {'navigation': 1}, 'structures': []}
+        state = {'round': 1, 'phase': {'ActionPhase': {}}, 'players': [player]}
+        tile = lambda track: {'kind': 'Standard', 'tile': 7, 'advance_track': track, 'bonus_build_coord': None}
+        actions = [{'type': 'Upgrade', 'coord': '0,0', 'to': 'ResearchLab', 'tech_tile_choice': tile('Economy')},
+                   {'type': 'Upgrade', 'coord': '0,0', 'to': 'ResearchLab', 'tech_tile_choice': tile('Navigation')},
+                   {'type': 'Build', 'coord': '2,0'}]
+        snapshot = {'player': 0, 'state': state, 'candidates': [{'action': a} for a in actions]}
+        scores = [(8.0, 'te'), (2.0, 'tn'), (5.0, 'm')]
+
+        def run(flag, pruned, scores=scores):
+            with mock.patch.dict(tp._guide, {'first_open': flag}), \
+                    mock.patch.object(tp, 'prune_indices', return_value=pruned) as prune:
+                lifted = tp.track_first_scores(None, snapshot, scores)
+            return [blocked(s) for s in lifted], prune
+        self.assertEqual(run(True, {1})[0], [False, False, False])                  # the wanted tile is pruned: group open
+        self.assertEqual(run(True, set())[0], [True, False, False])                 # open: ban as before
+        shut = [(8.0, 'te'), (BLOCKED, PREFIX+'x'), (5.0, 'm')]
+        self.assertEqual(run(True, set(), shut)[0], [False, True, False])           # already blocked in scores: open
+        flags, prune = run(False, {1})
+        self.assertEqual(flags, [True, False, False])                               # flag off: as before
+        prune.assert_not_called()
+
     def test_gaia4_first_direct_research_stays_when_building_is_short(self):
         # Codex debate 2/2: lab held, Gaia 2, 8 knowledge, no ore or credits — research to 4 directly is affordable
         # even though the academy-tile route is not.
@@ -4705,6 +4730,45 @@ class FedSeedTests(unittest.TestCase):
         behind = [mine, plan]
         tp.fed_seed_slot(snap, self.scores(3), behind)
         self.assertEqual([g.name for g in behind], ['target-mine@9,9', 'fed-seed@2,0', 'colony@9,9'])
+
+    def test_firaks_twilight_slot_goes_first_and_only_under_its_conditions(self):
+        from current_actions.conservation import BLOCKED, PREFIX
+        from four_factions.preparation import Goal
+        twilight = {'type': 'ExploreSpaceship', 'ship': 'Twilight'}
+        actions = [self.PASS, self.build('2,0'), twilight]
+        plan = Goal('colony@9,9', 'colony', '9,9')
+
+        def snap(faction='Firaks', round_=1, kinds=('TradingStation',), acts=actions):
+            return {'player': 0, 'candidates': [{'action': a} for a in acts],
+                    'state': {'round': round_, 'phase': {'ActionPhase': {}},
+                              'players': [{'faction': faction,
+                                           'structures': [{'hex': f'{n},0', 'kind': k} for n, k in enumerate(kinds)]}]}}
+
+        def run(snapshot, scores=None, flag=True):
+            goals = [plan]
+            with mock.patch.dict(tp._guide, {'firaks_twilight': flag}):
+                tp.firaks_twilight_slot(snapshot, scores or self.scores(len(snapshot['candidates'])), goals)
+            return goals
+        self.assertEqual(run(snap()), [Goal('firaks-twilight', 'root', first=2), plan])
+        self.assertEqual(run(snap(), flag=False), [plan])
+        self.assertEqual(run(snap(round_=2)), [plan])
+        self.assertEqual(run(snap(faction='Gleens')), [plan])
+        self.assertEqual(run(snap(kinds=('TradingStation', 'ResearchLab'))), [plan])
+        self.assertEqual(run(snap(kinds=('Academy', 'TradingStation'))), [plan])
+        self.assertEqual(run(snap(kinds=('Mine',))), [plan])
+        self.assertEqual(run(snap(), [(3.0, 'x'), (2.0, 'x'), (BLOCKED, PREFIX+'x')]), [plan])     # blocked
+        self.assertEqual(run(snap(acts=actions[:2])), [plan])                                       # absent
+        self.assertEqual(run(snap(), [(1.0, 'x'), (2.0, 'x'), (9.0, 'x')]), [plan])                # the current choice
+
+    def test_factory_sets_first_open_and_firaks_twilight(self):
+        name = next(n for n in dir(tp) if n.endswith('_tsspare_pilab'))
+        with mock.patch.dict(tp._guide), mock.patch.object(tp, name, return_value='teacher') as base:
+            tp._guide.pop('first_open', None)
+            tp._guide.pop('firaks_twilight', None)
+            self.assertEqual(getattr(tp, name+'_firstopen_twilight')(5, x=1), 'teacher')
+            base.assert_called_once_with(5, x=1)
+            self.assertIs(tp._guide['first_open'], True)
+            self.assertIs(tp._guide['firaks_twilight'], True)
 
     def test_comparison_order_on_and_off(self):
         import four_factions.preparation as p
