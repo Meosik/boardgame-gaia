@@ -8041,12 +8041,15 @@ def credit_paths_slot(snapshot, scores, goals):
 # started with a pass (the same one again, or another booster) and another move was open, e.g. round 5 with 13-14 ore left.
 # Then the best move that is neither a pass nor a conversion takes the roots' first place. Order only: the rollout still decides.
 PASS_ALT_HELD = 1000        # the holds (gaia_asteroid_hold …) push a move this far below every other one: not brought back here
+PASS_ALT_FUNDING = frozenset({'FreeAction', 'PowerAction', 'AcademyQicAction', 'TechTileSpecialAction'})   # preparation.select_goal
 _pass_alt = [None]          # (snapshot, scores, goals, pairs) of the search being built, for the roots list that follows
 
 
 def pass_alt_roots(roots, snapshot, scores, goals, paired):
-    """search's roots list with the best other move in front when no comparison of the budget is known to start with a move
-    other than a pass. A plan that only reaches its funding move by trial (select_goal) counts as the current choice."""
+    """search's roots list with the best other move in front when every comparison of the budget starts with a pass. A plan that
+    cannot start now starts with the current choice unless select_goal finds it a funding move by trial: while a move of those
+    types is open its first move is not known here, and nothing changes (debate 1/1). Nor in round 1, where the opening plans
+    choose their own first move."""
     from current_actions.conservation import blocked
     import budget_teacher
     import four_factions.preparation as p
@@ -8054,18 +8057,21 @@ def pass_alt_roots(roots, snapshot, scores, goals, paired):
     state, actor = snapshot['state'], snapshot.get('player')
     current = p.best_index(scores, range(len(scores)))
     if (actor is None or not isinstance(state.get('phase'), dict) or 'ActionPhase' not in state['phase'] or not roots
-            or actions[current]['type'] != 'Pass' or actions[roots[0].first]['type'] != 'Pass'):
+            or (state.get('round') or 0) <= 1 or actions[current]['type'] != 'Pass' or actions[roots[0].first]['type'] != 'Pass'):
         return roots
+    funding = next((i for i, a in enumerate(actions) if a['type'] in PASS_ALT_FUNDING and not blocked(scores[i])), None)
 
-    def first(goal):
+    def first(goal):        # the candidate it starts with; a funding move stands for "not known"
         if goal.first is not None:
             return goal.first
         if p.achieved(snapshot, actor, goal) or not p.viable(snapshot, actor, goal):
             return current
         wanted = p.predicate_for(snapshot, goal)
         direct = p.best_index(scores, [i for i, a in enumerate(actions) if wanted(a)])
-        return current if direct is None else direct
-    order = [items[i] for i in range(max(len(goals), len(roots), len(paired))) for items in (goals, roots, paired) if i < len(items)]
+        if direct is not None:
+            return direct
+        return current if funding is None or goal.family in ('current', 'root') else funding
+    order =[items[i] for i in range(max(len(goals), len(roots), len(paired))) for items in (goals, roots, paired) if i < len(items)]
     if any(actions[first(goal)]['type'] != 'Pass' for goal in order[:(budget_teacher._installed or 4)-1]):
         return roots
     others = [g for g in roots if actions[g.first]['type'] not in ('Pass', 'FreeAction') and not blocked(scores[g.first])

@@ -4850,7 +4850,7 @@ class FedSeedTests(unittest.TestCase):
         self.assertEqual(run([Goal('federation-2', 'root', first=2)]), (['federation-2'], 1))
 
     # pass_alt (E501): candidates 0 · 1 = passes, 2 = conversion, 3 = mine 2,0, 4 = mine 3,3
-    def pass_alt(self, values=(0.0, -1.0, -2.0, -9.0, -7.0), goals=(), paired=(), shut=(), on=True):
+    def pass_alt(self, values=(0.0, -1.0, -2.0, -9.0, -7.0), goals=(), paired=(), shut=(), on=True, rnd=3):
         import four_factions.preparation as p
         from current_actions.conservation import BLOCKED, PREFIX
         for name in ('goals_for', 'interleave_families', 'scoring_pairs'):
@@ -4858,6 +4858,7 @@ class FedSeedTests(unittest.TestCase):
         acts = [{'type': 'Pass', 'booster_id': 1}, {'type': 'Pass', 'booster_id': 2},
                 {'type': 'FreeAction', 'kind': 'OreToCredit', 'count': 1}, self.build('2,0'), self.build('3,3')]
         snap = self.snap(acts)
+        snap['state']['round'] = rnd
         scores = [(BLOCKED, PREFIX+'x') if i in shut else (v, 'x') for i, v in enumerate(values)]
         p.goals_for = lambda snapshot, **kw: []
         p.scoring_pairs = lambda snapshot, scores, goals: list(paired)
@@ -4892,9 +4893,13 @@ class FedSeedTests(unittest.TestCase):
         with mock.patch.object(p, 'achieved', return_value=False), mock.patch.object(p, 'viable', return_value=True):
             with mock.patch.object(p, 'predicate_for', return_value=lambda a: a.get('coord') == '2,0'):
                 self.assertEqual(self.pass_alt(goals=[plan])[0], 1)                             # the plan builds it now
-                self.assertEqual(self.pass_alt(goals=[plan], shut=(3,))[0], 4)                  # blocked: the plan starts with the pass
+                self.assertEqual(self.pass_alt(goals=[plan], shut=(2, 3))[0], 4)                # blocked: the plan starts with the pass
             with mock.patch.object(p, 'predicate_for', return_value=lambda a: False):
-                self.assertEqual(self.pass_alt(goals=[plan])[0], 4)
+                self.assertEqual(self.pass_alt(goals=[plan], shut=(2,))[0], 4)
+                self.assertEqual(self.pass_alt(goals=[plan])[0], 1)                             # may start with the conversion: not known
+        with mock.patch.object(p, 'viable', return_value=False):
+            self.assertEqual(self.pass_alt(goals=[plan])[0], 4)                                 # given up: the pass, conversion or not
+        self.assertEqual(self.pass_alt(rnd=1)[0], 1)                                            # opening plans choose their own first move
 
     def test_factory_sets_pass_alt(self):
         name = next(n for n in dir(tp) if n.endswith('_creditpaths_fednext'))
