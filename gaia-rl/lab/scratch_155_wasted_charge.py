@@ -41,6 +41,12 @@ for i, line in enumerate(gzip.open(game/'decisions.jsonl.gz', 'rt')):
         w = p['resources']['power']
         print(f"R{last} start bowls {w['bowl1']}/{w['bowl2']}/{w['bowl3']} production without booster {[round(x, 1) for x in production(st, p, include_booster=False)]} booster {p['booster']}")
     a = row['chosen']['action']
+    b, c = p['resources']['power'], q['resources']['power']
+    if st['round'] >= 2 and b != c:  # every change of our bowls, whatever the source (income, booster, own action, leech)
+        print(f"  {i} R{st['round']}->{after['round']} {facs[row['seat']]} bowls {b['bowl1']}/{b['bowl2']}/{b['bowl3']} gaia {b.get('gaia')} -> "
+              f"{c['bowl1']}/{c['bowl2']}/{c['bowl3']} gaia {c.get('gaia')} {json.dumps(a)[:110]}")
+    if after['round'] != st['round']:  # income is paid in this step with the booster just taken
+        print(f"  income R{after['round']} with booster {q['booster']}: {[round(x, 1) for x in production(after, q)]}")
     if p['federated_hexes'] and row['seat'] != me and st['round'] >= 3:
         old = {(str(s['hex']), str(s['kind'])) for s in st['players'][row['seat']]['structures']}
         new = [s for s in after['players'][row['seat']]['structures'] if (str(s['hex']), str(s['kind'])) not in old]
