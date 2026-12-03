@@ -4507,6 +4507,48 @@ class FedTsFirstTests(unittest.TestCase):
         self.assertEqual(self.two(small, rnd=6), (None, 0))
         self.assertEqual(self.two(small, on=False), (None, 0))
 
+    def spare(self, after, held, rnd=4, on=True, tokens=()):
+        """Index picked when the upgrade gives `after`; held = {satellites: power the next federation holds outside}."""
+        snap = self.snapshot()
+        snap['state']['round'] = rnd
+        snap['state']['players'][0]['federation_tokens'] = list(tokens)
+        sub = {'player': 0, 'candidates': after, 'state': {'players': [{**snap['state']['players'][0], 'resources': {'ore': 1, 'credits': 7}}]}}
+        tp._fed_ts_memo.clear()
+        with mock.patch.dict(tp._guide, {'fed_ts_spare': on, 'fed_ts_two': False}), mock.patch.object(tp, '_after_upgrade', return_value=sub), \
+                mock.patch.object(tp, '_fed_spare_power', side_effect=lambda state, player, hexes, satellites: held[len(satellites)]):
+            return tp.fed_ts_first_index(object(), snap, [(9.0, 'fed'), (1.0, 'pass'), (5.0, 'r'), (2.0, 'up')])
+
+    def test_fewer_satellites_and_more_left_outside(self):
+        same = [self.fed(self.HEXES, 2)]                               # as many buildings, 2 satellites instead of 4 (157 Firaks)
+        self.assertEqual(self.spare(same, {4: 1, 2: 3}), 3)
+        self.assertIsNone(self.spare(same, {4: 3, 2: 3}))              # nothing more left for the next one
+        self.assertIsNone(self.spare([self.fed(self.HEXES, 4)], {4: 1}))
+        self.assertIsNone(self.spare([self.fed((*self.HEXES, '7,0'), 2)], {4: 1, 2: 3}))    # one building more
+        self.assertIsNone(self.spare(same, {4: 1, 2: 3}, rnd=6))
+        self.assertIsNone(self.spare(same, {4: 1, 2: 3}, on=False))
+        self.assertIsNone(self.spare(same, {4: 1, 2: 3}, tokens=(1, 2)))                    # this is the third
+        self.prune.return_value = {0}
+        self.assertIsNone(self.spare(same, {4: 1, 2: 3}))
+
+    def test_spare_power_leaves_out_what_touches_the_federation(self):
+        board = {'hexes': {f'{q},0': {} for q in range(9)}}
+        player = {'faction': 'Firaks', 'structures': [{'hex': h, 'kind': 'TradingStation'} for h in ('0,0', '1,0', '3,0', '5,0')]}
+        seen = []
+        with mock.patch.object(tp, '_fed_next', side_effect=lambda *a: seen.append(a) or (4, 1, 5)):
+            self.assertEqual(tp._fed_spare_power({'board': board}, player, ['0,0'], []), 4)
+            self.assertEqual(tp._fed_spare_power({'board': board}, player, ['0,0', '3,0'], ['4,0']), 0)
+        self.assertEqual(len(seen), 1)
+        self.assertEqual(seen[0][2:], ({'3,0': 2, '5,0': 2}, tp.FED_SITE_SATELLITES, 1))
+        self.assertEqual(seen[0][1]['federated_hexes'], ['0,0'])
+
+    def test_factory_sets_fed_ts_spare(self):
+        name = next(n for n in dir(tp) if n.endswith('_tsonward_labtwo'))
+        with mock.patch.dict(tp._guide), mock.patch.object(tp, name, return_value='teacher') as base:
+            tp._guide.pop('fed_ts_spare', None)
+            self.assertEqual(getattr(tp, name+'_tsspare')(5, x=1), 'teacher')
+            base.assert_called_once_with(5, x=1)
+            self.assertIs(tp._guide['fed_ts_spare'], True)
+
     def test_a_federation_the_pruning_drops_does_not_count(self):
         self.prune.return_value = {0}
         scores, out, _ = self.run_rule(self.snapshot(), [self.fed(self.HEXES[:3], 2)])

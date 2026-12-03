@@ -8500,6 +8500,54 @@ def _fed_ts_two(once, members, satellites, buildings, better_feds):
     return best
 
 
+# fed_ts_spare (user 2026-12-04 「추천 대로 해봐」, E523-E524): 157 Firaks round 4 joined its institute to a trading station far away with 6
+# satellites; a trading station first made a federation of as many buildings with 2, and the far one stayed outside for the next. The
+# rule above asks for fewer buildings and did not see it. With the switch as many buildings will do when the satellites get fewer and the
+# buildings outside hold more of the next federation's power (joined with at most FED_SITE_SATELLITES, as fed_site). Rounds 1-5.
+FED_SPARE_MOST = 20         # building sets looked at per position, fewest satellites first
+
+
+def _fed_spare_power(state, player, hexes, satellites):
+    """Power (up to the threshold) the next federation can hold once this one stands; what touches it can never be in another."""
+    federated = {str(h) for h in (*(player.get('federated_hexes') or ()), *hexes, *satellites)}
+    closed = federated | {str(n) for h in federated for n in _hex_neighbors(h)}
+    power = {str(s['hex']): _fed_power(player, s) for s in player['structures'] if _structure_power(s) and str(s['hex']) not in closed}
+    return _fed_next(state, {**player, 'federated_hexes': sorted(federated)}, power, FED_SITE_SATELLITES, 1)[0] if power else 0
+
+
+def _fed_ts_spare(snapshot, live, once, buildings, satellites):
+    """Best (-power held outside, satellites, -credits, (coord, type) of the upgrade), or None; `live` = the federations open now."""
+    actor = snapshot['player']
+    if _federations_formed(snapshot['state']['players'][actor])+1 >= FED_PROGRESS_GOAL:
+        return None
+
+    def most(snap, indices):
+        """(power held outside, -satellites) of the best of these federations."""
+        sets = {}
+        for i in indices:
+            a = snap['candidates'][i]['action']
+            key = frozenset(map(str, a['hexes']))
+            if key not in sets or len(a['satellite_hexes']) < len(sets[key]):
+                sets[key] = a['satellite_hexes']
+        few = sorted(sets.items(), key=lambda x: (len(x[1]), sorted(x[0])))[:FED_SPARE_MOST]
+        return max(((_fed_spare_power(snap['state'], snap['state']['players'][actor], h, s), -len(s)) for h, s in few), default=None)
+    best, held = None, None
+    for name, sub in once.items():
+        shapes = _fed_shapes(sub)
+        out = _menu_fed_out(snapshot['state'], sub['state']['players'][actor], sub['candidates']) if shapes else ()
+        fits = [i for i, f in shapes.items() if i not in out and f[0] <= buildings and f[1] < satellites]
+        if not fits:
+            continue
+        if held is None:
+            held = most(snapshot, [i for i, f in live.items() if f[0] == buildings])[0]
+        power, less = most(sub, fits)
+        if power > held:
+            key = (-power, -less, -sub['state']['players'][actor]['resources']['credits'], name)
+            if best is None or key < best:
+                best = key
+    return best
+
+
 def _two_federations(state, player):
     """Whether the buildings outside our federations hold two more within FED_SITE_SATELLITES satellites each."""
     federated = {str(h) for h in player.get('federated_hexes') or ()}
@@ -8535,7 +8583,7 @@ def fed_ts_first_index(env, snapshot, scores):
     if not upgrades or not mines:
         return None
     # The whole state, opponents and board included: they decide which links and tokens are open (debate 1/1).
-    memo = hashlib.sha1(json.dumps([actor, least, sorted(upgrades), bool(_guide.get('fed_ts_two')), state],
+    memo = hashlib.sha1(json.dumps([actor, least, sorted(upgrades), bool(_guide.get('fed_ts_two')), bool(_guide.get('fed_ts_spare')), state],
                                    sort_keys=True, default=str).encode()).digest()
     if memo in _fed_ts_memo:
         return upgrades.get(_fed_ts_memo[memo])
@@ -8561,6 +8609,8 @@ def fed_ts_first_index(env, snapshot, scores):
                 best = key
     if best is None and _guide.get('fed_ts_two') and (state.get('round') or 0) < FED_TOKENS_LAST_ROUND:
         best = _fed_ts_two(once, members, satellites, buildings, better_feds)
+    if best is None and _guide.get('fed_ts_spare') and (state.get('round') or 0) < FED_TOKENS_LAST_ROUND:
+        best = _fed_ts_spare(snapshot, now, once, buildings, satellites)
     if len(_fed_ts_memo) > 5000:
         _fed_ts_memo.clear()
     _fed_ts_memo[memo] = None if best is None else best[-1]
@@ -8785,6 +8835,14 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     """Teacher factory: ..._passalt_tsonward + lab_two (E521): a second research lab of Xenos / Hadsch Hallas is ranked from the first lab's base. Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward(seed, **kwargs)
     install_lab_two()
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare(seed, **kwargs):
+    """Teacher factory: ..._tsonward_labtwo + fed_ts_spare (E524): a trading station before the declaration also when it only saves
+    satellites and leaves more for the next federation. Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo(seed, **kwargs)
+    _guide['fed_ts_spare'] = True
     return teacher
 
 
