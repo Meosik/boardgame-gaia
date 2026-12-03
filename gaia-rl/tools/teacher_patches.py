@@ -3585,6 +3585,28 @@ def academy_target(faction):
     return FIXED_ACADEMY.get(faction, fixed.TARGETS.get(faction))
 
 
+def academy_former_index(snapshot, scores):
+    """The BalTaks former -> QIC conversion when it is the next payment of the round-1 academy, else None. The coach counts
+    formers as ore when it asks whether the academy can be paid, but never lets the conversion through (it adds neither ore
+    nor credits), so the route broke off half paid (lab 155 rows 32-35, E491). Last in the order: lab built, credits there,
+    QIC spent, ore still missing, and the academy payable this round."""
+    import bgg_openings.fixed as fixed
+    from current_actions.conservation import blocked
+    state, actor = snapshot['state'], snapshot['player']
+    player = state['players'][actor]
+    res = player['resources']
+    lab = next((s['hex'] for s in player.get('structures', ()) if _structure_kind(s) == 'ResearchLab'), None)
+    if lab is None or res.get('qic', 0) or any(_structure_kind(s) == 'Academy' for s in player['structures']):
+        return None
+    chain = fixed.chain_need(snapshot, lab, academy_target(player['faction']))
+    need = chain['next']
+    if (res['ore'] >= need.get('ore', 0) or res['credits'] < need.get('credits', 0)
+            or not fixed.r1_reachable(state, player, chain)):
+        return None
+    return next((i for i, c in enumerate(snapshot['candidates'])
+                 if _free_kind(c['action'], 'GaiaformerToQic', 1) and not blocked(scores[i])), None)
+
+
 def install_fixed_academy():
     import bgg_openings.fixed as fixed
     import four_factions.preparation as p
@@ -3596,6 +3618,25 @@ def install_fixed_academy():
             return {'Academy': target} if target in ACADEMY_KINDS else target
         target_kind._qic_academy = True
         fixed.target_kind = target_kind
+    if not getattr(fixed._cover, '_no_knowledge', False):
+        inner_cover = fixed._cover
+
+        def cover(player, need, res=None, power=None):
+            """The round-1 route may not count knowledge as credits (user 2026-12-03, E491)."""
+            return inner_cover(player, need, {**(res or player['resources']), 'knowledge': 0}, power)
+        cover._no_knowledge = True
+        fixed._cover = cover
+    if not getattr(fixed.r1_reachable, '_gaia4', False):
+        inner_reachable = fixed.r1_reachable
+
+        def reachable(state, player, chain):
+            """No route over Terraforming 0->1 (2 ore) while gaia4_first bans that research (lab 155 row 32, E491)."""
+            if gaia4_first_on(state, player):
+                tracks = player.get('research_tracks') or {}
+                player = {**player, 'research_tracks': {**tracks, 'terraforming': max(1, tracks.get('terraforming', 0))}}
+            return inner_reachable(state, player, chain)
+        reachable._gaia4 = True
+        fixed.r1_reachable = reachable
     inner_rank = p.Policies.rank
     if getattr(inner_rank, '_fixed_academy', False):
         return
@@ -3610,6 +3651,11 @@ def install_fixed_academy():
         if not _part(state['players'][actor], 'fixed_academy'):
             return scores
         fixed.TARGETS[faction] = academy_target(faction)
+        # Before the coach: it would otherwise leave only this conversion live, and a later ban cannot empty the menu.
+        scores = _no_knowledge_to_credit(snapshot, scores)
+        former = academy_former_index(snapshot, scores)
+        if former is not None:
+            return _block_out(scores, set(range(len(scores)))-{former}, 'former to QIC pays the academy ore (E491)')
         scores, _ = fixed.enforce(env, snapshot, scores, self.memory)
         return scores
     for name, value in vars(inner_rank).items():
@@ -5828,13 +5874,28 @@ def start_booster5_scores(env, snapshot, scores):
     return lifted
 
 
+KNOWLEDGE_TO_CREDIT_ROUND = 6       # first round knowledge may become credits
+
+
+def _no_knowledge_to_credit(snapshot, scores):
+    """User 2026-12-03 「지식을 돈으로 왜바꾸는데? 6라운드 아니면 하지마」 (E491, lab 155 BalTaks rows 34 and 102): hard ban before
+    round 6."""
+    if snapshot['state']['round'] >= KNOWLEDGE_TO_CREDIT_ROUND:
+        return scores
+    return _block_out(scores, [i for i, c in enumerate(snapshot['candidates']) if _free_kind(c['action'], 'KnowledgeToCredit')],
+                      'no knowledge to credits before round 6 (user 2026-12-03)')
+
+
 def knowledge_to_credit_scores(env, snapshot, scores):
     """ships_menu1_all only (user 2026-10-25, lab 106 pair-005 Geodens "지식 > 돈은 최악의 수"): knowledge to credits is blocked
-    while a research advance, or an ore or power to credit conversion of the same count, is open."""
+    before round 6 (_no_knowledge_to_credit), and in round 6 while a research advance, or an ore or power to credit conversion
+    of the same count, is open."""
     from current_actions.conservation import BLOCKED, PREFIX, blocked
     state, actor = snapshot['state'], snapshot.get('player')
     if actor is None or 'ActionPhase' not in state['phase'] or not _part(state['players'][actor], 'mj01'):
         return scores
+    if state['round'] < KNOWLEDGE_TO_CREDIT_ROUND:
+        return _no_knowledge_to_credit(snapshot, scores)
     live = [(i, c['action']) for i, c in enumerate(snapshot['candidates']) if not blocked(scores[i])]
     research = any(a.get('type') == 'ResearchAdvance' for _, a in live)
     result = list(scores)
@@ -6834,21 +6895,6 @@ def _pay_targets(state, player, candidates):
     return targets
 
 
-def _built(player, built):
-    """The player with the paid-for structure in place, for next round's income (codex debate 1/1:
-    a research lab raises the knowledge income the research-step check counts)."""
-    if not built:
-        return player
-    source, to = built
-    structures = list(player['structures'])
-    if source is not None:
-        i = next(i for i, s in enumerate(structures) if _kind_of(s) == source)
-        structures[i] = {**structures[i], 'kind': to}
-    else:
-        structures.append({'kind': to, 'hex': None})
-    return {**player, 'structures': structures}
-
-
 # Power actions that give a resource (engine.rs apply_power_effect): id 3 = 2 ore, id 1 = 3 knowledge,
 # id 5 = 2 knowledge. Only legal ones are candidates (slot taken / not enough power are not listed).
 POWER_ACTION_ORE = {3: 2}
@@ -6862,7 +6908,7 @@ def _power_action_covers(candidates, rewards, shortfall):
                for c in candidates)
 
 
-def _pay_kinds(state, player, cost, big, built=None, candidates=()):
+def _pay_kinds(state, player, cost, big, candidates=()):
     """Conversion kinds in a payment that makes `cost` affordable, or an empty set when even every
     conversion cannot (power counted with burning; QIC→ore only for a lab/PI/academy, memory 11-23).
     PowerToOre / PowerToKnowledge are left out when a legal power action covers the shortfall."""
@@ -6892,13 +6938,8 @@ def _pay_kinds(state, player, cost, big, built=None, candidates=()):
         ore_spare = max(0, have['ore']-cost.get('ore', 0))
         knowledge = max(0, have['knowledge']-cost.get('knowledge', 0))
         left = need['credits']-max(0, power)-ore_spare    # still short after power and ore
-        if state['round'] < 6:
-            # User 2026-11-26: knowledge→credit at most once, only when power and ore cannot cover the
-            # last credit and it keeps next round's research steps (4 knowledge each); round 6 up to 3.
-            from four_factions.value import production
-            income = production(state, _built(player, built), include_booster=False)[2]
-            keeps = (have['knowledge']-1+income)//4 == (have['knowledge']+income)//4
-            knowledge = min(knowledge, 1) if left == 1 and keeps else 0
+        if state['round'] < KNOWLEDGE_TO_CREDIT_ROUND:
+            knowledge = 0       # user 2026-12-03 (E491); the one-credit exception of 2026-11-26 is gone
         else:
             # User 2026-11-26: 4+ knowledge→credit in round 6 is worse than one research step.
             knowledge = min(knowledge, 3)
@@ -6919,8 +6960,8 @@ def _prune_convs(state, player, candidates):
     if not convs:
         return set()
     allowed = set()
-    for _, cost, big, built in _pay_targets(state, player, candidates):
-        allowed |= _pay_kinds(state, player, cost, big, built, candidates)
+    for _, cost, big, _built in _pay_targets(state, player, candidates):
+        allowed |= _pay_kinds(state, player, cost, big, candidates)
     return {i for i, kind in convs.items() if kind not in allowed}
 
 
@@ -7481,6 +7522,8 @@ def formed_mine_scores(env, snapshot, scores):
             seen = set()
             for j in frees:
                 a = cs[j]['action']
+                if a.get('kind') == 'KnowledgeToCredit' and state['round'] < KNOWLEDGE_TO_CREDIT_ROUND:
+                    continue    # user 2026-12-03 (E491, lab 155 row 102)
                 # user 2026-11-28 「qic를 세번 써서 짓는 광산? 그건 아닌듯」: at most one QIC spend per chain
                 if a.get('kind') == 'QicToOre' and ('QicToOre' in kinds0 or (a.get('count') or 1) > 1):
                     continue

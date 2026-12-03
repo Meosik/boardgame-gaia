@@ -741,6 +741,8 @@ class OpeningBudgetTests(unittest.TestCase):
         saved_rank, saved_targets = p.Policies.rank, dict(fixed.TARGETS)
         self.addCleanup(setattr, p.Policies, 'rank', saved_rank)
         self.addCleanup(lambda: (fixed.TARGETS.clear(), fixed.TARGETS.update(saved_targets)))
+        for name in ('_cover', 'r1_reachable', 'target_kind'):
+            self.addCleanup(setattr, fixed, name, getattr(fixed, name))
         calls = []
         p.Policies.rank = lambda self, env, snapshot: [(1.0, 'x')]
         with mock.patch.object(fixed, 'enforce', lambda env, snap, scores, memory: (calls.append(1) or [(2.0, 'y')], {})):
@@ -749,7 +751,8 @@ class OpeningBudgetTests(unittest.TestCase):
             self.assertEqual(fixed.target_kind('BalTaks'), {'Academy': 'Science'})
             policies = mock.Mock(memory={})
             snapshot = {'player': 0, 'state': {'round': 1, 'phase': {'ActionPhase': {}},
-                                               'players': [{'faction': 'BalTaks'}]}}
+                                               'players': [{'faction': 'BalTaks', 'resources': {}}]},
+                        'candidates': [{'action': {'type': 'Pass'}}]}
             self.assertEqual(p.Policies.rank(policies, None, snapshot), [(1.0, 'x')])   # part off
             tp._guide.update(byfaction=True, faction_guide=True)   # restored by setUp's cleanup
             self.assertEqual(p.Policies.rank(policies, None, snapshot), [(2.0, 'y')])
@@ -758,6 +761,37 @@ class OpeningBudgetTests(unittest.TestCase):
             snapshot['state'].update(round=1, players=[{'faction': 'Taklons'}])
             self.assertEqual(p.Policies.rank(policies, None, snapshot), [(1.0, 'x')])   # no part
         self.assertEqual(len(calls), 1)
+
+    def test_round_one_academy_route_takes_formers_not_knowledge(self):
+        # E491, lab 155 row 32 on: the coach counted formers as ore but never let the conversion through.
+        import bgg_openings.fixed as fixed
+        import four_factions.preparation as p
+        self.addCleanup(setattr, p.Policies, 'rank', p.Policies.rank)
+        saved_targets = dict(fixed.TARGETS)
+        self.addCleanup(lambda: (fixed.TARGETS.clear(), fixed.TARGETS.update(saved_targets)))
+        for name in ('_cover', 'r1_reachable', 'target_kind'):
+            self.addCleanup(setattr, fixed, name, getattr(fixed, name))
+        tp.install_fixed_academy()
+        tp._guide.update(byfaction=True, faction_guide=True)
+
+        def snapshot(ore, credits, qic, knowledge=0, formers=2):
+            player = {'faction': 'BalTaks', 'research_tracks': {'terraforming': 0, 'gaia': 3},
+                      'structures': [{'kind': 'ResearchLab', 'hex': 'a'}, {'kind': 'Mine', 'hex': 'b'}],
+                      'gaiaformers_total': formers, 'gaiaformers_deployed': 0, 'gaiaformers_in_gaia_area': 0,
+                      'resources': {'ore': ore, 'credits': credits, 'knowledge': knowledge, 'qic': qic,
+                                    'spent_gaia_formers': 0, 'power': {'bowl1': 2, 'bowl2': 0, 'bowl3': 0}}}
+            return {'player': 0, 'state': {'round': 1, 'phase': {'ActionPhase': {}}, 'players': [player]},
+                    'candidates': [{'action': {'type': 'Build', 'coord': 'c'}},
+                                   {'action': {'type': 'FreeAction', 'kind': 'GaiaformerToQic', 'count': 1}}]}
+        scores = [(9.0, 'mine'), (1.0, 'former')]
+        self.assertEqual(tp.academy_former_index(snapshot(4, 6, 0), scores), 1)
+        self.assertIsNone(tp.academy_former_index(snapshot(4, 6, 1), scores))       # the QIC in hand goes first
+        self.assertIsNone(tp.academy_former_index(snapshot(6, 6, 0), scores))       # payable: build
+        self.assertIsNone(tp.academy_former_index(snapshot(3, 6, 0), scores))       # 3 ore short, 2 formers: no route
+        self.assertIsNone(tp.academy_former_index(snapshot(4, 5, 0, knowledge=4), scores))   # knowledge is not a credit
+        chain = {'total': {'ore': 6, 'credits': 6}, 'lab': False}
+        poor = snapshot(4, 5, 0, knowledge=4)['state']
+        self.assertFalse(fixed.r1_reachable(poor, poor['players'][0], chain))       # nor over the banned Terraforming research
 
     def test_value_max_keeps_only_catalog_labels_as_the_saved_target(self):
         def run(faction, target):
@@ -1552,10 +1586,13 @@ class OpeningBudgetTests(unittest.TestCase):
         from current_actions.conservation import blocked
         free = lambda kind, count=2: {'action': {'type': 'FreeAction', 'kind': kind, 'count': count}}
         player = {'faction': 'Geodens'}
-        state = {'round': 2, 'phase': {'ActionPhase': {}}, 'players': [player]}
+        state = {'round': 5, 'phase': {'ActionPhase': {}}, 'players': [player]}
         snapshot = {'player': 0, 'state': state, 'candidates': [free('KnowledgeToCredit'), {'action': {'type': 'Pass'}}]}
         scores = [(5.0, 'k2c'), (1.0, 'pass')]
         tp._guide['mj01'] = True
+        banned = tp.knowledge_to_credit_scores(None, snapshot, scores)                   # before round 6: never (E491)
+        self.assertEqual([blocked(s) for s in banned], [True, False])
+        state['round'] = 6
         self.assertEqual(tp.knowledge_to_credit_scores(None, snapshot, scores), scores)   # nothing better open
         snapshot['candidates'].append({'action': {'type': 'ResearchAdvance', 'track': 'Economy'}})
         self.assertTrue(blocked(tp.knowledge_to_credit_scores(None, snapshot, scores + [(2.0, 'r')])[0]))

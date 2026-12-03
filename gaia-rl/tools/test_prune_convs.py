@@ -28,10 +28,10 @@ class PayFilter(unittest.TestCase):
         return {c['action'].get('kind') for i, c in enumerate(snap['candidates']) if i in out}
 
     def test_short_credits_keep_credit_payments_only(self):
-        # TS needs 2 ore 3 credits: 2 credits short, covered by spare knowledge/ore. Research (4 knowledge)
+        # Round 6: TS needs 2 ore 3 credits: 2 credits short, covered by spare knowledge/ore. Research (4 knowledge)
         # would need 8 power that is not there, so power→knowledge stays blocked.
         snap = snapshot({'ore': 3, 'credits': 1, 'knowledge': 2, 'qic': 0}, ['Mine'],
-                        [conv(k) for k in KINDS] + [{'type': 'Pass'}])
+                        [conv(k) for k in KINDS] + [{'type': 'Pass'}], round=6)
         self.assertEqual(self.blocked_kinds(snap), {'PowerToOre', 'PowerToKnowledge', 'OreToPower'})
 
     def test_no_shortage_blocks_every_payment(self):
@@ -68,31 +68,18 @@ class PayFilter(unittest.TestCase):
                             [conv('KnowledgeToCredit'), {'type': 'Pass'}], round=6)
             self.assertEqual(self.blocked_kinds(snap), blocked, credits)
 
-    def test_one_knowledge_to_credit_keeps_next_research_step(self):
-        # 1 credit short for a mine, no power or spare ore. Terrans income 1 knowledge: 3 knowledge → 4 next
-        # round, so converting one loses next round's research step; 4 knowledge → 5 keeps it.
-        for knowledge, blocked in ((3, {'KnowledgeToCredit'}), (4, set())):
-            snap = snapshot({'ore': 1, 'credits': 1, 'knowledge': knowledge, 'qic': 0}, [],
-                            [conv('KnowledgeToCredit'), {'type': 'Pass'}])
-            self.assertEqual(self.blocked_kinds(snap), blocked, knowledge)
+    def test_no_knowledge_to_credit_before_round_6(self):
+        # User 2026-12-03 (E491): not even for the last credit of a mine (the 2026-11-26 exception).
+        for rnd, blocked in ((1, {'KnowledgeToCredit'}), (5, {'KnowledgeToCredit'}), (6, set())):
+            snap = snapshot({'ore': 1, 'credits': 1, 'knowledge': 4, 'qic': 0}, [],
+                            [conv('KnowledgeToCredit'), {'type': 'Pass'}], round=rnd)
+            self.assertEqual(self.blocked_kinds(snap), blocked, rnd)
 
     def test_legal_mine_does_not_hide_gaia_mine_qic(self):
         build = {'type': 'Build', 'coord': 'h9'}
         snap = snapshot({'ore': 9, 'credits': 20, 'knowledge': 0, 'qic': 0}, ['Mine'],
                         [conv('PowerToQic'), build, {'type': 'Pass'}], bowl3=4)
         self.assertEqual(self.blocked_kinds(snap), set())
-
-    def test_research_check_counts_income_of_the_paid_structure(self):
-        # Codex debate 1/1: 2 knowledge, a lab 1 credit short. Without the lab next round has 3 knowledge
-        # either way; the lab's income makes it 4, so converting one knowledge loses that research step.
-        snap = snapshot({'ore': 3, 'credits': 4, 'knowledge': 2, 'qic': 0}, ['TradingStation'],
-                        [conv('KnowledgeToCredit'), {'type': 'Pass'}])
-        player = snap['state']['players'][0]
-        before = tp._value.production(snap['state'], player, include_booster=False)[2]
-        after = tp._value.production(snap['state'], tp._built(player, ('TradingStation', 'ResearchLab')),
-                                     include_booster=False)[2]
-        self.assertEqual((before, after), (1, 2))
-        self.assertEqual(self.blocked_kinds(snap), {'KnowledgeToCredit'})
 
     def test_power_action_first_for_ore(self):
         # User 2026-11-26: a mine is 1 ore short (ore 0); the 2-ore power action (id 3) covers it, so

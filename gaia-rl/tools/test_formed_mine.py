@@ -80,8 +80,8 @@ class FormedMine(unittest.TestCase):
         self.assertEqual(tp.formed_mine_scores(FakeEnv(after), snap, scores), scores)
 
     def test_2c_two_step_chain_lifts_first_conversion(self):
-        kc = {'type': 'FreeAction', 'kind': 'KnowledgeToCredit', 'count': 1}
-        snap = make([PASS, kc, QIC])
+        pc = {'type': 'FreeAction', 'kind': 'PowerToCredit', 'count': 1}
+        snap = make([PASS, pc, QIC])
         dead = copy.deepcopy(snap)
         dead['candidates'] = [{'action': PASS}]
         mid = copy.deepcopy(snap)
@@ -91,23 +91,35 @@ class FormedMine(unittest.TestCase):
         env = FakeFork(snap, {2: FakeFork(dead), 1: FakeFork(mid, {1: FakeFork(done)})})
         out = tp.formed_mine_scores(env, snap, [(9.0, 'r'), (1.0, 'r'), (2.0, 'r')])
         self.assertGreater(out[1][0], 9.0)
-        self.assertIn('KnowledgeToCredit -> QicToOre', out[1][1])
+        self.assertIn('PowerToCredit -> QicToOre', out[1][1])
         self.assertEqual(out[0][0], BLOCKED)
         self.assertEqual(out[2], (2.0, 'r'))
 
     def test_2d_short_chain_wins_over_deep_qic_subtree(self):
-        kc = {'type': 'FreeAction', 'kind': 'KnowledgeToCredit', 'count': 1}
-        snap = make([PASS, kc, QIC])
+        pc = {'type': 'FreeAction', 'kind': 'PowerToCredit', 'count': 1}
+        snap = make([PASS, pc, QIC])
         wide = copy.deepcopy(snap)    # QicToOre child: dead end that would branch further
-        wide['candidates'] = [{'action': PASS}, {'action': kc}, {'action': QIC}]
+        wide['candidates'] = [{'action': PASS}, {'action': pc}, {'action': QIC}]
         done = copy.deepcopy(snap)
         done['candidates'] = [{'action': BUILD}, {'action': PASS}]
         env = FakeFork(snap, {2: FakeFork(wide), 1: FakeFork(done)})
         out = tp.formed_mine_scores(env, snap, [(9.0, 'r'), (1.0, 'r'), (2.0, 'r')])
         self.assertGreater(out[1][0], 9.0)
-        self.assertTrue(out[1][1].startswith('BalTaks KnowledgeToCredit to afford'))
+        self.assertTrue(out[1][1].startswith('BalTaks PowerToCredit to afford'))
         self.assertEqual(out[0][0], BLOCKED)
         self.assertEqual(out[2], (2.0, 'r'))
+
+    def test_2f_no_knowledge_to_credit_before_round_6(self):
+        # User 2026-12-03 (E491, lab 155 row 102): the mine waits rather than being paid with knowledge.
+        kc = {'type': 'FreeAction', 'kind': 'KnowledgeToCredit', 'count': 1}
+        for rnd, used in ((5, False), (6, True)):
+            snap = make([PASS, kc])
+            snap['state']['round'] = rnd
+            done = copy.deepcopy(snap)
+            done['candidates'] = [{'action': BUILD}, {'action': PASS}]
+            scores = [(9.0, 'r'), (1.0, 'r')]
+            out = tp.formed_mine_scores(FakeFork(snap, {1: FakeFork(done)}), snap, scores)
+            self.assertEqual(out != scores, used, rnd)
 
     def test_2e_two_qic_chain_not_used(self):
         snap = make([PASS, QIC])
