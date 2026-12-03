@@ -7057,9 +7057,17 @@ def _passing_feds(env, actor, last, state):
     return snap, ok
 
 
+def _other_rewards(snap, feds):
+    """The federations among `feds` that take something else than the 2-token reward of the supply."""
+    tokens = (snap['candidates'][i]['action'].get('token') for i in feds)
+    return [i for i, t in zip(feds, tokens)
+            if not (isinstance(t, dict) and t.get('source') == 'Supply' and t.get('kind') == FED_TOKEN_OF_POWER)]
+
+
 def _fed_tokens_out(state, actor, candidates):
     """fed_tokens: (indices to block, OreToPower indices kept from the E368 conversion prune). With fed_next also for the later
-    federations (E494), once the buildings outside make one with the tokens held plus FED_TOKENS_ORE."""
+    federations (E494), once the buildings outside make one with the tokens held plus FED_TOKENS_ORE.  While only the 2-token
+    reward leaves enough, OreToPower stays too when it lets another reward do so (user 2026-12-03 「토큰 순서 2 3 1」, E499)."""
     player = state['players'][actor]
     federated = {str(h) for h in player.get('federated_hexes') or ()}
     if not _guide.get('fed_tokens') or (federated and not _guide.get('fed_next')):
@@ -7086,6 +7094,7 @@ def _fed_tokens_out(state, actor, candidates):
             keep = set()
             if not ok:
                 block |= {i for i, c in enumerate(candidates) if _free_kind(c['action'], 'BurnPower')}
+            if not _other_rewards(snap, ok):
                 ore1 = {i for i, c in enumerate(candidates) if _free_kind(c['action'], 'OreToPower', 1)}
                 fork = env
                 for _ in range(FED_TOKENS_ORE if ore1 else 0):
@@ -7096,7 +7105,8 @@ def _fed_tokens_out(state, actor, candidates):
                     fork = fork.fork(s['decision_id'], js[0])
                     # the original state is right for the fork: OreToPower changes neither structures nor round,
                     # which is all the menu filters read (Codex debate 2026-12-01)
-                    if _passing_feds(fork, actor, last, state)[1]:
+                    after, passing = _passing_feds(fork, actor, last, state)
+                    if _other_rewards(after, passing) if ok else passing:
                         keep = ore1
                         break
             result = (block, keep)
@@ -7469,25 +7479,27 @@ FED_REFILL_ACTION, FED_REFILL_POWER, FED_REFILL_TOKENS = 7, 3, 2
 
 def _fed_refill_short(state, player):
     """Do the tokens held (Gaia area included before round 6) fall short of the next federation: its satellites, and what has to
-    be left after it (_fed_tokens_left) less the 2-token reward while the supply has it?  The reward comes after the satellites
-    are paid, so it never pays those.  Satellites: the plan for the buildings outside now, also when they do not reach the
-    threshold yet; in round 6 only a federation that the 2 tokens make payable counts."""
+    be left after it (_fed_tokens_left)?  The 2-token reward is not counted on (user 2026-12-03 「토큰 순서 2 3 1이 낫지 않나?」: the
+    action and the booster, then ore, the reward last).  Satellites: the plan for the buildings outside; while those do not reach
+    the threshold FED_SITE_SATELLITES, since the tokens have to be gathered while we build (E499: 155 had a complete plan in 1 of
+    107 decisions).  In round 6 only a federation that the 2 tokens make payable counts."""
     rnd, federated = state.get('round') or 0, {str(h) for h in player.get('federated_hexes') or ()}
     if not _guide.get('fed_next') or not federated or rnd < 1 or player['faction'] in FED_TS_FIRST_EXCEPT \
             or _federations_formed(player) >= FED_PROGRESS_GOAL:
         return False
     outside = {str(s['hex']): _fed_power(player, s) for s in player['structures']
                if _structure_power(s) and str(s['hex']) not in federated}
-    if not outside:
-        return False
     if rnd >= FED_TOKENS_LAST_ROUND:
+        if not outside:
+            return False
         tokens = _fed_satellite_limit(state, player)
         held, satellites, _ = _fed_next(state, player, outside, tokens+FED_REFILL_TOKENS, 1)
         return held >= _fed_threshold(player) and satellites > tokens
     tokens = _power_tokens(player)
-    satellites = _fed_next(state, player, outside, max(tokens, FED_SITE_SATELLITES), 1)[1]
-    gain = 2*(FED_TOKEN_OF_POWER in ((state.get('research_board') or {}).get('federation_tokens') or ()))
-    return max(satellites, satellites+_fed_tokens_left(player)-gain) > tokens
+    held, satellites, _ = _fed_next(state, player, outside, max(tokens, FED_SITE_SATELLITES), 1) if outside else (0, 0, 0)
+    if held < _fed_threshold(player):
+        satellites = FED_SITE_SATELLITES
+    return satellites+_fed_tokens_left(player) > tokens
 
 
 def _fed_refill_power(player):

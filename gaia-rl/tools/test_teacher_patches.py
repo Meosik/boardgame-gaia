@@ -4790,20 +4790,22 @@ class FedSeedTests(unittest.TestCase):
         return snap
 
     def test_fed_refill_counts_satellites_and_the_reward(self):
-        # 3,0 and 6,0 outside: 2 satellites between them, 2 tokens to be left
+        # strong: 7 power outside with 2 satellites, 2 tokens to be left; 3,0 and 6,0 alone make no federation: 5 satellites
+        strong = ('0,0',) + tuple(f'3,{r}' for r in range(4)) + tuple(f'6,{r}' for r in range(3))
         def short(on=True, **kw):
             snap = self.refill([self.PASS], **kw)
             with mock.patch.dict(tp._guide, {'fed_next': on}):
                 return tp._fed_refill_short(snap['state'], snap['state']['players'][0])
-        self.assertTrue(short())                                    # 2 + 2 > 3
-        self.assertFalse(short(bowls=(1, 0, 3)))
-        self.assertFalse(short(supply=(3,)))                        # 2 + 2 - 2 of the reward
-        self.assertTrue(short(supply=(3,), bowls=(1, 0, 0)))        # the reward does not pay the satellites
+        self.assertTrue(short(mines=strong))                        # 2 + 2 > 3
+        self.assertFalse(short(mines=strong, bowls=(1, 0, 3)))
+        self.assertTrue(short(bowls=(3, 0, 3)))                     # 5 + 2 > 6
+        self.assertFalse(short(bowls=(4, 0, 3)))
+        self.assertTrue(short(supply=(3,)))                         # the 2-token reward is not counted on
         self.assertFalse(short(on=False))
         self.assertFalse(short(formed=3))
-        self.assertFalse(short(mines=('0,0',)))
+        self.assertTrue(short(mines=('0,0',)))                      # nothing outside yet: 5 satellites too
+        self.assertFalse(short(mines=('0,0',), rnd=6))
         self.assertFalse(short(rnd=6, bowls=(1, 0, 0)))             # round 6: these two make no federation
-        strong = ('0,0',) + tuple(f'3,{r}' for r in range(4)) + tuple(f'6,{r}' for r in range(3))
         self.assertTrue(short(rnd=6, bowls=(1, 0, 0), mines=strong))
         self.assertFalse(short(rnd=6, bowls=(2, 0, 0), mines=strong))
 
@@ -4817,7 +4819,7 @@ class FedSeedTests(unittest.TestCase):
                 return [i for i, s in enumerate(tp.fed_refill_scores(None, snap, self.scores(len(acts)))) if blocked(s)]
         self.assertEqual(run(), [1, 2])
         self.assertEqual(run(on=False), [])
-        self.assertEqual(run(supply=(3,)), [])                      # not short
+        self.assertEqual(run(formed=3), [])                         # not short
         self.assertEqual(run(bowls=(0, 0, 2)), [])                  # 2 tokens never make 3 power
         self.assertEqual(run(bowls=(0, 2, 1)), [1, 2])              # still gathering
         self.assertEqual(run(credits=1, ore=1), [2])                # one credit short of a mine
@@ -4839,7 +4841,7 @@ class FedSeedTests(unittest.TestCase):
                 return [g.name for g in goals], tp._credit_root[0]
         self.assertEqual(run([plan]), (['fed-refill', 'colony@9,9'], None))
         self.assertEqual(run([]), (['fed-refill'], None))
-        self.assertEqual(run([plan], supply=(3,)), (['colony@9,9'], None))                            # not short
+        self.assertEqual(run([plan], bowls=(4, 0, 3)), (['colony@9,9'], None))                        # not short
         self.assertEqual(run([plan], [(1.0, 'x'), (9.0, 'x'), (0.0, 'x')]), (['colony@9,9'], None))   # the current choice
         self.assertEqual(run([plan], [(1.0, 'x'), (BLOCKED, PREFIX+'x'), (0.0, 'x')]), (['colony@9,9'], None))
         seed = Goal('fed-seed@1,1', 'root', first=0)
@@ -5056,6 +5058,22 @@ class FedTokensTests(unittest.TestCase):
     def test_federation_leaving_fewer_than_two_is_blocked_reward_counts(self):
         self.assertEqual(self.check(5, 0, 5, 4), ({'BurnPower1', 'FormFederation'}, set()))
         self.assertEqual(self.check(5, 0, 5, 4, reward=2), (set(), set()))             # 5 - 4 + 2 = 3
+
+    def test_ore_opens_another_reward_when_only_the_token_reward_passes(self):
+        # E499 (user 2026-12-03 「토큰 순서 2 3 1이 낫지 않나?」)
+        class Both(self.FakeEnv):       # every federation with the 2-token reward (reward=2) and with another one
+            def actions(self):
+                out = super().actions()
+                return out + [{**a, 'token': {'source': 'Supply', 'kind': 2}} for a in out if a['type'] == 'FormFederation']
+
+            def preview_state_json(self, decision_id, index):
+                left = self.tokens - self.sats + self.reward*(self.actions()[index]['token']['kind'] == 3)
+                return json.dumps({'players': [{'resources': {'power': {'bowl1': left, 'bowl2': 0, 'bowl3': 0}}}]})
+        with mock.patch.object(self, 'FakeEnv', Both):
+            self.assertEqual(self.check(5, 1, 5, 4, reward=2), ({'FormFederation'}, {'OreToPower1'}))  # 5 - 4 = 1, one ore more
+            self.assertEqual(self.check(5, 0, 5, 4, reward=2), ({'FormFederation'}, set()))            # no ore: the reward alone
+            self.assertEqual(self.check(5, 3, 5, 6, reward=3), ({'FormFederation'}, set()))            # three ore needed
+            self.assertEqual(self.check(6, 2, 5, 4, reward=2), (set(), set()))                         # both pass: no ore
 
     def test_federation_cut_by_prune_does_not_count(self):
         # F5 (4+ satellites before round 6) drops the 4-satellite federation (6-4=2 left) while a 5-satellite one
