@@ -5019,8 +5019,10 @@ class FedTokensTests(unittest.TestCase):
             return json.dumps({'players': [{'resources': {'power': {'bowl1': left, 'bowl2': 0, 'bowl3': 0}}}]})
 
         def fork(self, decision_id, index):
-            assert self.actions()[index] == {'type': 'FreeAction', 'kind': 'OreToPower', 'count': 1}
-            return type(self)(self.tokens+1, self.ore-1, self.legal_at, self.sats, self.reward, self.fed_sats,
+            a = self.actions()[index]
+            assert a['type'] == 'FreeAction' and a['count'] == 1
+            more = 1 if a['kind'] == 'OreToPower' else -1
+            return type(self)(self.tokens+more, self.ore-max(0, more), self.legal_at, self.sats, self.reward, self.fed_sats,
                               self.plain)
 
     def check(self, tokens, ore, legal_at, sats, reward=0, rnd=3, flag=True, fed_sats=0, state_patch=None,
@@ -5053,11 +5055,19 @@ class FedTokensTests(unittest.TestCase):
         self.assertEqual(self.check(4, 1, 5, 4), ({'BurnPower1'}, set()))
 
     def test_stops_once_a_federation_leaves_two(self):
-        self.assertEqual(self.check(6, 2, 5, 4), (set(), set()))
+        self.assertEqual(self.check(6, 2, 5, 4), ({'BurnPower1'}, set()))                  # a burn would leave 1
 
     def test_federation_leaving_fewer_than_two_is_blocked_reward_counts(self):
         self.assertEqual(self.check(5, 0, 5, 4), ({'BurnPower1', 'FormFederation'}, set()))
-        self.assertEqual(self.check(5, 0, 5, 4, reward=2), (set(), set()))             # 5 - 4 + 2 = 3
+        self.assertEqual(self.check(5, 0, 5, 4, reward=2), ({'BurnPower1'}, set()))         # 5 - 4 + 2 = 3; not legal after a burn
+
+    def test_burn_that_ends_the_federation_possible_now_is_blocked(self):
+        # E500, 155 Xenos row 207
+        self.assertEqual(self.check(8, 0, 7, 5), (set(), set()))                    # 7 - 5 = 2 still passes
+        self.assertEqual(self.check(7, 0, 7, 5), ({'BurnPower1'}, set()))           # no longer legal at 6
+        self.assertEqual(self.check(7, 0, 5, 5), ({'BurnPower1'}, set()))           # legal at 6, but leaves 1
+        self.assertEqual(self.check(7, 0, 7, 5, rnd=6), ({'BurnPower1'}, set()))
+        self.assertEqual(self.check(7, 0, 5, 5, rnd=6), (set(), set()))             # round 6: nothing has to be left
 
     def test_ore_opens_another_reward_when_only_the_token_reward_passes(self):
         # E499 (user 2026-12-03 「토큰 순서 2 3 1이 낫지 않나?」)
@@ -5070,9 +5080,9 @@ class FedTokensTests(unittest.TestCase):
                 left = self.tokens - self.sats + self.reward*(self.actions()[index]['token']['kind'] == 3)
                 return json.dumps({'players': [{'resources': {'power': {'bowl1': left, 'bowl2': 0, 'bowl3': 0}}}]})
         with mock.patch.object(self, 'FakeEnv', Both):
-            self.assertEqual(self.check(5, 1, 5, 4, reward=2), ({'FormFederation'}, {'OreToPower1'}))  # 5 - 4 = 1, one ore more
-            self.assertEqual(self.check(5, 0, 5, 4, reward=2), ({'FormFederation'}, set()))            # no ore: the reward alone
-            self.assertEqual(self.check(5, 3, 5, 6, reward=3), ({'FormFederation'}, set()))            # three ore needed
+            self.assertEqual(self.check(5, 1, 5, 4, reward=2), ({'BurnPower1', 'FormFederation'}, {'OreToPower1'}))  # 5 - 4 = 1, one ore more
+            self.assertEqual(self.check(5, 0, 5, 4, reward=2), ({'BurnPower1', 'FormFederation'}, set()))            # no ore: the reward alone
+            self.assertEqual(self.check(5, 3, 5, 6, reward=3), ({'BurnPower1', 'FormFederation'}, set()))            # three ore needed
             self.assertEqual(self.check(6, 2, 5, 4, reward=2), (set(), set()))                         # both pass: no ore
 
     def test_federation_cut_by_prune_does_not_count(self):
@@ -5084,7 +5094,7 @@ class FedTokensTests(unittest.TestCase):
 
     def test_federation_pruned_alone_is_restored_and_counts(self):
         # the menu restores a family it would empty (prune_indices), so a lone F5 federation stays and passes
-        self.assertEqual(self.check(6, 2, 5, 4, fed_sats=4), (set(), set()))
+        self.assertEqual(self.check(6, 2, 5, 4, fed_sats=4), ({'BurnPower1'}, set()))    # a burn would leave 1
 
     def test_power_tile_counts_toward_threshold(self):
         # 3 mines + institute = 3 + 3 = 6 < 7; the power-4 tile makes the institute 4, so 7 and the rule engages
@@ -5094,7 +5104,7 @@ class FedTokensTests(unittest.TestCase):
                          ({'BurnPower1', 'FormFederation'}, set()))
 
     def test_last_round_has_no_floor(self):
-        self.assertEqual(self.check(5, 0, 5, 5, rnd=6), (set(), set()))
+        self.assertEqual(self.check(5, 0, 5, 5, rnd=6), ({'BurnPower1'}, set()))           # the federation stays
 
     def test_factory_sets_fed_tokens(self):
         name = 'guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst'

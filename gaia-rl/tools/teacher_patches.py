@@ -7040,7 +7040,7 @@ def _menu_fed_out(state, player, candidates):
     return out
 
 
-def _passing_feds(env, actor, last, state):
+def _passing_feds(env, actor, last, state, one=False):
     """(snapshot, indices of FormFederation candidates that leave _fed_tokens_left tokens after the engine applies them
     and survive the menu filters; Codex debate 2026-12-01: a pruned federation is no way out of the block)."""
     snap = json.loads(env.snapshot_json())
@@ -7054,6 +7054,8 @@ def _passing_feds(env, actor, last, state):
             if last or _power_tokens(json.loads(env.preview_state_json(snap['decision_id'], i))['players'][actor]) \
                     >= left:
                 ok.append(i)
+                if one:     # only whether there is any
+                    break
     return snap, ok
 
 
@@ -7067,7 +7069,8 @@ def _other_rewards(snap, feds):
 def _fed_tokens_out(state, actor, candidates):
     """fed_tokens: (indices to block, OreToPower indices kept from the E368 conversion prune). With fed_next also for the later
     federations (E494), once the buildings outside make one with the tokens held plus FED_TOKENS_ORE.  While only the 2-token
-    reward leaves enough, OreToPower stays too when it lets another reward do so (user 2026-12-03 「토큰 순서 2 3 1」, E499)."""
+    reward leaves enough, OreToPower stays too when it lets another reward do so (user 2026-12-03 「토큰 순서 2 3 1」, E499).  A burn after which none of the federations that pass now is left is
+    blocked (E500, 155 Xenos round 5: 8 tokens, 7 satellites, burning 2 ranked first)."""
     player = state['players'][actor]
     federated = {str(h) for h in player.get('federated_hexes') or ()}
     if not _guide.get('fed_tokens') or (federated and not _guide.get('fed_next')):
@@ -7094,6 +7097,13 @@ def _fed_tokens_out(state, actor, candidates):
             keep = set()
             if not ok:
                 block |= {i for i, c in enumerate(candidates) if _free_kind(c['action'], 'BurnPower')}
+            else:
+                burns = sorted((c['action'].get('count', 1), i) for i, c in enumerate(candidates)
+                               if _free_kind(c['action'], 'BurnPower'))
+                for k, (_, i) in enumerate(burns):
+                    if not _passing_feds(env.fork(snap['decision_id'], i), actor, last, state, one=True)[1]:
+                        block |= {j for _, j in burns[k:]}      # a larger burn leaves fewer tokens still
+                        break
             if not _other_rewards(snap, ok):
                 ore1 = {i for i, c in enumerate(candidates) if _free_kind(c['action'], 'OreToPower', 1)}
                 fork = env
