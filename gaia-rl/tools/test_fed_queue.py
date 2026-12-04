@@ -151,7 +151,18 @@ class FedQueueTests(unittest.TestCase):
         self.assertFalse(fed_queue.matches(goal.steps[-1], touching))
         snap['candidates'] = [{'action': touching}, {'action': action}]
         (_, count, _, routes), = fed_queue._shapes(snap)
-        self.assertEqual((count, [set(r) for r in routes]), (len(places), [places]))
+        self.assertEqual((count, set(routes[0])), (len(places), places))              # the one that touches none of ours is looked at first
+
+    def test_routes_that_close_other_spaces_are_kept(self):
+        """Two routes of one length that touch the same buildings but close other spaces: both are valued, the better one is planned."""
+        _, snap = self.scene(107)
+        player, board = snap['state']['players'][snap['player']], snap['state']['board']['hexes']
+        home = str(player['structures'][0]['hex'])
+        mine = {str(s['hex']) for s in player['structures']}
+        space = [h for h, c in board.items() if not c.get('planet') and not (mine & {str(n) for n in tp._hex_neighbors(h)})][:2]
+        snap['candidates'] = [{'action': {'type': 'FormFederation', 'hexes': [home], 'satellite_hexes': [h]}} for h in (*space, space[0])]
+        (_, count, _, routes), = fed_queue._shapes(snap)
+        self.assertEqual((count, {min(r) for r in routes}, len(routes)), (1, set(space), 2))
 
     def test_a_shared_power_action_stays_used(self):
         env, snap = self.scene(78)

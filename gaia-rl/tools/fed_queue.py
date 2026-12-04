@@ -113,11 +113,12 @@ def open_now(env, snapshot, goal, allowed=lambda env, snapshot: None):
 
 def _shapes(snapshot, indices=None):
     """[(mines, satellites, hexes, routes)] of the federations offered: for each set of buildings the routes with the fewest satellites,
-    one for each set of our other buildings they touch, without those that touch more than another does."""
+    without those that close (stand on or touch) all that another one closes: buildings, planets and the spaces the next federation's
+    satellites need.  Those that touch the fewest of our other buildings come first."""
     import teacher_patches as tp
     player, best = snapshot['state']['players'][snapshot['player']], {}
     kinds = {str(s['hex']): _kind(s) for s in player['structures']}
-    beside = {h: {str(n) for n in tp._hex_neighbors(h)} for h in kinds}
+    board = snapshot['state']['board']['hexes']
     for i, c in enumerate(snapshot['candidates']):
         a = c['action']
         if a.get('type') != 'FormFederation' or (indices is not None and i not in indices):
@@ -125,11 +126,18 @@ def _shapes(snapshot, indices=None):
         hexes = frozenset(map(str, a['hexes']))
         places = frozenset(map(str, a['satellite_hexes']))
         if hexes not in best or len(places) < best[hexes][0]:
-            best[hexes] = (len(places), {})
+            best[hexes] = (len(places), set())
         if len(places) == best[hexes][0]:
-            best[hexes][1].setdefault(frozenset(h for h in kinds if h not in hexes and beside[h] & places), places)
-    return [(sum(kinds.get(h) == 'Mine' for h in hexes), n, hexes, [r for t, r in routes.items() if not any(o < t for o in routes)])
-            for hexes, (n, routes) in best.items()]
+            best[hexes][1].add(places)
+
+    def kept(hexes, routes):
+        closed = {}
+        for r in sorted(routes, key=sorted):
+            fed = hexes | r
+            closed.setdefault(frozenset(h for h in fed | {str(n) for x in fed for n in tp._hex_neighbors(x)} if h in board), r)
+        own = {c: sum(h in c for h in kinds) for c in closed}
+        return [closed[c] for c in sorted(closed, key=own.get) if not any(o < c for o in closed)]
+    return [(sum(kinds.get(h) == 'Mine' for h in hexes), n, hexes, kept(hexes, routes)) for hexes, (n, routes) in best.items()]
 
 
 def find(snapshot, live, allowed):
@@ -156,7 +164,14 @@ def find(snapshot, live, allowed):
 
     def spare(st, hexes, routes):
         """(most power left for the next federation, the route that leaves it)."""
-        return max(((tp._fed_spare_power(st, st['players'][actor], hexes, r), r) for r in routes), key=lambda x: x[0])
+        best = None
+        for r in routes:
+            held = tp._fed_spare_power(st, st['players'][actor], hexes, r)
+            if best is None or held > best[0]:
+                best = (held, r)
+            if held >= need:        # the most it can be
+                break
+        return best
     feds = sorted(_shapes(snapshot, live), key=lambda f: (f[0], f[1], sorted(f[2])))
     now = None
     if feds:
