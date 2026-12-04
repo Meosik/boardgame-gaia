@@ -24,21 +24,44 @@ def _actions(snapshot):
     return {json.dumps(c['action'], sort_keys=True) for c in snapshot['candidates'] if c['action']['type'] not in IDLE}
 
 
-def needed(snapshot, most):
-    """The largest n <= most whose n-th credit makes an action possible that was not there with n-1; 0 without one."""
-    state, actor = snapshot['state'], snapshot['player']
-    player, seen, last = state['players'][actor], _actions(snapshot), 0
-    for n in range(1, most+1):
-        res = player['resources']
-        moved = min(n, res['power']['bowl3'])
-        power = {**res['power'], 'bowl1': res['power']['bowl1']+moved, 'bowl3': res['power']['bowl3']-moved}
-        players = list(state['players'])
-        players[actor] = {**player, 'resources': {**res, 'credits': res['credits']+n, 'power': power}}
-        found = _actions(_position({**state, 'players': players})[1])
-        if found-seen:
-            last = n
-        seen |= found
-    return last
+def _key(state, actor):
+    res = state['players'][actor]['resources']
+    return res['credits'], json.dumps(res['power'], sort_keys=True)
+
+
+def opening(env, snapshot, convs):
+    """Candidates of convs {index: n} after which, at once or after further conversions, an action is possible that fewer than n credits do
+    not give.  Every position is the engine's own: which tokens a conversion takes depends on the Brainstone (3 or more, or too few others)."""
+    actor, here = snapshot['player'], _key(snapshot['state'], snapshot['player'])
+    before, nodes, todo = _actions(snapshot), {}, [(env, snapshot, here)]
+    while todo:                     # every position conversions lead to: {key: (its new actions, the positions after one conversion)}
+        at, snap, key = todo.pop()
+        if key in nodes:
+            continue
+        stone, nexts = snap['state']['players'][actor]['resources']['power'].get('brainstone') == 'Area3', []
+        for j, c in enumerate(snap['candidates']):
+            a = c['action']
+            if a['type'] == 'FreeAction' and a.get('kind') == 'PowerToCredit' and (stone or a.get('count', 1) == 1):     # without it n = n times 1
+                branch = at.fork(snap['decision_id'], j)
+                after = json.loads(branch.snapshot_json())
+                nexts.append(_key(after['state'], actor))
+                todo.append((branch, after, nexts[-1]))
+        nodes[key] = (_actions(snap)-before, nexts)
+    first = {}
+    for (credits, _), (found, _) in nodes.items():
+        for action in found:
+            first[action] = min(first.get(action, credits), credits)
+
+    def reach(key):
+        seen, queue = set(), [key]
+        while queue:
+            k = queue.pop()
+            if k not in seen:
+                seen.add(k)
+                queue += nodes[k][1]
+        return set().union(*(nodes[k][0] for k in seen))
+    starts = {i: _key(json.loads(env.preview_state_json(snapshot['decision_id'], i)), actor) for i in convs}
+    return {i for i, n in convs.items() if starts[i] in nodes and any(first[a] >= here[0]+n for a in reach(starts[i]))}
 
 
 def bowl3_after_income(state, actor, booster):
@@ -69,12 +92,11 @@ def idle(env, snapshot, convs, booster):
     if digest in _memo:
         return _memo[digest]
     power = state['players'][actor]['resources']['power']
-    full = power['bowl1']+power['bowl2'] == 0 and power.get('brainstone') not in ('Area1', 'Area2')
+    full = power['bowl1']+power['bowl2'] == 0 < power['bowl3'] and power.get('brainstone') not in ('Area1', 'Area2')      # never the Brainstone for 1
     left = {i: n for i, n in convs.items() if not (full and n == 1)}
     if left:
-        most = max([*left.values(), power['bowl3']+3*(power.get('brainstone') == 'Area3')])
-        need = needed(snapshot, most)
-        left = {i: n for i, n in left.items() if n > need}
+        useful = opening(env, snapshot, left)
+        left = {i: n for i, n in left.items() if i not in useful}
     if left:
         kept = bowl3_after_income(state, actor, booster)
         after = {i: bowl3_after_income(json.loads(env.preview_state_json(snapshot['decision_id'], i)), actor, booster) for i in left} if kept is not None else {}

@@ -58,7 +58,7 @@ class IdleCreditTests(unittest.TestCase):
     def test_charges_that_would_overflow_are_used(self):
         """Second model's counterexample: 0/0/4 and 8 charges.  Here the income is found with the engine, the bowls follow from it."""
         for charges, tokens in ((8, 4), (4, 4), (0, 4)):
-            with self.subTest(charges=charges), mock.patch.object(idle_credit, 'needed', lambda snapshot, most: 0):
+            with self.subTest(charges=charges), mock.patch.object(idle_credit, 'opening', lambda env, snapshot, convs: set()):
                 def after(state, actor, booster):
                     power = dict(state['players'][actor]['resources']['power'])
                     for a, b, n in (('bowl1', 'bowl2', charges),):
@@ -83,12 +83,65 @@ class IdleCreditTests(unittest.TestCase):
     def test_a_credit_that_pays_for_a_mine_stays(self):
         env, snap = self.scene('259')
         self.assertFalse(self.banned(env, snap)[1])
-        self.assertGreaterEqual(idle_credit.needed(snap, 1), 1)
 
     def test_credits_beyond_the_need_are_banned(self):
+        """1 credit, 8 ore: the mine lacks 1, a station 2 or 5 more; with enough for everything nothing is needed."""
         env, snap = self.scene('259', (0, 4, 4))
-        need, banned = idle_credit.needed(snap, 4), self.banned(env, snap)
-        self.assertEqual({n for n, v in banned.items() if not v}, {n for n in banned if n <= need})
+        opened, seen = [], idle_credit._actions(snap)
+        for n in range(1, 5):           # the engine, one credit after the other
+            j = next(j for j, c in enumerate(snap['candidates']) if c['action'].get('kind') == 'PowerToCredit' and c['action']['count'] == 1)
+            env2 = (env if n == 1 else env2).fork(snap['decision_id'], j)
+            snap = json.loads(env2.snapshot_json())
+            opened += [n] if idle_credit._actions(snap)-seen else []
+            seen |= idle_credit._actions(snap)
+        banned = self.banned(*self.scene('259', (0, 4, 4)))
+        self.assertEqual({n for n, v in banned.items() if not v}, {n for n in banned if n <= max(opened)})
+        self.assertTrue(all(self.banned(*self.scene('259', (0, 4, 4), resources={'credits': 25})).values()))
+
+    def stone(self, normal, credits):
+        """Scene 259 with the Brainstone and `normal` tokens in bowl III, every power action free."""
+        state = copy.deepcopy(SCENES['259'])
+        me = state['players'][idle_credit._position(state)[1]['player']]['resources']
+        me['power'].update(bowl1=0, bowl2=2, bowl3=normal, brainstone='Area3')
+        me['credits'] = credits
+        return idle_credit._position({**state, 'used_power_actions': []})
+
+    @staticmethod
+    def power_mines(found):
+        return {a for a in found if json.loads(a)['type'] == 'PowerAction' and json.loads(a).get('coord')}
+
+    def test_the_brainstone_is_spent_as_the_engine_spends_it(self):
+        """1 token + the stone, no credits: 2 credits take the stone, so the mine of power action 6 (3 power, 2 credits) does not open."""
+        self.assertTrue(self.power_mines(idle_credit._actions(self.stone(1, 2)[1])))         # with the stone still there it would
+        env, snap = self.stone(1, 0)
+        convs = {i: c['action']['count'] for i, c in enumerate(snap['candidates']) if c['action'].get('kind') == 'PowerToCredit'}
+        two = next(i for i, n in convs.items() if n == 2)
+        after = json.loads(env.fork(snap['decision_id'], two).snapshot_json())
+        self.assertEqual(after['state']['players'][snap['player']]['resources']['power']['brainstone'], 'Area1')
+        self.assertFalse(self.power_mines(idle_credit._actions(after)))
+        real = idle_credit._actions
+        with mock.patch.object(idle_credit, '_actions', lambda s: self.power_mines(real(s))):        # only these mines count
+            self.assertEqual(idle_credit.opening(env, snap, convs), set())
+            env, snap = self.stone(2, 0)            # two ordinary tokens pay the 2 credits, the stone stays for the action
+            convs = {i: c['action']['count'] for i, c in enumerate(snap['candidates']) if c['action'].get('kind') == 'PowerToCredit'}
+            self.assertEqual({convs[i] for i in idle_credit.opening(env, snap, convs)}, {1, 2})
+
+    def test_the_brainstone_is_not_one_power(self):
+        """Only the stone, in bowl III: the 2 charges of the income bring it back, so the credits are free; without a charge the
+        exception for one power does not hold."""
+        env, snap = self.scene('194', (0, 0, 0))
+        me = snap['state']['players'][snap['player']]['resources']['power']
+        me['brainstone'] = 'Area3'
+        self.assertFalse(any(self.banned(*idle_credit._position(snap['state'])).values()))
+
+        def no_charge(state, actor, booster):
+            power = state['players'][actor]['resources']['power']
+            return power['bowl3']+3*(power['brainstone'] == 'Area3')
+        idle_credit._memo.clear()
+        with mock.patch.object(idle_credit, 'bowl3_after_income', no_charge):
+            banned = self.banned(*idle_credit._position(snap['state']))
+        idle_credit._memo.clear()
+        self.assertTrue(banned and all(banned.values()), banned)
 
     def test_the_users_one_credit_before_something_urgent_stays(self):
         env, snap = self.scene('194', (0, 0, 8))
