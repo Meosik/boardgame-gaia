@@ -2,13 +2,14 @@
 stands, counted over our buildings outside AND the free usable planets, so that a first federation which cuts a line of planets shows.
 
 Found: a connected set of own outside buildings (as they are or a mine made a trading station), mines on free planets (or mine + trading
-station) and satellites, with the power a federation needs.  Cost: main moves first, then power: ore 3, credit 1, QIC 4 (what the free
-actions ask, rulebook p.16) and 3 a satellite (a token is bought with 1 ore).  Nothing that touches a federation is used.
+station) and satellites, with the power a federation needs.  Cost in power: ore 3, credit 1, QIC 4 (what the free
+actions ask, rulebook p.16) and 3 a satellite (a token is bought with 1 ore).  The number of moves costs nothing (MOVE = 0; user 2026-12-05
+「수를 줄이는건 의미가 없지 않나? 자원을 더 받으면 모를까」, E579).  Nothing that touches a federation is used.
 A good answer, not always the cheapest one (one tree is kept for each hex and power), and a static one: today's range and
 terraforming prices, opponents stand still."""
 import heapq
 
-MOVE = 1000             # a main move counts before every price
+MOVE = 0                # what a main move costs besides its price; E578 had 1000: moves before every price
 ORE, CREDIT, QIC, SATELLITE = 3, 1, 4, 3
 STATION_ORE, STATION_NEAR, STATION_FAR = 2, 3, 6
 MOST_QIC = 3            # planets farther away are left out

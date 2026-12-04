@@ -37,6 +37,7 @@ class FedQueueWideTests(unittest.TestCase):
     def test_found_wide_and_not_narrow(self):
         steps = self.find(self.snap)
         self.assertEqual(len(fed_queue.declared(steps[-1])[0]), 3)
+        self.assertLessEqual({s.coord for s in steps if s.coord}, fed_queue.declared(steps[-1])[0])     # nothing built that stays outside
         self.assertTrue({s.target for s in steps} & {'PowerAction', 'AcademyQicAction'})
         with mock.patch.dict(tp._guide, {'fed_queue_wide': False}):
             self.assertIsNone(self.find(self.snap))
@@ -102,8 +103,10 @@ class FedQueueWideTests(unittest.TestCase):
         fed = ['-9,2', '-6,1', '-4,0']
         free = fed_next_cost.cost(state, player, fed, ['-8,2', '-7,2', '-5,0'])              # the mine on -7,0 stays outside
         absorbed = fed_next_cost.cost(state, player, fed, ['-8,2', '-7,1', '-5,0'])          # and is touched here
-        self.assertLess(free, absorbed)
-        self.assertGreaterEqual(absorbed-free, fed_next_cost.MOVE-100)
+        self.assertLess(max(free, absorbed), 1000)              # resources only: a move costs nothing by itself (E579)
+        with mock.patch.object(fed_next_cost, 'MOVE', 1000):    # moves first (E578): the mine outside saves one
+            self.assertLess(fed_next_cost.cost(state, player, fed, ['-8,2', '-7,2', '-5,0'])+900,
+                            fed_next_cost.cost(state, player, fed, ['-8,2', '-7,1', '-5,0']))
         self.assertEqual(fed_next_cost.cost(state, player, fed, [], {}), fed_next_cost.NONE)
 
     def test_next_cost_does_not_depend_on_the_order(self):

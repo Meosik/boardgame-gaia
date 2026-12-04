@@ -1,0 +1,7 @@
+{
+ "kind": "command",
+ "note": "사용자(2026-12-05 「수를 줄이는건 의미가 없지 않나? 자원을 더 받으면 모를까. lab에서 확인해」; HANDOFF E579): 첫 연방의 넓은 큐(fed_queue_wide)를 따르면 자원을 더 받는가. 161–163에서 넓은 큐가 좁은 큐와 처음 달라지는 장면 9곳 + 수 우선(MOVE 1000)과 자원만(MOVE 0)이 갈리는 장면 1곳. 장면마다 같은 교사(…_qicore, 비교 4, 60초)로 5R 시작까지 이어 둠: teacher = 교사 마음대로, moves · resources = 그 좌석이 넓은 큐를 먼저 두고 그 뒤 교사(두 큐가 같으면 한 번만). 게임별 엔진 사본 사용. 팔마다 한 번씩이라 관찰이고 채택 판정 아님. 먼저 볼 것: ① 그 좌석이 장면부터 5R 시작까지 받은 자원(수마다 순증가, 자기 환전 제외; 파워로 환산 광석 3 · 돈 1 · QIC 4 · 지식 4 · 충전 1) 큐 − teacher, 장면별과 평균, 더 받은 장면 수 ② 얻은 충전 환산(charges_gained; 1–3R 창이 아니라 장면부터 5R까지라 A/B 판정값과 다름). 함께: 큐가 끝까지 두어졌는지(done · broken), 첫 연방 라운드 · 건물 · 위성, 연방 수, 건물 수, 60초 초과 결정. 읽는 법: 받은 자원이 늘지 않으면 수나 건물을 아낀 것만으로는 이득으로 치지 않음. 예상 2–4시간, 제한 8시간.",
+ "run": ["{python}", "lab/scratch_fedwide_play.py", "--jobs", "{jobs}", "--out", "runs/lab-164-fedwide-resources-scenes/metrics.json"],
+ "metrics": "runs/lab-164-fedwide-resources-scenes/metrics.json",
+ "timeout_hours": 8
+}
