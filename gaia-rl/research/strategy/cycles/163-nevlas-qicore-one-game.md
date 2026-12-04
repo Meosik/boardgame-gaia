@@ -78,4 +78,5 @@ No code or deployment change in this cycle. Lab queue empty; the theory phase st
 - (ㄴ) `fill_short` (E567): one comparison for the way that fills what is short, with the burn it needs. Bot turn, no game. Serves Itars and the later rounds of Nevlas too.
 - (ㄷ) Xenos' R1–R3 of 162 and 163 side by side (academy in R2 there, none here). Bot turn, replay only.
 
-Bot recommendation (changed in the debate of E569): first the burn lines of E569 side by side, which set the condition of (ㄴ), then (ㄱ) → (ㄴ). The next game waits for the user's 「돌려」.
+Bot recommendation (changed in the debate of E569): first the burn lines of E569 side by side, which set the condition of (ㄴ), then (ㄱ) → (ㄴ).
+Done in E570: no gain from burning in 18 scenes (−13 charges, better in 5), so (ㄴ) only for an action that is already open. The next game waits for the user's 「돌려」.
