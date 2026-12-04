@@ -82,6 +82,8 @@ def find_scenes(game):
     scenes, had = [], set()
     for i, row in enumerate(rows):
         seat, state = snap['player'], snap['state']
+        if state['round'] >= min(4, END_ROUND):         # the charges are compared at the start of round 4
+            break
         if (seat is not None and fed_queue.action_phase(snap) and not state['players'][seat].get('federated_hexes')
                 and any(c['action']['type'] == 'Pass' for c in snap['candidates']) and len({k for k in had if k[0] == seat}) < 2):
             q = queues(env, snap)
@@ -100,7 +102,8 @@ def find_scenes(game):
 
 
 def received(before, after, kind):
-    """What the seat got in one step; its own conversions give nothing."""
+    """Net increase of each resource in one step, not the gross income: a step that pays 3 ore and gives 2 counts as 0 here and as 1 spent.
+    Its own conversions give nothing."""
     a, b = before['resources'], after['resources']
     if kind == 'FreeAction':
         return {}
@@ -197,6 +200,7 @@ def child(*args):
 
 
 def table(rows):
+    print('received / spent = sums of the net increases / decreases of each step, not gross income and costs')
     print('game row round faction | arm | queue | received (power) ore credits qic knowledge charged | spent (power) | charges to R4, to the end | buildings | federations (first) | over 60 s')
     for r in rows:
         if 'error' in r:
@@ -209,9 +213,11 @@ def table(rows):
     for arm in MOVES:
         pairs = [(r, base[r['game'], r['row']]) for r in rows if arm in r['arm'].split('=') and 'error' not in r and (r['game'], r['row']) in base]
         if pairs:
-            print(f"{arm} - teacher, {len(pairs)} scenes:", *(f"{k} {sum((r[k] or 0)-(b[k] or 0) for r, b in pairs)/len(pairs):+.1f}" for k in
-                                                              ('charges_to_r4', 'received_in_power', 'spent_in_power', 'charges_gained', 'buildings', 'federations', 'vp')),
-                  '| more resources in', sum(r['received_in_power'] > b['received_in_power'] for r, b in pairs))
+            print(f"{arm} - teacher, {len(pairs)} scenes:", end=' ')
+            for k in ('charges_to_r4', 'received_in_power', 'spent_in_power', 'charges_gained', 'buildings', 'federations', 'vp'):
+                known = [r[k]-b[k] for r, b in pairs if r[k] is not None and b[k] is not None]
+                print(k, f'{sum(known)/len(known):+.1f} ({len(known)})' if known else 'not measured', end=' ')
+            print('| more resources in', sum(r['received_in_power'] > b['received_in_power'] for r, b in pairs))
 
 
 def main():
