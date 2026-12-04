@@ -56,6 +56,33 @@ class FedQueueWideTests(unittest.TestCase):
         self.assertEqual(played[-1], 'FormFederation')
         self.assertEqual({str(h) for h in snap['state']['players'][self.me]['federated_hexes']}, set.union(*fed_queue.declared(goal.steps[-1])))
 
+    def test_other_way_to_the_same_buildings(self):
+        """Codex debate 2026-12-05: when the bans close the cheapest way, another way to the same buildings is played."""
+        best = self.find(self.snap)
+        closed = next(s for s in best if not s.coord)
+
+        def allowed(env, snap):
+            return {i for i, c in enumerate(snap['candidates']) if not fed_queue.matches(closed, c['action'])}
+        other = self.find_again(allowed)
+        self.assertIsNotNone(other)
+        self.assertNotIn(closed, other)
+        self.assertEqual(*({(s.coord, s.target) for s in steps if s.coord} for steps in (best, other)))
+        self.assertEqual(fed_queue.declared(best[-1]), fed_queue.declared(other[-1]))
+
+    def find_again(self, allowed):
+        with mock.patch.dict(fed_queue._memo, clear=True):
+            return self.find(self.snap, allowed)
+
+    def test_ways_keep_the_tokens(self):
+        """Conversions and resource actions move power tokens, they remove none: the same buildings have the same satellites to place."""
+        def tokens(snap):
+            power = snap['state']['players'][self.me]['resources']['power']
+            return sum(power[b] for b in ('bowl1', 'bowl2', 'bowl3'))
+        moves = [i for i, c in enumerate(self.snap['candidates']) if fed_queue.conversion(c['action']) or fed_queue.step_of(c['action'])]
+        self.assertTrue(moves)
+        for i in moves:
+            self.assertEqual(tokens(fed_queue.after(self.env, self.snap, i)[1]), tokens(self.snap), self.snap['candidates'][i]['action'])
+
     def test_goal_of_search_and_observe_keep_it(self):
         from four_factions.preparation import Policies, PolicyCache
         goals = []

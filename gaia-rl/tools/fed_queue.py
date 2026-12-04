@@ -30,7 +30,8 @@ MOST_RESOURCES = 2
 RESOURCE_ACTIONS = (3, 4)       # power actions: 2 ore, 7 credits
 WIDE_BUILDS = ('RoundBoosterTerraformBuild', 'RoundBoosterRangeBuild', 'PowerAction')
 CONVERSIONS = ('PowerToCredit', 'GaiaformerToQic', 'PowerToOre', 'QicToOre', 'PowerToQic')      # tried in this order, small counts first
-NODES = 150             # positions built on in one wide search, fewest steps first
+WAYS = 4                # ways to the same buildings checked against the bans for each of the TRIES federations, cheapest first
+NODES = 150           # positions built on in one wide search, fewest steps first
 
 
 def wide():
@@ -211,12 +212,13 @@ def _few(snapshot, tokens):
 
 
 def _wide_positions(env, snap, live, limit, enough):
-    """[(path, snapshot with at most `limit` tokens, what the path cost)] of fed_queue_wide: resource actions first, then builds, each step with a
-    conversion when it needs one.  `enough(state, builds)`: can so many more builds reach the power?  The same buildings are kept by their
-    shortest path."""
+    """[(ways, snapshot with at most `limit` tokens)] of fed_queue_wide, one for each set of buildings; ways = [(path, what it cost, credits left)].
+    Resource actions first, then builds, each step with a conversion when it needs one.  `enough(state, builds)`: can so many more builds
+    reach the power?  No step or conversion looked for here changes the number of power tokens, so the same buildings have the same
+    federations whatever the way; which way is cheapest and which one the bans leave is asked in find."""
     import fed_next_cost
     stock = fed_next_cost.stock(snap['state']['players'][snap['player']])
-    actor, out, shown, seen, built_on = snap['player'], [], set(), set(), 0
+    actor, out, seen, built_on = snap['player'], {}, set(), 0
     todo = [(env, snap, (), 0)]
     while todo and built_on < NODES:
         env, snap, path, builds = todo.pop(0)
@@ -247,12 +249,14 @@ def _wide_positions(env, snap, live, limit, enough):
             if snap2.get('player') != actor or not enough(snap2['state'], MOST_STEPS-more):
                 continue
             made = frozenset(s.coord+s.target for s in (*path, step) if s.coord)
-            if made and made not in shown and enough(snap2['state'], 0):
-                shown.add(made)
-                out.append(((*path, step), _few(snap2, limit), fed_next_cost.MOVE*(len(path)+1)+stock-fed_next_cost.stock(snap2['state']['players'][actor])))
+            if made and enough(snap2['state'], 0):
+                if made not in out:
+                    out[made] = ([], _few(snap2, limit))
+                player = snap2['state']['players'][actor]
+                out[made][0].append(((*path, step), fed_next_cost.MOVE*(len(path)+1)+stock-fed_next_cost.stock(player), player['resources']['credits']))
             if more < MOST_STEPS:
                 todo.append((env2, snap2, (*path, step), more))
-    return out
+    return list(out.values())
 
 
 def find(snapshot, live, allowed):
@@ -296,14 +300,14 @@ def find(snapshot, live, allowed):
         now = (*feds[0][:2], max(spare(state, f[2], f[3])[0] for f in best))
     limit = tp._fed_satellite_limit(state, player) if now is None else now[1]
     found, seen = [], set()
-    spent = {}          # fed_queue_wide: path -> what its moves cost, in fed_next_cost's units, so that a move made early is no gain by itself
     todo = [(Environment.from_state_json(json.dumps(state), 2000), None, ())]
     todo[0] = (todo[0][0], json.loads(todo[0][0].snapshot_json()), ())
     if broad:
-        for path, snap, spent[path] in _wide_positions(*todo.pop()[:2], live, limit, lambda st, left: power(st)+each*left >= need):
+        # ways: what their moves cost, in fed_next_cost's units, so that a move made early is no gain by itself
+        for ways, snap in _wide_positions(*todo.pop()[:2], live, limit, lambda st, left: power(st)+each*left >= need):
             drop = tp._menu_fed_out(state, snap['state']['players'][actor], snap['candidates'])
-            credits = snap['state']['players'][actor]['resources']['credits']
-            found += [(mines, sats, -credits, len(found)+n, hexes, routes, path, snap['state'])
+            credits = max(w[2] for w in ways)
+            found += [(mines, sats, -credits, len(found)+n, hexes, routes, ways, snap['state'])
                       for n, (mines, sats, hexes, routes) in enumerate(_shapes(snap, {i for i in range(len(snap['candidates'])) if i not in drop}))
                       if sats <= limit and (now is None or mines <= now[0])]
     while todo:
@@ -312,7 +316,7 @@ def find(snapshot, live, allowed):
             drop = tp._menu_fed_out(state, snap['state']['players'][actor], snap['candidates'])
             keep = {i for i in range(len(snap['candidates'])) if i not in drop}
             credits = snap['state']['players'][actor]['resources']['credits']
-            found += [(mines, sats, -credits, len(found)+n, hexes, routes, path, snap['state'])
+            found += [(mines, sats, -credits, len(found)+n, hexes, routes, [(path, 0, credits)], snap['state'])
                       for n, (mines, sats, hexes, routes) in enumerate(_shapes(snap, keep))
                       if sats <= limit and (now is None or (mines <= now[0] and (mines, sats) != now[:2]))]
         if len(path) == MOST_STEPS:
@@ -333,18 +337,24 @@ def find(snapshot, live, allowed):
     steps, tries = None, 0
     for same, group in groupby(sorted(found, key=lambda f: f[:4])[:SPARES], key=lambda f: f[:2]):      # the next group only when this one gives nothing
         ranked = []
-        for mines, sats, credits, n, hexes, routes, path, st in group:
+        for mines, sats, _, n, hexes, routes, ways, st in group:
             held, places = spare(st, hexes, routes)
-            whole = spent.get(path, 0)-held
-            # As many mines and satellites as a federation open now (fed_queue_wide only): worth the wait when it saves a whole move.
-            if now is None or (held >= now[2] if same != now[:2] else whole+fed_next_cost.MOVE <= -now[2]):
-                ranked.append((whole, len(path), credits, n, (*path, declaration(hexes, places))))
-        for option in sorted(ranked, key=lambda f: f[:4])[:TRIES-tries]:
+            for path, spent, credits in ways:
+                whole = spent-held
+                # As many mines and satellites as a federation open now (fed_queue_wide only): worth the wait when it saves a whole move.
+                if now is None or (held >= now[2] if same != now[:2] else whole+fed_next_cost.MOVE <= -now[2]):
+                    ranked.append((whole, len(path), -credits, n, (*path, declaration(hexes, places))))
+        feds = {}           # federation -> its ways, cheapest first; the bans can close one way and leave another
+        for option in sorted(ranked, key=lambda f: f[:4]):
+            feds.setdefault(option[3], []).append(option[-1])
+        for ways in list(feds.values())[:TRIES-tries]:
             tries += 1
-            goal = as_goal(state, option[-1])
-            real = Environment.from_state_json(json.dumps(state), 2000)
-            if open_now(real, json.loads(real.snapshot_json()), goal, allowed):
-                steps = option[-1]
+            for way in ways[:WAYS]:
+                real = Environment.from_state_json(json.dumps(state), 2000)
+                if open_now(real, json.loads(real.snapshot_json()), as_goal(state, way), allowed):
+                    steps = way
+                    break
+            if steps:
                 break
         if steps or tries == TRIES:
             break
