@@ -1,0 +1,81 @@
+# Cycle 163 — 162's game again with keep_token, nevlas_tracks, qic_ore and the two repairs of E557, observation, 6R
+
+A = B = `tools/teacher-a-search4-h1-all-tier-openingneeds-creditpaths-fednext-passalt-tsonward-labtwo-tsspare-pilab-fedpower-fedqueue-roundqueue-bigfirst-order-idlecredit-keeptoken-nevlastracks-qicore-cap60-p2.json`
+(162's teacher + the two repairs of E557 + `keep_token` E558–E559 + `nevlas_tracks` E561 + `qic_ore` E563).
+Queued 2026-12-05, user 「돌려봐」 (E564, one-game exception to the theory phase).
+Pre-registered verdict: none (one game, four changes together; no difference is read as the effect of one rule). Read alongside: ①–⑦ of the queue note.
+e362-20388 Bescods / Nevlas / BalTaks / Xenos, one game, comparisons 4, cap 60 s, agentmaco, commit 99363936,
+2026-12-05 01:04 → 01:28 (24 min; 162 37 min). Result: lab/results/163-nevlas-qicore-one-game.md.
+
+**Health: clean.** 1 of 1 games complete, 320 decisions, no error, timeout or fallback. Decision time mean 4.6 s, median 0.3 s, max 60.1 s,
+3 over 60 s (162: 6.8, 0.2, 60.1, 16). The result page has no second-model review section.
+
+All scripts were run through `lab/scratch_163_run.py` (engine copy of this game; 162 through `scratch_162_run.py`).
+
+## Charges in rounds 1–3 (reference, no verdict)
+
+Charges, federations, satellites `lab/scratch_faction_spread.py` (the corrected charge settings of E565 for both games, so the 162 column differs from
+the document of cycle 162); final power `lab/scratch_power21.py` (engine's federation power; the spread script counts Bescods lower).
+
+| Seat | Charges R1–3 163 / 162 | Federations 163 (round: satellites) | 162 | Final power (need) | Buildings end of R3 163 / 162 | Final VP 163 / 162 |
+|---|---|---|---|---|---|---|
+| Bescods | 205.0 / 224.3 | 2 (R2: 3, R5: 2) | 3 | 21 (21) | 8 / 9 | 91 / 117 |
+| Nevlas | 141.3 / 152.6 | 2 (R2: 2, R6: 4) | 1 | 21 (21) | **4** / 6 | 109 / 74 |
+| BalTaks | 169.2 / 149.6 | 2 (R2: 3, R6: 2) | 2 | 18 (21) | 6 / 8 | 100 / 97 |
+| Xenos | 105.8 / 182.6 | 3 (R3: 5, R5: 6, R6: 8) | 3 | 23 (18) | 9 / 6 | 86 / 102 |
+
+Federations 9 (162: 9), seats with three **1 of 4** (162: 2 of 4). The target, three for every seat, is not met.
+
+## Activation
+
+- **Institute, Nevlas (`big_first` + the repair)**: built in **R1** (row 44). 162: never.
+- **nevlas_tracks** (`lab/scratch_162_tracks.py`, level at the start of the round): Economy 1 R2, 2 R3; Science 2 R3, 4 R4, 5 R5; Navigation 1 R3, 2 R4, 3 in R6;
+  Gaia 0. Economy 2 in R2, Science 3 in R3, Navigation 2 in R3 after it; Navigation 1 was there before Science 3 (where from not traced). `knowledge-four`: 0 comparisons.
+- **keep_token** (`lab/scratch_163_rules.py`): own moves in R1–5 that leave fewer than 2 tokens in the bowls: **0** in all four seats. Nevlas
+  at the start of R2–R6: 6 · 4 · 5 · 6 · 7 tokens; 162 had 1 from R3 on. Offers with empty bowls: 1, Xenos in R6.
+- **qic_ore**: the name `qic-ore` in 4 comparisons, `qic-kept` in 0.
+  Won 2: Nevlas R5 row 244 (122.35 against 118.97 → mine −6,0) and row 248 (127.95 against 122.35 → mine −6,7 with the ship's terraforming). Each of the two mines spent one more QIC.
+  Lost 2: Xenos R3 row 119 (254.20 against 254.26), Nevlas R4 row 186 (311.38 against 318.22).
+  Both mines were built at once; Nevlas had no QIC left at the pass and started R6 with 0. No QIC action was on offer at either row (`lab/scratch_163_ore.py`).
+  Decisions where the condition held and a comparison ran without it because the place was taken: 0. In 22 others there was no comparison at all
+  (the move came from the round queue or the base order).
+  The other six QIC → ore conversions, not from this comparison: BalTaks R1 (academy), R3 (lab), R6 (mine); Nevlas R2 (lab); Xenos R6 two (trading station).
+- **PowerToOreAndCredit** (first game with an institute): on the engine's menu in 25 decisions, played **0** times. As written: the teacher keeps it only when ore
+  **and** credits are short by an odd number (`teacher_patches.py` `_pay_kinds`); Nevlas held 5 or more credits in 18 of the 25.
+- **round_queue** (`lab/scratch_161_queue.py`): of 240 own-turn moves 179 from the queue (75%), 55 after a comparison, 6 neither.
+
+## Reading (HANDOFF 1 order)
+
+No verdict; ① one game. What follows is what this game shows about Nevlas, the seat the changes were for.
+
+**Nevlas is short of ore with credits to spare** (`lab/scratch_faction_ledger.py`). Ore income of R1–2: 5 (162: 9). New building places R1–R6: 1 · **0** · 1 · 2 · 3 · 1.
+At the passes of R1–R4: ore 0 · 0 · 1 · 1, credits 13 · 7 · 10 · 10. This is the picture of Itars in E566.
+
+**The 2-ore power action of R1 was lost by building the institute late.** The source's order is "institute as soon as the game starts, aim at the
+2-ore power action" (B8-03 ①, B08 pp. 4, 7–10, base game). In the game:
+
+1. The institute could be bought at rows 23, 30, 36 and 37; it was built at row 44. The seat played the booster mine, the entry to Rebellion,
+   3 power → 3 knowledge and Economy first. `big_first` allows that: it bans only moves after which the institute cannot be paid any more.
+2. BalTaks took the 2-ore action at row 31. At row 49 (4 power, 0 ore) it was gone; Nevlas took 7 credits and passed with 13.
+3. **Check with the engine (`lab/scratch_163_pi_first.py 23`)**: institute at row 23, the others repeat their logged actions. At Nevlas' next own move it holds
+   1 ore, 8 credits, power 0/2/4, and the 2-ore action **and** the booster mine are both legal. Institute at row 30: the action is gone, BalTaks takes it first.
+   This is legality only. The value of the line and whether Nevlas then also gets a lab in R1 were not computed, and another seat might answer differently.
+
+So ③, scope of `big_first`: right target, no word about when.
+
+**Why three seats stop at two federations** (`lab/scratch_154_all_feds.py`, power outside the two federations at the end; 7 needed): Bescods 4, Nevlas 5, BalTaks 3.
+Bescods and Nevlas have 21 in all, exactly the need, but more than 7 stands in a federation: mines and upgrades added to one that was already formed.
+BalTaks has 18. In R4 it added no new place.
+
+**Xenos** has three federations with 5, 6 and 8 satellites (19) and the lowest VP of the game. Its charges are 77 lower than in 162; not analysed here.
+
+No code or deployment change in this cycle. Lab queue empty; the theory phase stays.
+
+## Proposal (user decision, nothing queued)
+
+- (ㄱ) Nevlas: the institute **at the first own move at which it can be paid** while the 2-ore action of R1 is still open (B8-03 ①), as a switch of `big_first`, off by default,
+  with tests; then this game from row 23 to the end of R3 with and without it. Bot turn, no game. Decides: the R1 action taken, ore and new places in R1–R3, federations.
+- (ㄴ) `fill_short` (E567): one comparison for the way that fills what is short, with the burn it needs. Bot turn, no game. Serves Itars and the later rounds of Nevlas too.
+- (ㄷ) Xenos' R1–R3 of 162 and 163 side by side (academy in R2 there, none here). Bot turn, replay only.
+
+Bot recommendation: (ㄱ) → (ㄴ). The next game waits for the user's 「돌려」.
