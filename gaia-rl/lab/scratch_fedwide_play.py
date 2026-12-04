@@ -139,6 +139,7 @@ def play(scene, arm):
     if arm != 'teacher':
         goal = goal_from_dict({'name': fed_queue.NAME, 'family': 'root', 'level': scene['round'], 'steps': scene['arms'][arm]})
     start, got, log, queue, slow, first_fed, count = charge_rounds.charges(snap['state'], seat), dict.fromkeys(PRICE, 0), [], 'none' if goal is None else 'open', 0, None, 0
+    spent, to_r4 = dict.fromkeys(('ore', 'credits', 'qic', 'knowledge'), 0), None
     while not env.is_terminal() and not charge_rounds.round_started(snap['state'], END_ROUND):
         index = None
         if goal is not None and snap['player'] == seat and fed_queue.action_phase(snap):
@@ -163,8 +164,14 @@ def play(scene, arm):
         before = step(decision, index)
         count += 1
         old, new = before['state']['players'][seat], snap['state']['players'][seat]
-        for k, v in received(old, new, action['type'] if actor == seat else None).items():
+        kind = action['type'] if actor == seat else None
+        for k, v in received(old, new, kind).items():
             got[k] += v
+        if kind != 'FreeAction':
+            for k in spent:
+                spent[k] += max(0, old['resources'][k]-new['resources'][k])
+        if to_r4 is None and charge_rounds.round_started(snap['state'], 4):     # the end of the window A/B tests are judged by
+            to_r4 = round(charge_rounds.charges(snap['state'], seat)-start, 1)
         if actor == seat and before['state']['round'] == scene['round'] and fed_queue.action_phase(before):
             log.append(' '.join(str(x) for x in (action.get('kind') or action['type'], action.get('to') or action.get('id') or '', action.get('coord') or '') if x != ''))
         if first_fed is None and not old.get('federated_hexes') and new.get('federated_hexes'):
@@ -174,7 +181,8 @@ def play(scene, arm):
                          'satellites': len(action.get('satellite_hexes') or ())}
     player = snap['state']['players'][seat]
     return {**{k: scene[k] for k in ('game', 'row', 'round', 'faction', 'why')}, 'arm': arm, 'queue': queue, 'received': got,
-            'received_in_power': sum(PRICE[k]*v for k, v in got.items()), 'charges_gained': round(charge_rounds.charges(snap['state'], seat)-start, 1),
+            'received_in_power': sum(PRICE[k]*v for k, v in got.items()), 'spent': spent,
+            'spent_in_power': sum(PRICE[k]*v for k, v in spent.items()), 'charges_to_r4': to_r4, 'charges_gained': round(charge_rounds.charges(snap['state'], seat)-start, 1),
             'left': {k: player['resources'][k] for k in ('ore', 'credits', 'qic', 'knowledge', 'power')}, 'buildings': len(player['structures']),
             'federations': tp._federations_formed(player), 'first_federation': first_fed, 'vp': player['vp'], 'end_round': snap['state']['round'],
             'decisions': count, 'over_60s': slow, 'moves_of_the_round': log}
@@ -189,20 +197,20 @@ def child(*args):
 
 
 def table(rows):
-    print('game row round faction | arm | queue | received (power) ore credits qic knowledge charged | charges | buildings | federations (first) | over 60 s')
+    print('game row round faction | arm | queue | received (power) ore credits qic knowledge charged | spent (power) | charges to R4, to the end | buildings | federations (first) | over 60 s')
     for r in rows:
         if 'error' in r:
             print(r['game'], r['row'], r['faction'], r['arm'], 'ERROR', r['error'][-300:])
             continue
         f = r['first_federation']
         print(r['game'], r['row'], f"R{r['round']}", r['faction'], '|', r['arm'], '|', r['queue'], '|', r['received_in_power'], *r['received'].values(), '|',
-              r['charges_gained'], '|', r['buildings'], '|', r['federations'], f and f"(R{f['round']}: {f['buildings']} buildings, {f['mines']} mines, {f['satellites']} satellites)", '|', r['over_60s'])
+              r['spent_in_power'], '|', r['charges_to_r4'], r['charges_gained'], '|', r['buildings'], '|', r['federations'], f and f"(R{f['round']}: {f['buildings']} buildings, {f['mines']} mines, {f['satellites']} satellites)", '|', r['over_60s'])
     base = {(r['game'], r['row']): r for r in rows if r['arm'] == 'teacher' and 'error' not in r}
     for arm in MOVES:
         pairs = [(r, base[r['game'], r['row']]) for r in rows if arm in r['arm'].split('=') and 'error' not in r and (r['game'], r['row']) in base]
         if pairs:
-            print(f"{arm} - teacher, {len(pairs)} scenes:", *(f"{k} {sum(r[k]-b[k] for r, b in pairs)/len(pairs):+.1f}" for k in
-                                                              ('received_in_power', 'charges_gained', 'buildings', 'federations', 'vp')),
+            print(f"{arm} - teacher, {len(pairs)} scenes:", *(f"{k} {sum((r[k] or 0)-(b[k] or 0) for r, b in pairs)/len(pairs):+.1f}" for k in
+                                                              ('charges_to_r4', 'received_in_power', 'spent_in_power', 'charges_gained', 'buildings', 'federations', 'vp')),
                   '| more resources in', sum(r['received_in_power'] > b['received_in_power'] for r, b in pairs))
 
 
