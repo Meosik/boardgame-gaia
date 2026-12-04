@@ -2,7 +2,7 @@
 A. Each new building that joined a federation after the first one while no site outside was legal: the sites outside with 1 QIC more, with one navigation
    level more, and with the navigation level that brings the next range; and the own moves earlier in that round (and at that decision) that brought a QIC or a navigation level.
 B. Each first federation: the line it stands in = own buildings and free usable planets (tp._fed_plan_usable: Gaia, or at most the terraforming steps it allows)
-   joined when at most 2 apart; what the federation uses, the planets it closes (they touch it, a mine there joins it), and the pieces left on the sides.
+   joined when at most 2 apart (satellites join nothing, before or after; a federation can stand in several lines); what the federation uses, the planets it closes (they touch it, a mine there joins it), and the pieces left on the sides.
 A calculation on the record, no game and no line played on.  Run with scratch_162_run.py (161, 162) or scratch_163_run.py (163).   scratch_range_line.py <run dir>"""
 import copy
 import gzip
@@ -113,10 +113,12 @@ for i, row in enumerate(log):
             fed = inside(after, seat)
             touch = {str(n) for h in fed for n in tp._hex_neighbors(h)}-fed
             free = {h for h, c in board.items() if c.get('planet') and c['planet'].get('owner') is None and not c['structures'] and tp._fed_plan_usable(after, p, c['planet'])}
-            line = next(x for x in pieces(own(after, seat) | free | fed) if fed & set(x))
-            planets = [h for h in line if board[h].get('planet')]
-            rest = [h for h in planets if h not in fed and h not in touch]
-            print(f"B {who} row {i} R{state['round']}: line of {len(planets)} (own {len(own(after, seat) & set(planets))}), used {len(fed & set(planets))}, closed by touching {sorted(h for h in planets if h in touch)}, "
-                  f"pieces left {[(len(x), 'own '+str(len(own(after, seat) & set(x)))) for x in pieces(rest)]}")
+            # The same graph before and after: planets only, no satellites.  A line is cut when what is left of it is in more than one piece.
+            for line in pieces({h for h in own(after, seat) | free if board[h].get('planet')}):
+                if not fed & set(line):
+                    continue
+                left = pieces([h for h in line if h not in fed and h not in touch])
+                print(f"B {who} row {i} R{state['round']}: {'CUT' if len(left) > 1 else 'not cut'}, line of {len(line)} (own {len(own(after, seat) & set(line))}), used {len(fed & set(line))}, "
+                      f"closed by touching {sorted(h for h in line if h in touch)}, pieces left {[(len(x), 'own '+str(len(own(after, seat) & set(x)))) for x in left]}")
     env.step(row['decision_id'], row['index'])
     snap = json.loads(env.snapshot_json())
