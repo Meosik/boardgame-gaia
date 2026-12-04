@@ -5965,6 +5965,8 @@ def install_task_dedup():
                 fed_refill_slot(snapshot, scores, goals)
             if _guide.get('firaks_twilight'):   # last, so that it ends in front
                 firaks_twilight_slot(snapshot, scores, goals)
+            if _guide.get('fed_queue'):
+                fed_queue_slot(snapshot, scores, goals)
             kept = []
             for goal in goals:
                 if not _task_in(goal, kept):
@@ -8730,6 +8732,114 @@ def fed_ts_first_scores(env, snapshot, scores):
     return lifted
 
 
+# fed_queue (E534-E535, tools/fed_queue.py): the first federation as a queue "mines / trading stations, then the declaration".  It
+# takes one comparison; once it won, it is kept in the memory ('_fed_queue') and every other move is blocked until the
+# declaration.  It is dropped when one of its steps cannot be played any more, when a ban stops the next step, or when the round ends.
+FED_QUEUE_WHY = 'fed_queue: the moves up to the declaration are fixed (E535)'
+
+
+def _fed_queue_rank():
+    """The whole ranking without parallel_search's cached root."""
+    import four_factions.preparation as p
+    rank = p.Policies.rank
+    return rank.__wrapped__ if getattr(rank, '_parallel', False) else rank
+
+
+def _fed_queue_allowed(env, snapshot):
+    """Indices the teacher's bans leave in a position we only imagine (empty memory)."""
+    from current_actions.conservation import blocked
+    from four_factions.preparation import Policies, PolicyCache
+    kept = dict(_fed_scores)        # ranking replaces the root's entry, which the federation / flip goals read
+    try:
+        scores = _fed_queue_rank()(Policies({}, cache=PolicyCache(), shared_factions=True), env, snapshot)
+    finally:
+        _fed_scores.clear()
+        _fed_scores.update(kept)
+    return {i for i, s in enumerate(scores) if not blocked(s)}
+
+
+def fed_queue_slot(snapshot, scores, goals):
+    """Put the best queue in front of search's goals (in place), so that it takes one of the four comparisons. The rollout judges."""
+    import fed_queue
+    from current_actions.conservation import blocked
+    if not fed_queue.action_phase(snapshot):
+        return
+    live = {i for i, s in enumerate(scores) if not blocked(s)}
+    steps = fed_queue.find(snapshot, live, _fed_queue_allowed)
+    if not steps:
+        return
+    first = max((i for i in live if fed_queue.matches(steps[0], snapshot['candidates'][i]['action'])),
+                key=lambda i: (scores[i][0], -i), default=None)
+    if first is not None:
+        goals.insert(0, fed_queue.as_goal(snapshot['state'], steps, first))
+
+
+def fed_queue_hold(env, snapshot, scores, memory):
+    """Every candidate but the queue's next step blocked while a queue is kept and all its steps left can be played."""
+    import fed_queue
+    from current_actions.conservation import blocked
+    from four_factions.preparation import goal_from_dict
+    saved = ((memory or {}).get('_fed_queue') or {}).get(str(snapshot.get('player')))
+    if not saved or not fed_queue.action_phase(snapshot):
+        return scores
+    now = {i for i in fed_queue.open_now(env, snapshot, goal_from_dict(saved)) if not blocked(scores[i])}
+    if not now:
+        return scores
+    return _block_out(scores, {i for i in range(len(scores)) if i not in now}, FED_QUEUE_WHY)
+
+
+def install_fed_queue():
+    """Policies.rank: fed_queue_hold (root and rollouts). rollout: a queue's own comparison is played as if it were kept.
+    TimedPreparationTeacher.observe: keep the queue that won, drop it when it is done, left or out of its round."""
+    import four_factions.preparation as p
+    from dataclasses import asdict, replace
+    from four_factions.timed import TimedPreparationTeacher
+    import fed_queue
+    _guide['fed_queue'] = True
+    fed_queue._memo.clear()
+    inner_rank = p.Policies.rank
+    if not getattr(inner_rank, '_fed_queue', False):
+        def rank(self, env, snapshot):
+            return fed_queue_hold(env, snapshot, inner_rank(self, env, snapshot), self.memory)
+        _wrapper_flags(rank, inner_rank, '_fed_queue')
+        rank.__wrapped__ = getattr(inner_rank, '__wrapped__', inner_rank)
+        p.Policies.rank = rank
+    inner_rollout = p.rollout
+    if not getattr(inner_rollout, '_fed_queue', False):
+        def rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs):
+            if goal.name == fed_queue.NAME:
+                policies = policies.clone()
+                policies.memory['_fed_queue'] = {**(policies.memory.get('_fed_queue') or {}), str(snapshot['player']): asdict(goal)}
+            return inner_rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs)
+        _wrapper_flags(rollout, inner_rollout, '_fed_queue')
+        rollout.__wrapped__ = getattr(inner_rollout, '__wrapped__', inner_rollout)
+        p.rollout = rollout
+    inner_observe = TimedPreparationTeacher.observe
+    if not getattr(inner_observe, '_fed_queue', False):
+        def observe(self, before, index, after):
+            from four_factions.preparation import goal_from_dict
+            actor, kept = before.get('player'), self.memory.get('_fed_queue') or {}
+            if actor is not None and fed_queue.action_phase(before):
+                saved = kept.get(str(actor))
+                goal = goal_from_dict(saved) if saved else None
+                if goal is not None:
+                    todo = fed_queue.pending(before['state'], actor, goal)
+                    if not todo or not fed_queue.matches(todo[0], before['candidates'][index]['action']):
+                        goal = None
+                goal = goal or fed_queue.won(getattr(self, 'last_audit', None), before, index)
+                kept = {k: v for k, v in kept.items() if k != str(actor)}
+                if goal is not None:
+                    kept[str(actor)] = asdict(replace(goal, first=None))
+            kept = {k: v for k, v in kept.items() if fed_queue.pending(after['state'], int(k), goal_from_dict(v))}
+            if kept:
+                self.memory['_fed_queue'] = kept
+            else:
+                self.memory.pop('_fed_queue', None)
+            return inner_observe(self, before, index, after)
+        _wrapper_flags(observe, inner_observe, '_fed_queue')
+        TimedPreparationTeacher.observe = observe
+
+
 def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune(seed, **kwargs):
     """Teacher factory: ships_menu1_all_tier + the user's candidate-pruning tables (E362, one game)."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier(seed, **kwargs)
@@ -8958,6 +9068,14 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     planets and the Lost Planet mine, as the engine does. Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab(seed, **kwargs)
     _guide['fed_engine_power'] = True
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue(seed, **kwargs):
+    """Teacher factory: ..._pilab_fedpower + fed_queue (E535): the first federation's mines / trading stations and its declaration are
+    compared as one queue and played to the end once it won. Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower(seed, **kwargs)
+    install_fed_queue()
     return teacher
 
 

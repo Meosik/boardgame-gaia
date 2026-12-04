@@ -1,0 +1,164 @@
+"""fed_queue (E535): the first federation's queue on the two positions of lab 159 that it was made for, played on the engine from
+their saved states (no rollouts): found, kept to the declaration, conversions closed, dropped when broken."""
+import gzip
+import json
+import os
+import unittest
+from dataclasses import asdict
+from pathlib import Path
+from unittest import mock
+
+os.environ.setdefault('GAIA_ENGINE_FIXES_2', '1')
+import teacher_patches as tp
+import fed_queue
+
+SEED = 'e362-20388@factions=Bescods,Itars,BalTaks,Xenos'
+STATES = Path(__file__).resolve().parent/'fixtures'/'fed_queue_159.json.gz'     # rows 78 = Bescods round 2, 107 = Itars round 3
+
+
+class FedQueueTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        name = next(n for n in dir(tp) if n.endswith('_fedpower_fedqueue'))
+        cls.teacher = getattr(tp, name)(SEED, bgg_openings=True, shared_factions=True)
+
+    def setUp(self):
+        self.teacher.memory, self.teacher.prefix, self.teacher.last_audit = {}, [], None
+
+    def scene(self, row):
+        return self.rebuilt(json.loads(gzip.decompress(STATES.read_bytes()))[str(row)])
+
+    @staticmethod
+    def rebuilt(state):
+        from gaia_rl import Environment
+        env = Environment.from_state_json(json.dumps(state), 2000)
+        return env, json.loads(env.snapshot_json())
+
+    def rank(self, env, snap):
+        from four_factions.preparation import Policies, PolicyCache
+        return Policies(self.teacher.memory, cache=PolicyCache(), shared_factions=True).rank(env, snap)
+
+    def goal(self, env, snap):
+        goals = []
+        tp.fed_queue_slot(snap, self.rank(env, snap), goals)
+        return goals[0] if goals else None
+
+    def step(self, env, snap, index):
+        env.step(snap['decision_id'], index)
+        after = json.loads(env.snapshot_json())
+        self.teacher.observe(snap, index, after)
+        return after
+
+    def win(self, snap, goal, value=5.0, other=4.0):
+        self.teacher.last_audit = {'decision_id': snap['decision_id'], 'plans': [
+            {'goal': 'current-choice', 'first': 0, 'complete': True, 'value': other},
+            {'goal': goal.name, 'first': goal.first, 'complete': True, 'value': value, 'goal_spec': json.loads(json.dumps(asdict(goal)))}]}
+
+    def play(self, env, snap, me):
+        """The kept queue to its declaration; the others take the first of the ranking. Returns (our moves, snapshot)."""
+        from current_actions.conservation import blocked
+        from four_factions.preparation import best_index
+        ours = []
+        for _ in range(40):
+            if not self.teacher.memory.get('_fed_queue'):
+                return ours, snap
+            scores = self.rank(env, snap)
+            index = best_index(scores, range(len(scores)))
+            action = snap['candidates'][index]['action']
+            if snap['player'] == me and fed_queue.action_phase(snap):
+                live = [c['action'] for c, s in zip(snap['candidates'], scores) if not blocked(s)]
+                self.assertEqual({a['type'] for a in live}, {action['type']})       # no conversion, no pass, nothing else
+                ours.append((action['type'], action.get('coord') or (len(action['hexes']), len(action['satellite_hexes']))))
+            snap = self.step(env, snap, index)
+        self.fail('the queue did not end')
+
+    def test_bescods_station_then_declaration(self):
+        env, snap = self.scene(78)
+        goal = self.goal(env, snap)
+        self.assertEqual([s.name for s in goal.steps], ['station@-2,-4', 'declare'])
+        self.win(snap, goal)
+        me = snap['player']
+        snap = self.step(env, snap, goal.first)
+        self.assertIn(str(me), self.teacher.memory['_fed_queue'])
+        self.assertNotEqual(snap['player'], me)                                      # kept through the opponents' turns
+        ours, snap = self.play(env, snap, me)
+        self.assertEqual(ours, [('FormFederation', (5, 2))])
+        self.assertIsNone(self.goal(env, snap) if snap['player'] == me else None)
+
+    def itars(self):
+        env, snap = self.scene(107)
+        goal = self.goal(env, snap)
+        self.assertEqual([s.name for s in goal.steps], ['mine@-6,0', 'mine@-7,0', 'declare'])
+        self.win(snap, goal)
+        return env, snap, goal, snap['player']
+
+    def test_itars_two_mines_then_declaration(self):
+        env, snap, goal, me = self.itars()
+        snap = self.step(env, snap, goal.first)
+        ours, snap = self.play(env, snap, me)
+        self.assertEqual(ours, [('Build', '-7,0'), ('FormFederation', (5, 3))])
+        player = snap['state']['players'][me]
+        self.assertEqual(sum(s['hex'] not in player['federated_hexes'] for s in player['structures']), 2)
+
+    def test_conversions_open_without_the_queue_and_closed_with_it(self):
+        from current_actions.conservation import blocked
+        env, snap = self.scene(78)
+        goal = self.goal(env, snap)
+
+        def conversions():
+            return [c for c, s in zip(snap['candidates'], self.rank(env, snap)) if c['action']['type'] == 'FreeAction' and not blocked(s)]
+        self.assertTrue(conversions())
+        self.teacher.memory['_fed_queue'] = {str(snap['player']): asdict(goal)}
+        self.assertEqual(conversions(), [])
+
+    def test_taken_planet_drops_the_queue_and_opens_the_turn(self):
+        from current_actions.conservation import blocked
+        env, snap, goal, me = self.itars()
+        for taken in ('-7,0', '-6,0'):                                               # the second step, the next step
+            with self.subTest(taken=taken):
+                self.setUp()
+                self.teacher.memory['_fed_queue'] = {str(me): asdict(goal)}
+                state = json.loads(json.dumps(snap['state']))
+                other = (me+1) % 4
+                state['board']['hexes'][taken]['planet']['owner'] = other
+                state['board']['hexes'][taken]['structures'] = [{'owner': other, 'kind': 'Mine', 'hex': taken}]
+                state['players'][other]['structures'].append({'hex': taken, 'kind': 'Mine'})
+                env2, snap2 = self.rebuilt(state)
+                held = self.rank(env2, snap2)
+                self.teacher.memory = {}
+                free = self.rank(env2, snap2)
+                self.assertEqual([blocked(s) for s in held], [blocked(s) for s in free])
+                self.teacher.memory['_fed_queue'] = {str(me): asdict(goal)}
+                new = self.goal(env2, snap2)                                         # thought over again, without the planet
+                self.assertFalse(new and any(s.coord == taken for s in new.steps))
+                index = next(i for i, c in enumerate(snap2['candidates']) if c['action']['type'] == 'FormFederation' and not blocked(free[i]))
+                self.step(env2, snap2, index)
+                self.assertNotIn('_fed_queue', self.teacher.memory)
+
+    def test_round_end_drops_the_queue(self):
+        env, snap, goal, me = self.itars()
+        self.assertEqual(len(fed_queue.pending(snap['state'], me, goal)), 3)
+        later = {**snap['state'], 'round': snap['state']['round']+1}
+        self.assertEqual(fed_queue.pending(later, me, goal), [])
+
+    def test_kept_only_when_it_won(self):
+        env, snap, goal, me = self.itars()
+        self.assertIsNotNone(fed_queue.won(self.teacher.last_audit, snap, goal.first))
+        self.win(snap, goal, value=4.0)                                              # a tie, its first step played
+        self.assertIsNotNone(fed_queue.won(self.teacher.last_audit, snap, goal.first))
+        self.assertIsNone(fed_queue.won(self.teacher.last_audit, snap, goal.first+1))
+        self.win(snap, goal, value=3.0)
+        self.assertIsNone(fed_queue.won(self.teacher.last_audit, snap, goal.first))
+        self.win(snap, goal)
+        self.assertIsNone(fed_queue.won(self.teacher.last_audit, {**snap, 'decision_id': -1}, goal.first))
+
+    def test_not_after_the_first_federation_and_not_for_ivits(self):
+        _, snap = self.scene(107)
+        live, player = set(range(len(snap['candidates']))), snap['state']['players'][snap['player']]
+        for change in ({'federated_hexes': ['-8,-1']}, {'faction': 'Ivits'}):
+            with mock.patch.dict(player, change):
+                self.assertIsNone(fed_queue.find(snap, live, lambda *a: None))
+
+
+if __name__ == '__main__':
+    unittest.main()
