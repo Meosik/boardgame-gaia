@@ -8841,7 +8841,8 @@ def install_fed_queue():
 
 
 # round_queue (E536-E537, tools/round_queue.py): the moves of the plan that was chosen are played to the end of the round without new
-# comparisons, until one of them cannot be played, a federation not among them opens, or only the pass is left.
+# comparisons, until one of them cannot be played, a federation not among them opens, a better first-federation queue comes into view
+# (E538), or only the pass is left.
 ROUND_QUEUE_WHY = 'round_queue: the moves of this round are fixed (E537)'
 
 
@@ -8849,12 +8850,16 @@ def round_queue_hold(env, snapshot, scores, memory):
     import round_queue
     from current_actions.conservation import blocked
     saved = ((memory or {}).get(round_queue.KEY) or {}).get(str(snapshot.get('player')))
-    if not saved:
+    if not saved or not saved['todo']:
         return scores
     live = {i for i, s in enumerate(scores) if not blocked(s)}
     index = round_queue.next_index(env, snapshot, saved, live)
+    if index is not None and _guide.get('fed_queue') and str(snapshot['player']) not in (memory.get('_fed_queue') or {}):
+        import fed_queue
+        if round_queue.better_federation(snapshot, saved, fed_queue.find(snapshot, live, _fed_queue_allowed)):
+            index = None            # E538: fed_queue_slot puts this queue among the comparisons; its audit then makes it 'seen'
     if index is None and round_queue.ours(snapshot):        # broken: the search that follows must not meet it again in a fork
-        del memory[round_queue.KEY][str(snapshot['player'])]
+        memory[round_queue.KEY][str(snapshot['player'])] = {**saved, 'todo': []}        # what was compared stays known
     return scores if index is None else _block_out(scores, {i for i in range(len(scores)) if i != index}, ROUND_QUEUE_WHY)
 
 

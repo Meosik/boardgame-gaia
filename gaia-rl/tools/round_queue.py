@@ -5,11 +5,13 @@ A rollout already plays our round to its end and the search kept only its first 
 in the memory ('_round_queue'): our turns' actions with every choice in them (tech tile, track, federation token, satellites) and the
 placements that follow from them (Lost Planet).  Charges, the income order and the pass are left out and decided when they come.
 
-Saved per seat: {'round', 'todo': [action, ...], 'fed': a federation could be declared when we thought}.
-Thought over again: a move left can no longer be played, a federation not in the queue became possible, the queue is empty, a new round."""
+Saved per seat: {'round', 'todo': [action, ...], 'fed': a federation could be declared when we thought, 'seen': the [mines, satellites]
+of every first-federation queue (fed_queue) already compared this round}.
+Thought over again: a move left can no longer be played, a federation not in the queue became possible, a better first-federation queue
+came into view (E538, once each), the queue is empty, a new round."""
 import json
 
-from fed_queue import action_phase
+from fed_queue import NAME as FED_QUEUE, _kind, action_phase
 
 OUTSIDE = ('ChargePower', 'TaklonsChargePower', 'ChooseIncomeOrder')        # faction_teachers.clock.REACTIONS
 KEY = '_round_queue'
@@ -48,6 +50,44 @@ def federation_open(snapshot, live):
     return any(snapshot['candidates'][i]['action']['type'] == 'FormFederation' for i in live)
 
 
+def first_federation(player, todo):
+    """[mines, satellites] of the first federation these moves declare, smaller = better (the order of fed_queue.find); None without one."""
+    kinds = {str(s['hex']): _kind(s) for s in player['structures']}
+    for action in todo:
+        if action['type'] == 'Upgrade':
+            kinds[str(action['coord'])] = action['to']
+        elif action['type'] == 'FormFederation':        # a hex not built on yet = a mine of this queue
+            return [sum(kinds.get(str(h), 'Mine') == 'Mine' for h in action['hexes']), len(action.get('satellite_hexes') or ())]
+    return None
+
+
+def queue_federation(player, steps):
+    """first_federation of a fed_queue's steps."""
+    todo = []
+    for step in steps or ():
+        if step.target == 'FormFederation':
+            todo.append({'type': 'FormFederation', 'hexes': step.payoff.split(), 'satellite_hexes': range(step.level)})
+        elif step.target != 'Mine':
+            todo.append({'type': 'Upgrade', 'coord': step.coord, 'to': step.target})
+    return first_federation(player, todo)
+
+
+def compared(audit, before):
+    """queue_federation of the first-federation queue among this decision's comparisons, as a list of one or none."""
+    from four_factions.preparation import goal_from_dict
+    player = before['state']['players'][before['player']]
+    return [queue_federation(player, goal_from_dict(p['goal_spec']).steps) for p in audit.get('plans') or ()
+            if p.get('goal') == FED_QUEUE and p.get('goal_spec')]
+
+
+def better_federation(snapshot, saved, steps):
+    """Is the first-federation queue found now better than the kept moves' own federation and not one compared before?  It need not
+    beat those compared: they lost in a position that is gone, and may not be possible any more (159 Itars round 3)."""
+    player = snapshot['state']['players'][snapshot['player']]
+    found, own = queue_federation(player, steps), first_federation(player, saved['todo'])
+    return found is not None and found not in saved['seen'] and (own is None or found < own)
+
+
 def new(audit, before, index):
     """What to keep after our move `index`, the moves after it only; None when nothing was compared or nothing is left."""
     plan = chosen(audit, before, index)
@@ -56,7 +96,7 @@ def new(audit, before, index):
         return None
     from current_actions.conservation import blocked
     live = [i for i, s in enumerate(audit.get('scores') or ()) if not blocked(s)]
-    return {'round': before['state']['round'], 'todo': todo[1:], 'fed': federation_open(before, live)}
+    return {'round': before['state']['round'], 'todo': todo[1:], 'fed': federation_open(before, live), 'seen': compared(audit, before)}
 
 
 def _find(snapshot, action):
@@ -124,6 +164,8 @@ def next_index(env, snapshot, saved, live):
 def after_move(saved, audit, before, index):
     """The seat's entry after its own move: the queue without the move played, or a new one when it was thought over again."""
     fresh = new(audit, before, index)
+    if fresh is not None and saved and saved['round'] == fresh['round']:
+        fresh['seen'] = saved['seen']+[k for k in fresh['seen'] if k not in saved['seen']]
     if fresh is not None or any(p.get('complete') for p in (audit or {}).get('plans') or ()
                                 if audit.get('decision_id') == before['decision_id']):
         return fresh

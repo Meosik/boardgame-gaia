@@ -54,7 +54,8 @@ class RoundQueueTests(unittest.TestCase):
 
     @staticmethod
     def entry(snap, todo, fed=True):
-        return {'round': snap['state']['round'], 'todo': todo, 'fed': fed}
+        every = [[mines, satellites] for mines in range(10) for satellites in range(10)]        # no first-federation queue is new
+        return {'round': snap['state']['round'], 'todo': todo, 'fed': fed, 'seen': every}
 
     def audit(self, snap, scores, *plans, selected='root-1'):
         return {'decision_id': snap['decision_id'], 'scores': scores, 'selected': selected, 'plans': list(plans)}
@@ -156,6 +157,49 @@ class RoundQueueTests(unittest.TestCase):
             index = round_queue.next_index(env, snap, entry, live)
             self.assertEqual(index is None, not round_queue.playable(env, snap, entry['todo']))
         self.assertIsNotNone(round_queue.next_index(env, snap, self.entry(snap, [mine], fed=True), live))
+
+    def test_better_first_federation_is_thought_over_once(self):
+        """Itars round 3: a queue with a worse federation is left for the one found now, not for one already compared or as good."""
+        import fed_queue
+        env, snap = self.scene(107)
+        me, free = str(snap['player']), self.live(self.rank(env, snap))
+        player = snap['state']['players'][snap['player']]
+        steps = fed_queue.find(snap, set(free), tp._fed_queue_allowed)
+        best = round_queue.queue_federation(player, steps)
+        declare = self.action(snap, 'FormFederation')
+        self.assertLess(best, round_queue.first_federation(player, [declare]))
+        mine = self.action(snap, 'Build', coord=steps[0].coord)
+        worse, lost = [best[0], best[1]+1], [0, 0]        # lost: better than the one found, compared in a position that is gone
+        for seen, left in (([], True), ([worse], True), ([lost], True), ([lost, best], False)):
+            with self.subTest(seen=seen):
+                self.teacher.memory = {round_queue.KEY: {me: {**self.entry(snap, [mine]), 'seen': seen}}}
+                held = self.live(self.rank(env, snap))
+                self.assertEqual(held == free, left)
+                if not left:
+                    self.assertEqual([snap['candidates'][i]['action'] for i in held], [mine])
+        memory = {round_queue.KEY: {me: {**self.entry(snap, [mine]), 'seen': [lost]}}}
+        scores = [(0.0, '')]*len(snap['candidates'])
+        for _ in range(2):                                  # the search may rank the root again: still open, what was compared kept
+            self.assertIs(tp.round_queue_hold(env, snap, scores, memory), scores)
+            self.assertEqual((memory[round_queue.KEY][me]['todo'], memory[round_queue.KEY][me]['seen']), ([], [lost]))
+        entry = self.entry(snap, [mine, {**declare, 'hexes': steps[-1].payoff.split(), 'satellite_hexes': declare['satellite_hexes'][:steps[-1].level]}])
+        self.assertFalse(round_queue.better_federation(snap, {**entry, 'seen': []}, steps))         # its own federation is as good
+
+    def test_what_was_compared_stays_known(self):
+        import fed_queue
+        from dataclasses import asdict
+        env, snap = self.scene(107)
+        scores = self.rank(env, snap)
+        steps = fed_queue.find(snap, set(self.live(scores)), tp._fed_queue_allowed)
+        best = round_queue.queue_federation(snap['state']['players'][snap['player']], steps)
+        actions = [c['action'] for c in snap['candidates']]
+        plan = {'goal': 'root-1', 'first': 1, 'complete': True, 'value': 2.0, 'actions': [{'round': 3, 'action': a} for a in actions[1:3]]}
+        lost = {'goal': fed_queue.NAME, 'first': 0, 'complete': True, 'value': 1.0, 'actions': [],
+                'goal_spec': json.loads(json.dumps(asdict(fed_queue.as_goal(snap['state'], steps, 0))))}
+        for saved, plans, seen in ((None, [plan], []), (None, [plan, lost], [best]),
+                                   ({**self.entry(snap, []), 'seen': [[0, 0]]}, [plan, lost], [[0, 0], best]),
+                                   ({**self.entry(snap, []), 'seen': [best]}, [plan, lost], [best])):
+            self.assertEqual(round_queue.after_move(saved, self.audit(snap, scores, *plans), snap, 1)['seen'], seen)
 
     def test_entry_after_our_move(self):
         _, snap = self.scene(78)
