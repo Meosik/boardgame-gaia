@@ -35,7 +35,7 @@ for run in map(Path, sys.argv[1:]):
         result = json.loads(file.read_text())
         env = Environment(result['seed'], 2000)
         s = json.loads(env.snapshot_json())
-        seen, ours = defaultdict(list), set()
+        seen, ours, cost = defaultdict(list), set(), {}
         for line in gzip.open(file.parent/'decisions.jsonl.gz', 'rt'):
             row, st, me = json.loads(line), s['state'], s['player']
             rnd, acts = st['round'], [c['action'] for c in s['candidates']]
@@ -64,6 +64,9 @@ for run in map(Path, sys.argv[1:]):
                     else:
                         state = 'only by burning' if can_burn else 'power short'
                     seen[who, rnd, need].append(state)
+                    if state == 'only by burning':      # fewest burns of the round, tokens held before and left after
+                        held = w['bowl1']+w['bowl2']+w['bowl3']
+                        cost[who, rnd, need] = min(cost.get((who, rnd, need), (9, 0, 0)), (burns, held, held-burns))
                     if state in ('open, not taken', 'only by burning'):
                         print(f"{state}: {run.name[4:7]} R{rnd} {who} row{row['step']} {need} short, o{p['resources']['ore']} c{p['resources']['credits']} pw{w['bowl1']}/{w['bowl2']}/{w['bowl3']}")
                 if a['type'] == 'PowerAction' and a.get('id') in NAME:
@@ -86,6 +89,10 @@ for run in map(Path, sys.argv[1:]):
             fate[who, need][best] += 1
             if best in ORDER[1:3] and (who, rnd, 3 if need == 'ore' else 4) in ours:
                 fate['all', 'taken in the same round at a turn that did not count as short'][best] += 1
+            elif best == 'only by burning':
+                burns, held, left = cost[who, rnd, need]
+                fate['burn', need, 'burns'][burns] += 1
+                fate['burn', need, 'burns, tokens held -> left'][f'{burns}: {held}->{left}'] += 1
             fate['all', 'both'][best] += 1
             for x in states:
                 fate['all', 'decisions'][x] += 1
