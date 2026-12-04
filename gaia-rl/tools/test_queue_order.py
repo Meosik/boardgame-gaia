@@ -129,6 +129,42 @@ class QueueOrderTests(unittest.TestCase):
         state = {**snap['state'], 'used_power_actions': [*snap['state']['used_power_actions'], *used]}
         self.assertFalse([k for kind, k in queue_order.takeable({**snap, 'state': state}) if kind == 'power'])
 
+    def asked(self, snap, turn_order, passed=()):
+        """The seats `takeable` asks the engine about, with this turn order (the actor stays to move) and these seats passed."""
+        import gaia_rl
+        real, seats = gaia_rl.Environment, []
+
+        class Spy:
+            @staticmethod
+            def from_state_json(text, *args):
+                env = real.from_state_json(text, *args)
+                seats.append(json.loads(env.snapshot_json())['player'])
+                return env
+
+        state = {**snap['state'], 'turn_order': list(turn_order), 'phase': {'ActionPhase': {'active_player': list(turn_order).index(snap['player'])}},
+                 'players': [{**p, 'passed': i in passed} for i, p in enumerate(snap['state']['players'])]}
+        queue_order._memo.clear()
+        with mock.patch.object(gaia_rl, 'Environment', Spy):
+            queue_order.takeable({**snap, 'state': state})
+        return seats
+
+    def test_takeable_asks_every_opponent_in_the_round_by_seat(self):
+        env, snap = self.scene((0, 0, 5), row='107')
+        me = snap['player']
+        order = [(me+2) % 4, me, (me+3) % 4, (me+1) % 4]            # not the seat order
+        self.assertEqual(sorted(self.asked(snap, order)), sorted(s for s in range(4) if s != me))
+        gone = (me+1) % 4
+        self.assertEqual(sorted(self.asked(snap, order, passed={gone})), sorted(s for s in range(4) if s not in (me, gone)))
+
+    def test_takeable_does_not_mistake_a_seat_for_a_position_in_the_turn_order(self):
+        env, snap = self.scene((0, 0, 5), row='107')
+        me = snap['player']
+        a, b = [s for s in range(4) if s != me][:2]                 # b passed, a is still in; a's seat number = b's position
+        order = [s for s in range(4)]
+        order[a], order[b] = b, a                                   # position a holds seat b
+        self.assertEqual(order[me], me)
+        self.assertEqual(sorted(self.asked(snap, order, passed={b})), sorted(s for s in range(4) if s not in (me, b)))
+
     def test_a_ship_space_is_claimed(self):
         env, snap = self.scene((0, 0, 7), row='107')
         ships = {c['action']['type']: i for i, c in enumerate(snap['candidates']) if queue_order._spaces(env, snap, i)}

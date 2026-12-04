@@ -87,7 +87,7 @@ def takeable(snapshot):
         burnt = {**power, 'bowl2': power['bowl2'] % 2, 'bowl3': power['bowl3']+power['bowl2']//2}       # burning is free, in the same turn
         players[other] = {**player, 'resources': {**player['resources'], 'power': burnt}}
         env = Environment.from_state_json(json.dumps({**state, 'players': players, 'current_player': other,
-                                                      'phase': {'ActionPhase': {'active_player': other}}}), 2000)
+                                                      'phase': {'ActionPhase': {'active_player': state['turn_order'].index(other)}}}), 2000)  # a position in turn_order, not a seat
         snap = json.loads(env.snapshot_json())
         own, seen = {str(s['hex']) for s in player['structures']}, set()
         for i, candidate in enumerate(snap['candidates']):
