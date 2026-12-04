@@ -116,9 +116,20 @@ the same power would have grown outside. With all 14 outside (arithmetic only, t
 
 `lab/scratch_placement.py`, the five seats that had 7 power with all the locked power outside (161 Bescods; 162 Nevlas, BalTaks; 163 Bescods, Nevlas).
 Seven new buildings joined a federation. At **one** of those decisions a site outside was legal (162 BalTaks, R6, 18 sites). At the other six there was none, and the
-seat held 0 QIC at all six. Moved to a site outside at that decision or at the first later turn that had one, with the rest of the log unchanged, the engine offers one more federation in
-**0 of 5** seats. 161 Bescods has the power (9) but needs 12–15 satellites and holds at most 9 tokens; 162 Nevlas reaches 7 and gets no federation even with 15 more tokens;
-the other three stay below 7.
+seat held 0 QIC at all six.
 
-So in these seats another or a later site for the same buildings is not enough. The 0 QIC points to range, but neither QIC nor Navigation was changed, so that is
+Corrected after the debate: the first count took the 8 cheapest sites and the first later turn only, and left the moved building on its old hex record, which counted its
+power twice. Now every site at every later own turn counts, with the original building taken back and its cost refunded; the rest of the log is unchanged.
+
+| Seat | Most outside power (7 needed) | One more federation |
+|---|---:|---|
+| 161 Bescods | 8 | legal in R6 for 9 pairs of sites, all with 6,-5; 7-9 satellites, at most 9 tokens held |
+| 162 Nevlas | 6 | no |
+| 162 BalTaks | 5 | no |
+| 163 Bescods | 7 | no: of 18 choices 8 have no own turn left, 10 get none even with 15 more tokens |
+| 163 Nevlas | 6 | no |
+
+For 161 Bescods the two buildings were priced one at a time. Paid together, no pair leaves the recorded later moves affordable. The nearest (4,-4, then 6,-5) can be built in R5
+and is 2 QIC short later, with 8 satellites. A line that gives up those later QIC uses was not counted, so this seat stays open and the earlier
+sentence that another or a later site is not enough is withdrawn. The 0 QIC points to range, but neither QIC nor Navigation was changed, so that is
 not shown. The composition of the first federation and everything before it were not looked at.
