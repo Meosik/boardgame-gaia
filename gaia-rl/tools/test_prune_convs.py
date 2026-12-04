@@ -103,6 +103,16 @@ class PayFilter(unittest.TestCase):
             snap = snapshot({'ore': 9, 'credits': 20, 'knowledge': have, 'qic': 0}, [], cands, bowl3=16)
             self.assertEqual(self.blocked_kinds(snap), blocked, (have, actions))
 
+    def test_ore_and_credit_together_only_when_both_are_short_by_an_odd_number(self):
+        # E555, Nevlas with the institute and 2 tokens (4 power); 8 mines stand, so an upgrade or 4 knowledge is all there is to pay.
+        # Lab (3 ore, 5 credits): ore and credits held -> is the joint conversion kept?
+        for ore, credits, kept in ((2, 4, True), (2, 5, False), (3, 4, False), (2, 3, False), (1, 4, False)):
+            snap = snapshot({'ore': ore, 'credits': credits, 'knowledge': 9, 'qic': 0},
+                            ['PlanetaryInstitute'] + ['TradingStation']*4 + ['Mine']*8,
+                            [conv('PowerToOreAndCredit'), conv('PowerToOre'), {'type': 'Pass'}], bowl3=2)
+            snap['state']['players'][0]['faction'] = 'Nevlas'
+            self.assertEqual('PowerToOreAndCredit' not in self.blocked_kinds(snap), kept, (ore, credits))
+
     def test_never_blocks_everything(self):
         snap = snapshot({'ore': 9, 'credits': 20, 'knowledge': 9, 'qic': 3}, [], [conv('OreToCredit')])
         self.assertEqual(tp.prune_indices(snap), set())

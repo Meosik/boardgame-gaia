@@ -112,7 +112,9 @@ impl RuleEngine {
                 let player = state.player(player_id).ok_or(RuleError::NotYourTurn)?;
                 // UI representatives use count 1. AI also needs concrete batches, notably
                 // Nevlas PI conversions whose odd power costs can share a token in a batch.
-                for kind in FreeActionKind::ALL {
+                // Ore and credit together is needed once at most: two of them cost 4 tokens, as
+                // 2 ore (3) and 2 credits (1) do.
+                for kind in FreeActionKind::ALL.into_iter().filter(|kind| *kind != FreeActionKind::PowerToOreAndCredit) {
                     for count in 2..=MAX_FREE_ACTION_COUNT {
                         actions.push(GameAction::FreeAction { kind, count });
                     }

@@ -373,9 +373,12 @@ def decision_timing(audit, decision, tick):
 def _worker_env(teacher, dump_dir=None):
     # GAIA_ROLLOUT_DUMP_DIR: the game's directory, absolute because the worker runs in the teacher source
     # folder; forked pool workers inherit it (tools/rollout_dump.py).
+    # GAIA_ENGINE_COPY: a directory made by tools/engine_copy.py; its gaia_rl is found before the installed one.
+    copy = os.environ.get('GAIA_ENGINE_COPY')
+    path = [str(Path(copy).resolve())] if copy else []
     return {**({'GAIA_ROLLOUT_DUMP_DIR': str(Path(dump_dir).resolve())} if dump_dir else {}),
             **os.environ, **teacher.get('env', {}),
-            'PYTHONPATH': teacher['source'], 'PYTHONDONTWRITEBYTECODE': '1'}
+            'PYTHONPATH': os.pathsep.join(path+[teacher['source']]), 'PYTHONDONTWRITEBYTECODE': '1'}
 
 
 class Worker:

@@ -415,6 +415,38 @@ fn nevlas_pi_discounts_spending_but_not_gaia_transfers() {
     }
 }
 
+/// Owner 2026-12-04: power may be mixed over free actions. With the institute 1 ore (3) and 1 credit (1)
+/// are 4 power = 2 tokens; as two conversions they cost 2 + 1.
+#[test]
+fn nevlas_pi_pays_ore_and_credit_together() {
+    use gaia_engine::game_state::{HexCoord, Structure, StructureType};
+    use gaia_engine::rules::engine::AiDecision;
+    let both = |count| GameAction::FreeAction { kind: FreeActionKind::PowerToOreAndCredit, count };
+    let mut state = base_state();
+    state.players[0].resources.power.bowl3 = 2;
+    assert!(RuleEngine::validate_action(&state, 0, &both(1)).is_err(), "another faction");
+    state.players[0].faction = Some(FactionId::Nevlas);
+    assert!(RuleEngine::validate_action(&state, 0, &both(1)).is_err(), "no institute");
+    state.players[0].structures.push(Structure { hex: HexCoord::new(0, 0), kind: StructureType::PlanetaryInstitute });
+    state.players[0].resources.power.bowl3 = 1;
+    assert!(RuleEngine::validate_action(&state, 0, &both(1)).is_err(), "one token is 2 power");
+    state.players[0].resources.power.bowl3 = 4;
+    let counts: Vec<u8> = RuleEngine::ai_decisions(&state).unwrap_or_else(|e| panic!("{e}")).into_iter()
+        .filter_map(|decision| match decision {
+            AiDecision::Game(GameAction::FreeAction { kind: FreeActionKind::PowerToOreAndCredit, count }) => Some(count),
+            _ => None,
+        }).collect();
+    assert_eq!(counts, vec![1], "one candidate, no batches");
+    let (ore, credits, bowl1) = {
+        let r = &state.players[0].resources;
+        (r.ore, r.credits, r.power.bowl1)
+    };
+    RuleEngine::apply_action(&mut state, 0, both(1)).unwrap_or_else(|e| panic!("{e}"));
+    let r = &state.players[0].resources;
+    assert_eq!((r.ore, r.credits, r.power.bowl1, r.power.bowl3), (ore + 1, credits + 1, bowl1 + 2, 2));
+    assert_eq!(state.phase, GamePhase::ActionPhase { active_player: 0 });
+}
+
 #[test]
 fn hadsch_hallas_all_conversions_gate_pi_reject_shortfall_and_repeat_after_reload() {
     use gaia_engine::game_state::{HexCoord, Structure, StructureType};

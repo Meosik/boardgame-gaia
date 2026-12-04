@@ -7693,6 +7693,7 @@ fn free_action_cost(kind: &FreeActionKind) -> (ResourceKind, u8) {
         FreeActionKind::KnowledgeToCredit => (ResourceKind::Knowledge, 1),
         FreeActionKind::OreToCredit => (ResourceKind::Ore, 1),
         FreeActionKind::OreToPower => (ResourceKind::Ore, 1),
+        FreeActionKind::PowerToOreAndCredit => (ResourceKind::Power, 4),
     }
 }
 
@@ -7715,6 +7716,7 @@ fn free_action_gain(kind: &FreeActionKind) -> (ResourceKind, u8) {
         FreeActionKind::KnowledgeToCredit => (ResourceKind::Credits, 1),
         FreeActionKind::OreToCredit => (ResourceKind::Credits, 1),
         FreeActionKind::OreToPower => (ResourceKind::Power, 0), // unused; see apply_free_action
+        FreeActionKind::PowerToOreAndCredit => (ResourceKind::Ore, 1), // the credit: see apply_free_action
     }
 }
 
@@ -7746,6 +7748,9 @@ fn validate_free_action(
             faction == Some(crate::game_state::FactionId::Nevlas)
         }
         FreeActionKind::OreToPowerBowl3 => faction == Some(crate::game_state::FactionId::Xenos),
+        FreeActionKind::PowerToOreAndCredit => {
+            faction == Some(crate::game_state::FactionId::Nevlas) && has_pi
+        }
         _ => true,
     };
     if !faction_action_allowed {
@@ -7877,6 +7882,10 @@ fn apply_free_action(
                 ResourceKind::Knowledge => delta.knowledge += total_gain as i8,
                 ResourceKind::Qic => delta.qic += total_gain as i8,
                 ResourceKind::Power => {}
+            }
+            if matches!(kind, FreeActionKind::PowerToOreAndCredit) {
+                add_resource(player, ResourceKind::Credits, count);
+                delta.credits += count as i8;
             }
         }
     }

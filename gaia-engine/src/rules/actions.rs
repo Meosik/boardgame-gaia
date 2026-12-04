@@ -517,10 +517,15 @@ pub enum FreeActionKind {
     OreToCredit,
     /// 1 ore → 1 power token, entering bowl1.
     OreToPower,
+    /// Nevlas PI: `PowerToOre` and `PowerToCredit` paid together, 4 power → 1 ore and 1 credit.
+    /// A bowl3 token is 2 power (rulebook p.21), so 2 tokens pay for both where the two separate
+    /// conversions round up to 3 (owner 2026-12-04: power may be mixed over free actions). The
+    /// other conversions cost an even amount, so with this one every mix has its cheapest price.
+    PowerToOreAndCredit,
 }
 
 impl FreeActionKind {
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 16] = [
         Self::BurnPower,
         Self::PowerToQic,
         Self::PowerToOre,
@@ -536,6 +541,7 @@ impl FreeActionKind {
         Self::GaiaformerToQic,
         Self::PowerToGaiaKnowledge,
         Self::OreToPowerBowl3,
+        Self::PowerToOreAndCredit,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -555,6 +561,7 @@ impl FreeActionKind {
             Self::KnowledgeToCredit => "KnowledgeToCredit",
             Self::OreToCredit => "OreToCredit",
             Self::OreToPower => "OreToPower",
+            Self::PowerToOreAndCredit => "PowerToOreAndCredit",
         }
     }
 }

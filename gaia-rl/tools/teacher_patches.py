@@ -7085,7 +7085,7 @@ def _prune_feds(state, player, candidates):
 # the action is legal.
 CONV_KEEP = frozenset({'BurnPower', 'PowerToCredit'})
 CONV_PAY = frozenset({'KnowledgeToCredit', 'OreToCredit', 'PowerToOre', 'QicToOre',
-                      'PowerToKnowledge', 'PowerToQic', 'OreToPower'})
+                      'PowerToKnowledge', 'PowerToQic', 'OreToPower', 'PowerToOreAndCredit'})
 # Base costs (rulebook p.12-13): mine 1 ore 2 credits (+ terraforming ore, + range QIC; a Gaia planet
 # 1 QIC); trading station 2 ore + 3 credits next to another player / 6 alone (both checked); lab 3 ore 5
 # credits; PI 4 ore 6 credits; academy 6 ore 6 credits; research 4 knowledge.
@@ -7184,7 +7184,11 @@ def _pay_kinds(state, player, cost, big, candidates=()):
             kinds.add('OreToCredit')
         if left > 0:
             kinds.add('KnowledgeToCredit')
-        power -= max(0, need['credits']-ore_spare-max(0, left))
+        by_power = max(0, need['credits']-ore_spare-max(0, left))
+        power -= by_power
+        # Nevlas' institute (E555): 1 ore + 1 credit for 2 tokens; it saves one only when both are short by an odd number.
+        if 'PowerToOre' in kinds and ore_short % 2 and by_power % 2:
+            kinds.add('PowerToOreAndCredit')
     return kinds if power >= 0 else set()
 
 
