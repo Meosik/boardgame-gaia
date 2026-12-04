@@ -61,7 +61,7 @@ No verdict; ① one game, so no difference from 159 is read as the effect of a r
   (credits at the start of R4, R5, R6: 12, 25, 30).
 - **R4, rows 187–198: power spent on credits while the 2-ore power action was open.** Bowl III held 4 and the action "4 power → 2 ore" was on
   offer from row 187 to 194. Instead it turned a QIC into 1 ore (row 189), built a mine (row 190), and at 0 ore and 14 credits turned the
-  4 power into 4 credits (rows 194–197) and passed. These moves came from the queue, apart from rows 189 and 196. Two ore would have paid the ore
+  4 power into 4 credits (rows 194–197) and passed. These moves came from the queue, apart from row 196 (corrected, E549). Two ore would have paid the ore
   of one mine → trading station. QIC → ore for a mine is also against the user's rule (only for a lab, academy or institute, or a mine on an
   instantly formed gaia planet).
 - Bowl III was empty when the round was thought over (row 162), 2 at row 183 and 4 at row 187. The queue does not think again because power came in;
@@ -82,3 +82,27 @@ No code or deployment change in this cycle. Lab queue empty; the theory phase st
   satellites or later. Bot turn, no game.
 
 Bot recommendation: (ㄱ), then (ㄴ). Another game only after both, on the user's 「돌려」.
+
+## Added: both scenes computed again ((ㄱ) and (ㄴ), E549)
+
+`lab/scratch_161_what_if.py`: the teacher's own rollout value of other first moves, same memory, horizon (one income) and continuation.
+Check against the log: BalTaks row 162 382.6 (382.64), row 194 381.9 (row 196: 381.91), Xenos row 80 262.0 (262.03).
+These are the teacher's estimates, not results of games.
+
+**BalTaks R4: the 2-ore power action was not banned, and by the teacher's estimate it was not better. No rule is made.**
+- Why it was not played: the plan of row 162 expected 2 power in bowl III and turned it into 2 credits. The bowl held 4 from row 187 on; the queue
+  went on with its moves. From row 187 on the ranking had the action first or second and did not ban it.
+- Row 194 (0 ore, 14 credits, 4 power): pass at once or "4 power → 2 knowledge" 384.0; 4 power → 4 credits (played) 381.9;
+  2 ore and one more mine 374.7. The move played is 2.1 under the best, the ore action 7.2 under the move played.
+- Row 187 and 189: mine → trading station first 357.1 and 366.5, the lowest values there. At row 189 the ore action with a QIC → ore
+  for an academy gives 376.6.
+- Limit: the estimate ends one income later. It does not see that BalTaks ended one power short of a second federation outside the first.
+
+**Xenos R1: 159's way was not better here; an earlier mine was, and was never compared.**
+- Row 36: lab, then the second tile from the Rebellion ship 251.8; played (TF Mars) 265.6; **mine on -10,6 first, then the lab 274.5**
+  (9 buildings at the end of the rollout against 7). That mine is 5th of 29 in the ranking. Row 28: mine on 0,5 269.2 (12th), played 265.6.
+- Rows 28 and 36 were played from the queue of row 20, so nothing was compared there.
+
+**Xenos R2: the 6-satellite federation was not a loss by this estimate.** At row 106 not declaring gives 242.5 against 266.0, and every federation
+on offer needs 6 satellites. At row 80 a round without a federation (second lab first) gives 265.9 against 265.6, a tie.
+None of the six first moves computed at row 80 leads to a federation with fewer satellites in R2; that is not a full search.
