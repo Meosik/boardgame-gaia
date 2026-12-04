@@ -11,7 +11,7 @@ Thought over again: a move left can no longer be played, a federation not in the
 came into view (E538, once each), the queue is empty, a new round."""
 import json
 
-from fed_queue import NAME as FED_QUEUE, _kind, action_phase
+from fed_queue import NAME as FED_QUEUE, _kind, action_phase, declared
 
 OUTSIDE = ('ChargePower', 'TaklonsChargePower', 'ChooseIncomeOrder')        # faction_teachers.clock.REACTIONS
 KEY = '_round_queue'
@@ -70,7 +70,7 @@ def queue_federation(player, steps):
     todo = []
     for step in steps or ():
         if step.target == 'FormFederation':
-            todo.append({'type': 'FormFederation', 'hexes': step.payoff.split(), 'satellite_hexes': range(step.level)})
+            todo.append({'type': 'FormFederation', 'hexes': declared(step)[0], 'satellite_hexes': range(step.level)})
         elif step.target != 'Mine':
             todo.append({'type': 'Upgrade', 'coord': step.coord, 'to': step.target})
     return first_federation(player, todo)

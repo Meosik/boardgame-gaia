@@ -16,7 +16,8 @@ NAME = 'fed-queue'
 MOST_STEPS = 2          # builds / upgrades before the declaration (as fed_ts_two)
 TRIES = 4               # best queues checked against the teacher's bans, in order
 SPARES = 20             # queues whose power left outside is worked out, fewest mines and satellites first (as FED_SPARE_MOST)
-_memo = {}              # digest of (state, actor, root bans) -> steps or None
+SHARED = ('board', 'research_board', 'used_power_actions', 'used_spaceship_actions', 'spaceship_boards')
+_memo = {}            # digest of (state, actor, root bans) -> steps or None
 
 
 def _kind(structure):
@@ -38,22 +39,31 @@ def step_of(action):
     return None
 
 
-def declaration(hexes, satellites):
+def declaration(hexes, places):
+    """The declaration of these buildings with exactly these satellites: another route of the same length can touch, and so absorb, a
+    building the queue keeps outside for the next federation."""
     from four_factions.preparation import Goal
-    return Goal('declare', 'fed-step', target='FormFederation', level=satellites, payoff=' '.join(sorted(map(str, hexes))))
+    return Goal('declare', 'fed-step', target='FormFederation', level=len(places),
+                payoff='|'.join(' '.join(sorted(map(str, part))) for part in (hexes, places)))
+
+
+def declared(step):
+    """(buildings, satellites) of a declaration step."""
+    hexes, _, places = step.payoff.partition('|')
+    return set(hexes.split()), set(places.split())
 
 
 def matches(step, action):
     if step.target == 'FormFederation':
-        return (action.get('type') == 'FormFederation' and ' '.join(sorted(map(str, action['hexes']))) == step.payoff
-                and len(action.get('satellite_hexes') or ()) <= step.level)
+        return (action.get('type') == 'FormFederation'
+                and (set(map(str, action['hexes'])), set(map(str, action.get('satellite_hexes') or ()))) == declared(step))
     other = step_of(action)
     return other is not None and (other.coord, other.target) == (step.coord, step.target)
 
 
 def done(player, step):
     if step.target == 'FormFederation':
-        return set(step.payoff.split()) <= {str(h) for h in player.get('federated_hexes') or ()}
+        return declared(step)[0] <={str(h) for h in player.get('federated_hexes') or ()}
     kind = next((_kind(s) for s in player['structures'] if str(s['hex']) == step.coord), None)
     return kind is not None and (step.target == 'Mine' or kind != 'Mine')
 
@@ -66,8 +76,8 @@ def pending(state, actor, goal):
 
 
 def after(env, snapshot, index, tokens=None):
-    """(env, snapshot) with our move `index` made and our turn again: our player and the board from the engine's fork, the opponents
-    and the turn as they were.  `tokens`: only that many power tokens, so that the engine lists few federations (as _after_upgrade)."""
+    """(env, snapshot) with our move `index` made and our turn again: our player and what all share (SHARED: a power action we took is
+    closed) from the engine's fork, the opponents and the turn as they were.  `tokens`: only that many power tokens, so that the engine lists few federations (as _after_upgrade)."""
     from gaia_rl import Environment
     state, actor = snapshot['state'], snapshot['player']
     forked = json.loads(env.fork(snapshot['decision_id'], index).snapshot_json())['state']
@@ -78,7 +88,7 @@ def after(env, snapshot, index, tokens=None):
         player = {**player, 'resources': {**player['resources'], 'power': few}}
     players = list(state['players'])
     players[actor] = player
-    again = Environment.from_state_json(json.dumps({**state, 'players': players, 'board': forked['board']}), 2000)
+    again = Environment.from_state_json(json.dumps({**state, 'players': players, **{k: forked[k] for k in SHARED if k in forked}}), 2000)
     return again, json.loads(again.snapshot_json())
 
 
@@ -102,17 +112,24 @@ def open_now(env, snapshot, goal, allowed=lambda env, snapshot: None):
 
 
 def _shapes(snapshot, indices=None):
-    """{(hexes, satellites): mines} of the federations offered, the fewest satellites of each set of buildings."""
+    """[(mines, satellites, hexes, routes)] of the federations offered: for each set of buildings the routes with the fewest satellites,
+    one for each set of our other buildings they touch, without those that touch more than another does."""
+    import teacher_patches as tp
     player, best = snapshot['state']['players'][snapshot['player']], {}
     kinds = {str(s['hex']): _kind(s) for s in player['structures']}
+    beside = {h: {str(n) for n in tp._hex_neighbors(h)} for h in kinds}
     for i, c in enumerate(snapshot['candidates']):
         a = c['action']
         if a.get('type') != 'FormFederation' or (indices is not None and i not in indices):
             continue
         hexes = frozenset(map(str, a['hexes']))
-        if hexes not in best or len(a['satellite_hexes']) < len(best[hexes]):
-            best[hexes] = a['satellite_hexes']
-    return [(sum(kinds.get(h) == 'Mine' for h in hexes), len(sats), hexes, sats) for hexes, sats in best.items()]
+        places = frozenset(map(str, a['satellite_hexes']))
+        if hexes not in best or len(places) < best[hexes][0]:
+            best[hexes] = (len(places), {})
+        if len(places) == best[hexes][0]:
+            best[hexes][1].setdefault(frozenset(h for h in kinds if h not in hexes and beside[h] & places), places)
+    return [(sum(kinds.get(h) == 'Mine' for h in hexes), n, hexes, [r for t, r in routes.items() if not any(o < t for o in routes)])
+            for hexes, (n, routes) in best.items()]
 
 
 def find(snapshot, live, allowed):
@@ -137,13 +154,14 @@ def find(snapshot, live, allowed):
     if digest in _memo:
         return _memo[digest]
 
-    def spare(st, hexes, sats):
-        return tp._fed_spare_power(st, st['players'][actor], hexes, sats)
+    def spare(st, hexes, routes):
+        """(most power left for the next federation, the route that leaves it)."""
+        return max(((tp._fed_spare_power(st, st['players'][actor], hexes, r), r) for r in routes), key=lambda x: x[0])
     feds = sorted(_shapes(snapshot, live), key=lambda f: (f[0], f[1], sorted(f[2])))
     now = None
     if feds:
         best = [f for f in feds if f[:2] == feds[0][:2]][:SPARES]
-        now = (*feds[0][:2], max(spare(state, f[2], f[3]) for f in best))
+        now = (*feds[0][:2], max(spare(state, f[2], f[3])[0] for f in best))
     limit = tp._fed_satellite_limit(state, player) if now is None else now[1]
     found, seen = [], set()
     todo = [(Environment.from_state_json(json.dumps(state), 2000), None, ())]
@@ -154,8 +172,8 @@ def find(snapshot, live, allowed):
             drop = tp._menu_fed_out(state, snap['state']['players'][actor], snap['candidates'])
             keep = {i for i in range(len(snap['candidates'])) if i not in drop}
             credits = snap['state']['players'][actor]['resources']['credits']
-            found += [(mines, sats, -credits, len(found)+n, hexes, places, path, snap['state'])
-                      for n, (mines, sats, hexes, places) in enumerate(_shapes(snap, keep))
+            found += [(mines, sats, -credits, len(found)+n, hexes, routes, path, snap['state'])
+                      for n, (mines, sats, hexes, routes) in enumerate(_shapes(snap, keep))
                       if sats <= limit and (now is None or (mines <= now[0] and (mines, sats) != now[:2]))]
         if len(path) == MOST_STEPS:
             continue
@@ -173,10 +191,10 @@ def find(snapshot, live, allowed):
             if snap2.get('player') == actor and power(snap2['state'])+each*(MOST_STEPS-len(path)-1) >= need:
                 todo.append((env2, snap2, (*path, step)))
     ranked = []
-    for mines, sats, credits, n, hexes, places, path, st in sorted(found, key=lambda f: f[:4])[:SPARES]:
-        held = spare(st, hexes, places)
+    for mines, sats, credits, n, hexes, routes, path, st in sorted(found, key=lambda f: f[:4])[:SPARES]:
+        held, places = spare(st, hexes, routes)
         if now is None or held >= now[2]:
-            ranked.append((mines, sats, -held, len(path), credits, n, (*path, declaration(hexes, sats))))
+            ranked.append((mines, sats, -held, len(path), credits, n, (*path, declaration(hexes, places))))
     steps = None
     for option in sorted(ranked, key=lambda f: f[:6])[:TRIES]:
         goal = as_goal(state, option[-1])

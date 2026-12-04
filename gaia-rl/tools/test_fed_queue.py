@@ -137,6 +137,35 @@ class FedQueueTests(unittest.TestCase):
                 self.step(env2, snap2, index)
                 self.assertNotIn('_fed_queue', self.teacher.memory)
 
+    def test_the_declaration_keeps_its_satellites(self):
+        env, snap, goal, me = self.itars()
+        for step in goal.steps[:-1]:
+            index = next(i for i, c in enumerate(snap['candidates']) if fed_queue.matches(step, c['action']))
+            env, snap = fed_queue.after(env, snap, index)
+        hexes, places = fed_queue.declared(goal.steps[-1])
+        action = next(c['action'] for c in snap['candidates'] if fed_queue.matches(goal.steps[-1], c['action']))
+        self.assertEqual((set(action['hexes']), set(action['satellite_hexes'])), (hexes, places))
+        # The same buildings by a route of the same length that touches one of ours outside: not the planned declaration, and not looked at.
+        mine = next(str(s['hex']) for s in snap['state']['players'][me]['structures'] if str(s['hex']) not in hexes)
+        touching = {**action, 'satellite_hexes': [*sorted(places)[1:], str(tp._hex_neighbors(mine)[0])]}
+        self.assertFalse(fed_queue.matches(goal.steps[-1], touching))
+        snap['candidates'] = [{'action': touching}, {'action': action}]
+        (_, count, _, routes), = fed_queue._shapes(snap)
+        self.assertEqual((count, [set(r) for r in routes]), (len(places), [places]))
+
+    def test_a_shared_power_action_stays_used(self):
+        env, snap = self.scene(78)
+        index = next((i for i, c in enumerate(snap['candidates']) if c['action']['type'] == 'PowerAction'), None)
+        if index is None:                                                            # enough power for one, and for a second one after it
+            snap['state']['players'][snap['player']]['resources']['power']['bowl3'] += 14
+            env, snap = self.rebuilt(snap['state'])
+            index = next(i for i, c in enumerate(snap['candidates']) if c['action']['type'] == 'PowerAction')
+        used = snap['candidates'][index]['action']['id']
+        _, later = fed_queue.after(env, snap, index)
+        self.assertEqual(later['player'], snap['player'])
+        self.assertIn(used, later['state']['used_power_actions'])
+        self.assertFalse([c for c in later['candidates'] if c['action']['type'] == 'PowerAction' and c['action']['id'] == used])
+
     def test_round_end_drops_the_queue(self):
         env, snap, goal, me = self.itars()
         self.assertEqual(len(fed_queue.pending(snap['state'], me, goal)), 3)

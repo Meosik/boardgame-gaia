@@ -193,7 +193,8 @@ class RoundQueueTests(unittest.TestCase):
         for _ in range(2):                                  # the search may rank the root again: still open, what was compared kept
             self.assertIs(tp.round_queue_hold(env, snap, scores, memory), scores)
             self.assertEqual((memory[round_queue.KEY][me]['todo'], memory[round_queue.KEY][me]['seen']), ([], [lost]))
-        entry = self.entry(snap, [mine, {**declare, 'hexes': steps[-1].payoff.split(), 'satellite_hexes': declare['satellite_hexes'][:steps[-1].level]}])
+        hexes, places = map(sorted, fed_queue.declared(steps[-1]))
+        entry = self.entry(snap, [mine, {**declare, 'hexes': hexes, 'satellite_hexes': places}])
         self.assertFalse(round_queue.better_federation(snap, {**entry, 'seen': []}, steps))         # its own federation is as good
 
     def test_what_was_compared_stays_known(self):
