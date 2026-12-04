@@ -1,6 +1,7 @@
 """E567: does a seat fill what it lacks?  Rounds 1-3 of recorded games, the 2-ore (id 3) and the 7-credit (id 4) power action.
 A: every 7-credit (and 2-ore) action played: ore and credits with the next income (balance_scores' numbers), whether the other one was open, compared, values.
-B: per seat and round, what happened to the action that gives the short kind at the first own turn: taken by us, open but not taken, power short, taken by others.
+B: every own turn at which a kind is short: at that same decision, is the action that gives it taken, open, possible after burning (2 tokens left), gone, or is the
+power short.  Then per seat, round and kind the best of these states.  (Until the debate of 163 the round was pooled: wrong, a burn could belong to another turn.)
 Replay of the logs, read only.  Run with scratch_162_run.py (engine copy).   scratch_fill_short.py <run dir> [...]"""
 import gzip
 import json
@@ -16,6 +17,7 @@ from gaia_rl import Environment  # noqa: E402
 from four_factions.value import production  # noqa: E402
 
 NAME = {3: '2ore', 4: '7credits'}
+ORDER = ['taken', 'open, not taken', 'only by burning', 'gone, we took it before', 'gone, used by others', 'power short']
 
 
 def ahead(state, p):
@@ -33,7 +35,7 @@ for run in map(Path, sys.argv[1:]):
         result = json.loads(file.read_text())
         env = Environment(result['seed'], 2000)
         s = json.loads(env.snapshot_json())
-        seen = defaultdict(lambda: {'open': set(), 'took': set(), 'used': set(), 'burn': set(), 'short': Counter()})
+        seen, ours = defaultdict(list), set()
         for line in gzip.open(file.parent/'decisions.jsonl.gz', 'rt'):
             row, st, me = json.loads(line), s['state'], s['player']
             rnd, acts = st['round'], [c['action'] for c in s['candidates']]
@@ -45,17 +47,27 @@ for run in map(Path, sys.argv[1:]):
                 p = st['players'][me]
                 o, c = ahead(st, p)
                 opened = {x['id']: i for i, x in enumerate(acts) if x['type'] == 'PowerAction' and x.get('id') in NAME}
-                e = seen[who, rnd]
-                e['open'] |= set(opened)
-                e['short'][short(o, c)] += 1
-                used = set(st.get('used_power_actions') or ()) & set(NAME)
-                e['used'] |= used
-                w = p['resources']['power']
-                burns = max(0, 4-w['bowl3'])
-                if 2*burns <= w['bowl2'] and w['bowl1']+w['bowl2']+w['bowl3']-burns >= 2:       # 4 power by burning, 2 tokens left (keep_token)
-                    e['burn'] |= set(NAME)-used
+                need = short(o, c)
+                if need != 'even':
+                    i = 3 if need == 'ore' else 4
+                    w = p['resources']['power']
+                    each = 2 if who == 'Nevlas' and any(x['kind'] == 'PlanetaryInstitute' for x in p['structures']) else 1
+                    tokens = 4//each
+                    burns = max(0, tokens-w['bowl3'])
+                    can_burn = burns > 0 and 2*burns <= w['bowl2'] and w['bowl1']+w['bowl2']+w['bowl3']-burns >= 2
+                    if a['type'] == 'PowerAction' and a.get('id') == i:
+                        state = 'taken'
+                    elif i in opened:
+                        state = 'open, not taken'
+                    elif i in set(st.get('used_power_actions') or ()):
+                        state = 'gone, we took it before' if (who, rnd, i) in ours else 'gone, used by others'
+                    else:
+                        state = 'only by burning' if can_burn else 'power short'
+                    seen[who, rnd, need].append(state)
+                    if state in ('open, not taken', 'only by burning'):
+                        print(f"{state}: {run.name[4:7]} R{rnd} {who} row{row['step']} {need} short, o{p['resources']['ore']} c{p['resources']['credits']} pw{w['bowl1']}/{w['bowl2']}/{w['bowl3']}")
                 if a['type'] == 'PowerAction' and a.get('id') in NAME:
-                    e['took'].add(a['id'])
+                    ours.add((who, rnd, a['id']))
                     other = 7-a['id']
                     value = {}
                     for x in row['compared']:
@@ -69,15 +81,14 @@ for run in map(Path, sys.argv[1:]):
                           f"{'' if his is None else f', compared {his:.1f} against {mine}'} | {row['selected']} of {[x['goal'] for x in row['compared']]}")
             env.step(row['decision_id'], row['index'])
             s = json.loads(env.snapshot_json())
-        for (who, rnd), e in seen.items():
-            need = e['short'].most_common(1)[0][0]
-            for i, kind in ((3, 'ore'), (4, 'credits')):
-                state = 'taken' if i in e['took'] else 'open, not taken' if i in e['open'] else 'only by burning' if i in e['burn'] else 'used by others' if i in e['used'] else 'power short'
-                fate[who, kind, 'needed' if need == kind else 'not needed'][state] += 1
-                if need == kind:
-                    fate['all', 'both', 'needed'][state] += 1
-                    if state == 'open, not taken':
-                        print('open, needed, not taken:', run.name[4:7], f'R{rnd}', who, kind)
+        for (who, rnd, need), states in seen.items():
+            best = next(x for x in ORDER if x in states)
+            fate[who, need][best] += 1
+            if best in ORDER[1:3] and (who, rnd, 3 if need == 'ore' else 4) in ours:
+                fate['all', 'taken in the same round at a turn that did not count as short'][best] += 1
+            fate['all', 'both'][best] += 1
+            for x in states:
+                fate['all', 'decisions'][x] += 1
 print()
 for k, v in sorted(plays.items()):
     print('played', k, dict(v))
