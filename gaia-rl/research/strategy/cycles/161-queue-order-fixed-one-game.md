@@ -137,3 +137,13 @@ Scenes computed again (`lab/scratch_161_what_if.py`, negative process count = wi
   **3.2 lower with the rule**. Best at row 72 is to pass without the burn: 296.5. The quick ranking still puts the burn first there, because
   the burn opens power action 7 and `burn_follow_up` lets it through, also when that action is not played; burn and pass = 288.8.
   So for Itars the rule takes the credits away but leaves the idle burn. Not changed here.
+
+## Added: no rule against the unused burn (E552)
+
+The line above, "leaves the idle burn", called Itars' burn a waste. It is not (corrected).
+- `lab/scratch_161_itars_burn.py`, engine: after row 72 the next round starts with 3/1/3 after the burn of 2 and 1/5/1 without it (boosters 6 and 9;
+  booster 4: 2/0/5 and 0/3/4). Same number of tokens, more in bowl III: burned tokens come back over the Gaia area (rulebook p.21).
+  B07-S02 says the same: without the Gaia track Itars may burn freely. The 288.8 against 296.5 is the estimate of two different later games.
+- For other factions a burned token is lost. `lab/scratch_idle_burns.py`, games 155, 156, 157, 159, 160, 161: 24 burns, 20 followed by spending the power,
+  4 by credits only: two paid for an asteroid mine in R1, two were in R6. In rounds 1-5 none was unused.
+So the rule would forbid something good for Itars and would have had nothing to forbid for the others. It was not written.
