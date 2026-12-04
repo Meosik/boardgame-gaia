@@ -110,13 +110,28 @@ None of the six first moves computed at row 80 leads to a federation with fewer 
 ## Added: BalTaks R4, 4 power for 4 credits was a waste (user, E550)
 
 `lab/scratch_161_power_credit.py`. The 4 credits bought nothing: 14 → 18 and a pass, and from then on never fewer than 21 credits at an own move, 29 at the end.
-The bowls were 4/4/0 at the pass and 0/8/0 at the start of R5 (4 charges). Without the conversion the same 4 charges make 0/4/4 into **0/0/8**.
+The bowls were 4/4/0 at the pass and 0/8/0 at its first move of R5 (4 charges: 2 of income, 2 from an opponent just before that move; corrected, E551).
+Without the conversion the same 4 charges make 0/4/4 into **0/0/8**.
 `burn_follow_up` bans a burn that opens nothing; nothing bans a power → credit conversion that opens nothing.
 
-Rule to write (not written yet, off by default): in rounds 1–5 a power → credit conversion is banned unless
+Rule (written in E551, below; off by default): in rounds 1–5 a power → credit conversion is banned unless
 1. it opens a build, an upgrade or another action that was not there before (the conversions after it counted too), or
 2. the charges of the coming income would overflow without it: after that income bowl III is not lower with the conversion than without it
    (second-model counterexample: 0/0/4 and 8 charges end at 0/0/4 both ways, so the 4 credits are free). Income = buildings, research, tiles
    and the booster the ranking would take at the pass; tokens that come in are counted. Charges from opponents are not counted.
 
 Tests: 0/0/4 with 8 charges allowed; 0/4/4 with 4 charges (this scene) banned; a conversion that pays for a build allowed; round 6 untouched.
+
+## Added: the rule `idle_credit` (E551)
+
+`tools/idle_credit.py`, factory `..._bigfirst_order_idlecredit`, spec `...-bigfirst-order-idlecredit-cap60-p2.json`, off by default.
+The two exceptions above, and a third that the user's order needs: with everything in bowl III **one** power may become a credit
+(E505, "urgent: one power to a credit, then the urgent move"). The income is played in the engine with the booster ranked first at the pass.
+A kept queue does not play a banned conversion either; it is thought over again.
+
+Scenes computed again (`lab/scratch_161_what_if.py`, negative process count = with the rule; teacher's estimates, no game):
+- **BalTaks R4**: the plan of row 162 now ends without the conversion, 383.7 (before 382.6). Row 194: conversions banned, pass 384.0 against 381.9 played.
+- **Itars R1** (2/4/1, 1 credit, no ore; it burned 2 and took 3 credits): row 73, after the burn, pass 288.8 against 292.0 with the conversion,
+  **3.2 lower with the rule**. Best at row 72 is to pass without the burn: 296.5. The quick ranking still puts the burn first there, because
+  the burn opens power action 7 and `burn_follow_up` lets it through, also when that action is not played; burn and pass = 288.8.
+  So for Itars the rule takes the credits away but leaves the idle burn. Not changed here.

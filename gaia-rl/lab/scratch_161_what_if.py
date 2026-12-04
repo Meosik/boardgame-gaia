@@ -40,7 +40,9 @@ def main():
     from faction_teachers.clock import AdaptiveClock
     from gaia_rl import Environment
     game, faction, processes, types, want = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3]), tuple(sys.argv[4].split(',')), {int(x) for x in sys.argv[5:]}
-    spec, result = json.loads((ROOT/'tools'/SPEC).read_text()), json.loads((game/'result.json').read_text())
+    name = SPEC.replace('-order-', '-order-idlecredit-') if os.environ.get('IDLE') or processes < 0 else SPEC       # negative: with idle_credit (E551)
+    processes = abs(processes)
+    spec, result = json.loads((ROOT/'tools'/name).read_text()), json.loads((game/'result.json').read_text())
     budget_teacher.install(spec['comparisons'], max_seconds=spec['max_seconds'])
     budget_teacher.set_horizon(spec['horizon_incomes'])
     clock = AdaptiveClock()
