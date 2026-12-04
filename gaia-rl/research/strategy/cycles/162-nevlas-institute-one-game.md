@@ -111,8 +111,8 @@ offers while the bowls were empty. The fed_tokens and form_tokens rules do not l
 
 **Rule**: rounds 1–5, an own move after which bowls 1–3 hold no token (Brainstone counted, Gaia area not) is banned; also for a kept queue.
 Round 6 is free. Factory `..._order_idlecredit_keeptoken`, off by default, `test_keep_token` 6 tests against the engine. Others: `test_teacher_patches` + `test_factory_twice` 320, `test_round_queue` 13 alone, pass.
-Six test files in one process: 62 of 64. Two tests of `test_round_queue` fail there because the switches set by the files before it stay on
-(one of them also with `test_idle_credit` alone in front, without this rule); run that file on its own.
+Six test files in one process: first 62 of 64, because the switches (`_guide`) a factory turns on stayed on for the next test class. Each of the
+six classes now puts them back (6ea4146, second model's finding): 64 of 64 in that order and in the reverse order.
 
 **Scene** (`lab/scratch_162_keep.py`, Nevlas from row 70 to the start of R4, the others on the quick ranking, no verdict):
 
