@@ -121,6 +121,28 @@ class BigFirstTests(unittest.TestCase):
         players[me] = {**players[me], 'structures': players[me]['structures']+[{'hex': '0,0', 'kind': {'Academy': 'Science'}}]}
         self.assertTrue(big_first.applies({**snap, 'state': {**snap['state'], 'players': players}}))
 
+    def test_a_banned_terraforming_step_is_no_way_to_the_institute(self):
+        """E557 (lab 162 row 43): Nevlas, ore 3, credits 10, power 0/2/4, Terraforming 0.  Only Terraforming 0->1 (+2 ore) would pay the institute,
+        and track_first_scores bans that research, so the knowledge move that spends the power is not the one that breaks it."""
+        states = json.loads(gzip.decompress((STATES.parent/'big_first_162.json.gz').read_bytes()))
+        env, snap = self.position(states['43'])
+        me = snap['player']
+        self.assertEqual(snap['state']['players'][me]['research_tracks']['terraforming'], 0)
+        self.assertTrue(big_first.payable(snap['state'], me, 'PlanetaryInstitute'))
+        before = json.dumps(snap['state'], sort_keys=True)
+
+        def find(**want):
+            return next(i for i, c in enumerate(snap['candidates'])
+                        if c['action']['type'] == 'FreeAction' and all(c['action'].get(k) == v for k, v in want.items()))
+        knowledge, ore = find(kind='PowerToGaiaKnowledge', count=4), find(kind='PowerToOre', count=1)
+        scores, live = self.live(env, snap)
+        self.assertNotIn(knowledge, live)
+        self.assertIn(tp.BIG_FIRST_WHY, str(scores[knowledge][1]))
+        self.assertIn(ore, live)
+        with mock.patch.object(big_first, '_terraforming_banned', lambda state, actor: False):
+            self.assertIn(knowledge, self.live(env, snap)[1])       # only this part stops it
+        self.assertEqual(json.dumps(snap['state'], sort_keys=True), before)
+
     def test_each_building_gets_a_comparison(self):
         env, snap = self.scene(21)
         goals = []

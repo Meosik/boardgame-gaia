@@ -37,6 +37,12 @@ def applies(snapshot):
     return player['faction'] in FACTIONS and not built(player)
 
 
+def _terraforming_banned(state, actor):
+    import teacher_patches as tp
+    wanted = tp.track_step_targets(state, actor) if state['round'] <= tp.TRACK_FIRST_LAST_ROUND else ()
+    return bool(wanted) and 'Terraforming' not in wanted
+
+
 def payable(state, actor, target, memo=None):
     """The building stands, or one of our sites can still be brought to it in this round."""
     import bgg_openings.fixed as fixed
@@ -52,7 +58,11 @@ def payable(state, actor, target, memo=None):
     start = STEPS[target][1:]
     sites = [s['hex'] for s in player['structures'] if s['kind'] == 'Mine' or s['kind'] in start]
     view = {'state': state, 'player': actor}
-    out = any(fixed.r1_reachable(state, player, fixed.chain_need(view, hex_, target)) for hex_ in sites)
+    counted = player
+    if _terraforming_banned(state, actor):      # no way over Terraforming 0->1 (+2 ore) while track_first_scores bans that research (E557)
+        tracks = player.get('research_tracks') or {}
+        counted = {**player, 'research_tracks': {**tracks, 'terraforming': max(1, tracks.get('terraforming', 0))}}
+    out = any(fixed.r1_reachable(state, counted, fixed.chain_need(view, hex_, target)) for hex_ in sites)
     if memo is not None:
         memo[key] = out
     return out

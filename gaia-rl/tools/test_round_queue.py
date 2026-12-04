@@ -74,6 +74,15 @@ class RoundQueueTests(unittest.TestCase):
         self.assertIsNone(round_queue.chosen(audit, snap, 8))
         self.assertIsNone(round_queue.chosen(audit, {'decision_id': 5}, 7))
 
+    def test_chosen_is_the_best_plan_with_the_played_first_move(self):
+        """E557 (lab 162 row 15): the named plan lost 224.1 to 235.6 with the same first move; another first move does not count."""
+        snap = {'decision_id': 4}
+        named, better, other = ({'goal': g, 'first': f, 'complete': True, 'value': v}
+                                for g, f, v in (('current-choice', 7, 224.1), ('fed-queue', 7, 235.6), ('other', 8, 300.0)))
+        audit = self.audit(snap, [], named, better, other, selected='menu-tie current-choice')
+        self.assertIs(round_queue.chosen(audit, snap, 7), better)
+        self.assertIs(round_queue.chosen(audit, snap, 8), other)
+
     def test_a_real_rollout_is_played_to_its_end(self):
         """The plan's own moves in order, one candidate open each time, whatever the opponents' turns and charges in between."""
         import four_factions.preparation as p

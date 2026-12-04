@@ -36,14 +36,18 @@ def moves(plan, rnd):
 
 
 def chosen(audit, before, index):
-    """The completed comparison whose first move was played: the one named by the search, else the best of them; None without one."""
+    """The completed comparison with the played first move that has the highest value; the plan the search named only decides between plans of
+    equal highest value; None without one.  Why: teacher_patches._value_max keeps the old name when the best plan has the same first move, so
+    the named plan can be a worse one (lab 162 row 15: the queue played the 224.1 plan instead of the 235.6 one; E557)."""
     if not audit or audit.get('decision_id') != before['decision_id']:
         return None
     plans = [p for p in audit.get('plans') or () if p.get('complete') and p.get('first') == index]
     if not plans:
         return None
+    best = max(p['value'] for p in plans)
+    plans = [p for p in plans if p['value'] == best]
     selected = str(audit.get('selected', ''))
-    return next((p for p in plans if selected.endswith(str(p['goal']))), None) or max(plans, key=lambda p: p['value'])
+    return next((p for p in plans if selected.endswith(str(p['goal']))), plans[0])
 
 
 def federation_open(snapshot, live):
