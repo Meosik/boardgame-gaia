@@ -103,9 +103,11 @@ no kept queue at the start, so "off" is not the game either). One scene, no verd
 
 +33.8 charges in this scene. New places in R1–R3 are still few: 1 · 1 · 0 with it, 1 · 0 · 1 without.
 
-## Added: the power locked beyond the need is not what stops the third federation (E572)
+## Added: the power locked beyond the need, replaced move by move (E572)
 
 `lab/scratch_locked_power.py`, replay of 161, 162, 163. All 26 declarations used exactly the need. In the 8 seats with fewer than three federations 12 later
 moves added 14 power inside a federation. At 5 of them (5 power) a legal move would have added power outside instead. With those 5 moved outside, no seat of the 8
-reaches the 7 it needs (6 · 2 · 6 | 5 · 6 | 5 · 5 · 4). So the sentence above about Bescods and Nevlas ("more than 7 stands in a federation") is true but not
-the cause that could be repaired: too few buildings stand outside. Legality only, no line was played on.
+reaches the 7 it needs (6 · 2 · 6 | 5 · 6 | 5 · 5 · 4). So a ban at that decision alone would not give the third federation.
+
+Whether the locked power is a cause stays open: the 5 are no upper bound. Only the other moves at the same decision were counted, not an earlier placement after which
+the same power would have grown outside. With all 14 outside (arithmetic only, the tiles' share included) 5 of the 8 seats would reach 7. No line was played on.
