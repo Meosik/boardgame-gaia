@@ -106,3 +106,17 @@ These are the teacher's estimates, not results of games.
 **Xenos R2: the 6-satellite federation was not a loss by this estimate.** At row 106 not declaring gives 242.5 against 266.0, and every federation
 on offer needs 6 satellites. At row 80 a round without a federation (second lab first) gives 265.9 against 265.6, a tie.
 None of the six first moves computed at row 80 leads to a federation with fewer satellites in R2; that is not a full search.
+
+## Added: BalTaks R4, 4 power for 4 credits was a waste (user, E550)
+
+`lab/scratch_161_power_credit.py`. The 4 credits bought nothing: 14 → 18 and a pass, and from then on never fewer than 21 credits at an own move, 29 at the end.
+The bowls were 4/4/0 at the pass and 0/8/0 at the start of R5 (4 charges). Without the conversion the same 4 charges make 0/4/4 into **0/0/8**.
+`burn_follow_up` bans a burn that opens nothing; nothing bans a power → credit conversion that opens nothing.
+
+Rule to write (not written yet, off by default): in rounds 1–5 a power → credit conversion is banned unless
+1. it opens a build, an upgrade or another action that was not there before (the conversions after it counted too), or
+2. the charges of the coming income would overflow without it: after that income bowl III is not lower with the conversion than without it
+   (second-model counterexample: 0/0/4 and 8 charges end at 0/0/4 both ways, so the 4 credits are free). Income = buildings, research, tiles
+   and the booster the ranking would take at the pass; tokens that come in are counted. Charges from opponents are not counted.
+
+Tests: 0/0/4 with 8 charges allowed; 0/4/4 with 4 charges (this scene) banned; a conversion that pays for a build allowed; round 6 untouched.
