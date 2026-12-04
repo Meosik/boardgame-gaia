@@ -16,6 +16,8 @@ sys.path[:0] = [str(LAB/'python'), str(LAB/'baseline-teacher-20260917'), str(LAB
 def main():
     game = Path(sys.argv[1])
     import charge_rounds as cr
+    import teacher_patches as tp
+    tp._guide.update(qic_reach=False, track_income=False, lf_tables=True)      # as charge_rounds.main; missing until E565 (cycles 151d-162)
     _, vals = cr.game_charges(game)
     result = json.loads((game/'result.json').read_text())
     facs = result['factions']

@@ -13,7 +13,10 @@ ROOT = Path(__file__).resolve().parents[1]
 os.environ.setdefault('GAIA_ENGINE_FIXES_2', '1')
 sys.path[:0] = [str(ROOT/'baseline-teacher-20260917'), str(ROOT/'tools')]
 import charge_rounds as cr  # noqa: E402
+import teacher_patches as tp  # noqa: E402
 from gaia_rl import Environment  # noqa: E402
+
+tp._guide.update(qic_reach=False, track_income=False, lf_tables=True)      # the settings of charge_rounds.main (E565 debate)
 
 POWER = {'Mine': 1, 'TradingStation': 2, 'ResearchLab': 2, 'PlanetaryInstitute': 3, 'Academy': 3}
 
