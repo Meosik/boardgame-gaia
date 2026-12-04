@@ -73,6 +73,7 @@ class FactoryTwiceTests(unittest.TestCase):
         self.check('_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue')
         self.check('_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue')
         self.check('_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst')
+        self.check('_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst_order')
 
 
 if __name__ == '__main__':

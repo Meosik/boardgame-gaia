@@ -5968,6 +5968,9 @@ def install_task_dedup():
             if _guide.get('fed_queue'):
                 fed_queue_slot(snapshot, scores, goals)
             _big_root[0] = big_first_slot(snapshot, scores, goals) if _guide.get('big_first') else None
+            power_first = queue_order_root(snapshot, scores) if _guide.get('queue_order') else None
+            if power_first is not None and _credit_root[0] is None and _big_root[0] is None:
+                _credit_root[0], power_first = power_first, None
             kept = []
             for goal in goals:
                 if not _task_in(goal, kept):
@@ -5982,7 +5985,8 @@ def install_task_dedup():
                     # the control plus one root per other booster already cover every booster, so no plans here.
                     kept = []
             goals[:] = kept
-            paired = []
+            # queue_order: the first root's place is taken, so the power action gets the next one (the fifth in round 1, after the opening)
+            paired = [p.Goal('power-first', 'root', first=power_first)] if power_first is not None and not setup else []
             for goal in ([] if setup else inner_pairs(snapshot, scores, goals)):
                 if not _task_in(goal, kept) and not _task_in(goal, paired):
                     paired.append(goal)
@@ -8988,6 +8992,77 @@ def install_round_queue():
         TimedPreparationTeacher.observe = observe
 
 
+# queue_order (E542-E543, tools/queue_order.py): the user's order of a round, put on every compared plan before the comparison.
+QUEUE_ORDER_WHY = 'queue_order: this comparison plays its moves in the order of the rules (E543)'
+
+
+def queue_order_root(snapshot, scores):
+    import queue_order
+    from current_actions.conservation import blocked
+    return queue_order.power_start(snapshot, scores, [i for i, s in enumerate(scores) if not blocked(s)])
+
+
+def queue_order_hold(snapshot, scores, memory):
+    """Inside the second rollout only: the next move of the order, taken off the list as the rollout plays it."""
+    import queue_order
+    import round_queue
+    from current_actions.conservation import blocked
+    saved = (memory or {}).get(queue_order.KEY)
+    if not saved or saved['player'] != snapshot.get('player') or not saved['todo'] or not round_queue.ours(snapshot):
+        return scores
+    index = round_queue._find(snapshot, saved['todo'][0])
+    if index is None or blocked(scores[index]) or saved['round'] != snapshot['state'].get('round'):
+        del memory[queue_order.KEY]
+        return scores
+    saved['todo'] = saved['todo'][1:]
+    return _block_out(scores, {i for i in range(len(scores)) if i != index}, QUEUE_ORDER_WHY)
+
+
+def install_queue_order():
+    """rollout: played once, its moves of the round ordered, played again in that order when it changed; the second result has its own
+    'first' (search keeps it in the audit, value_max plays it). Policies.rank: queue_order_hold."""
+    import four_factions.preparation as p
+    import queue_order
+    import round_queue
+    from current_actions.conservation import blocked
+    _guide['queue_order'] = True
+    inner_rank = p.Policies.rank
+    if not getattr(inner_rank, '_queue_order', False):
+        def rank(self, env, snapshot):
+            return queue_order_hold(snapshot, inner_rank(self, env, snapshot), self.memory)
+        _wrapper_flags(rank, inner_rank, '_queue_order')
+        rank.__wrapped__ = getattr(inner_rank, '__wrapped__', inner_rank)
+        p.Policies.rank = rank
+    inner_rollout = p.rollout
+    if not getattr(inner_rollout, '_queue_order', False):
+        def rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs):
+            plan = inner_rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs)
+            if not plan.get('complete') or not queue_order.applies(snapshot):
+                return plan
+            rnd, todo = snapshot['state']['round'], round_queue.moves(plan, snapshot['state']['round'])
+            if not todo:
+                return plan
+            ranked = policies.clone()
+            ranked.memory.pop(round_queue.KEY, None)
+            live = {i for i, s in enumerate(ranked.rank(env, snapshot)) if not blocked(s)}
+            ordered = queue_order.order(env, snapshot, todo, live)
+            if ordered is None:
+                return plan
+            held = policies.clone()
+            held.memory[queue_order.KEY] = {'player': snapshot['player'], 'round': rnd, 'todo': ordered[1:]}
+            start = round_queue._find(snapshot, ordered[0])
+            try:
+                again = inner_rollout(env, snapshot, start, goal, held, deadline, *args, **kwargs)
+            except (p.SearchExpired, ValueError):       # no time left, or the order ends in a position without a move
+                return {**plan, 'order': 'not finished'}
+            if not again.get('complete') or round_queue.moves(again, rnd)[:len(ordered)] != ordered:
+                return {**plan, 'order': 'broken'}
+            return {**again, 'first': start, 'order': 'changed', 'unordered_value': plan['value'], 'unordered_first': first}
+        _wrapper_flags(rollout, inner_rollout, '_queue_order')
+        rollout.__wrapped__ = getattr(inner_rollout, '__wrapped__', inner_rollout)
+        p.rollout = rollout
+
+
 def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune(seed, **kwargs):
     """Teacher factory: ships_menu1_all_tier + the user's candidate-pruning tables (E362, one game)."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier(seed, **kwargs)
@@ -9240,6 +9315,14 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     while one of them can be paid; the comparisons say which. Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue(seed, **kwargs)
     install_big_first()
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst_order(seed, **kwargs):
+    """Teacher factory: ..._roundqueue_bigfirst + queue_order (E543): the moves of every compared plan are put in the user's order of a
+    round before the comparison. Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst(seed, **kwargs)
+    install_queue_order()
     return teacher
 
 

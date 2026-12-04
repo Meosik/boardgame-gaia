@@ -115,9 +115,9 @@ def _charged(state, actor):
     return {**state, 'players': players}
 
 
-def playable(env, snapshot, todo):
+def playable(env, snapshot, todo, strict=False):
     """Can every move be played in this order?  Opponents do not move.  A move that fails only for power counts as playable: the plan
-    expected charges that may still come; when they do not, the move fails on its own turn."""
+    expected charges that may still come; when they do not, the move fails on its own turn.  `strict`: no charge is expected."""
     from gaia_rl import Environment
 
     def position(state):
@@ -126,7 +126,7 @@ def playable(env, snapshot, todo):
     actor, turn = snapshot['player'], {k: snapshot['state'].get(k) for k in ('phase', 'current_player')}
     for n, action in enumerate(todo):
         index = _find(snapshot, action)
-        if index is None and n:
+        if index is None and n and not strict:
             env, snapshot = position(_charged(snapshot['state'], actor))
             index = _find(snapshot, action)
         if index is None:
@@ -145,7 +145,7 @@ def playable(env, snapshot, todo):
                 return False
             after = json.loads(env.fork(snapshot['decision_id'], index).snapshot_json())
             env, snapshot = position({**after['state'], **turn})
-            return playable(env, snapshot, todo[n+2:])
+            return playable(env, snapshot, todo[n+2:], strict)
     return True
 
 

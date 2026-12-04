@@ -1,7 +1,7 @@
 """E537, a diagnosis of the implementation (no game, no verdict): one round of 159 from a seat's first turn, with the action queue or
 thinking on every turn; the others play the first of the quick ranking.  The end value is the teacher's own leaf value at the next
 round's first state, as its rollouts take it.
-  scratch_159_round_queue.py <game dir> <row> queue|think plain|steal|nocharge
+  scratch_159_round_queue.py <game dir> <row> queue|bigfirst|order|think plain|steal|nocharge
  steal: once the seat has moved, the power action next in its queue (else the first free one) is marked used; nocharge: it declines every charge."""
 import gzip
 import json
@@ -35,7 +35,7 @@ def main():
     result = json.loads((game/'result.json').read_text())
     budget_teacher.install(4, max_seconds=60)
     budget_teacher.set_horizon(1)
-    end = '_fedpower_fedqueue_roundqueue' if mode == 'queue' else '_fedpower_fedqueue'
+    end = {'queue': '_fedqueue_roundqueue', 'bigfirst': '_roundqueue_bigfirst', 'order': '_bigfirst_order', 'think': '_fedpower_fedqueue'}[mode]
     teacher = getattr(tp, next(n for n in dir(tp) if n.endswith(end)))(result['seed'], bgg_openings=True, shared_factions=True)
     parallel_search.install(2)
     env = Environment(result['seed'], 2000)
@@ -75,6 +75,10 @@ def main():
                     res = snap['state']['players'][me]['resources']
                     print(f"  o{res['ore']} c{res['credits']} k{res['knowledge']} q{res['qic']} {time.time()-began:4.1f}s plans {plans} "
                           f"{short(snap['candidates'][index]['action'])} | before it, queue {[short(a) for a in (kept or {}).get('todo', [])]}")
+                    w = res['power']
+                    print(f"      power {w['bowl1']}/{w['bowl2']}/{w['bowl3']}", teacher.last_audit.get('selected') if plans else '',
+                          ' '.join(f"{q['goal']}={q['value']:.1f}" + (f"({q['order']}, was {q.get('unordered_value', q['value']):.1f})" if q.get('order') else '')
+                                   for q in teacher.last_audit.get('plans', []) if q.get('complete')))
                     moved = True
         else:
             scores = Policies({}, cache=PolicyCache(), shared_factions=True).rank(env, snap)
