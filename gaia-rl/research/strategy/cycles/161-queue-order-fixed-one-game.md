@@ -144,6 +144,13 @@ The line above, "leaves the idle burn", called Itars' burn a waste. It is not (c
 - `lab/scratch_161_itars_burn.py`, engine: after row 72 the next round starts with 3/1/3 after the burn of 2 and 1/5/1 without it (boosters 6 and 9;
   booster 4: 2/0/5 and 0/3/4). Same number of tokens, more in bowl III: burned tokens come back over the Gaia area (rulebook p.21).
   B07-S02 says the same: without the Gaia track Itars may burn freely. The 288.8 against 296.5 is the estimate of two different later games.
-- For other factions a burned token is lost. `lab/scratch_idle_burns.py`, games 155, 156, 157, 159, 160, 161: 24 burns, 20 followed by spending the power,
-  4 by credits only: two paid for an asteroid mine in R1, two were in R6. In rounds 1-5 none was unused.
-So the rule would forbid something good for Itars and would have had nothing to forbid for the others. It was not written.
+- For other factions a burned token is lost. The first count (`lab/scratch_idle_burns.py`) only showed that power was spent later, not that the burn was
+  needed (second model, accepted). `lab/scratch_needed_burns.py` plays the recorded moves of all seats again in the engine with the burn left out or smaller,
+  games 155, 156, 157, 159, 160, 161 (33 burns; check: with the recorded burn all 33 reach the next round or the end with the same moves).
+  Other factions, rounds 1-5: **17 of 17 needed in full**, a later move of the seat in that round fails without it; two of them paid
+  credits for an asteroid mine, which fails without the burn and its credits. Round 6: 7, one (161 row 308, Bescods) for credits that bought nothing.
+- Itars, rounds 1-5: 9 burns, 6 needed, 1 not needed (155 row 132: 5/1/1 with it, 4/3/0 without), 2 for credits that bought nothing
+  (160 and 161 row 72). With the charges of the recorded game 161 the next round starts with 2/5/0 as played and **0/3/4** without burn and credits:
+  the loss is the credits, which `idle_credit` bans.
+So the rule would forbid something harmless for Itars and would have had nothing to forbid for the others in these games. It was not written.
+Limit: "needed" means needed for the moves that were played, not that those moves were worth the token.
