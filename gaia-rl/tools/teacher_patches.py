@@ -5979,6 +5979,8 @@ def install_task_dedup():
             power_first = queue_order_root(snapshot, scores) if _guide.get('queue_order') else None
             if power_first is not None and _credit_root[0] is None and _big_root[0] is None:
                 _credit_root[0], power_first = power_first, None
+            if _guide.get('qic_ore') and _credit_root[0] is None and _big_root[0] is None:      # only when that place is free
+                _big_root[0] = qic_ore_slot(snapshot, scores)
             kept = []
             for goal in goals:
                 if not _task_in(goal, kept):
@@ -7209,7 +7211,17 @@ def _prune_convs(state, player, candidates):
     allowed = set()
     for _, cost, big, _built in _pay_targets(state, player, candidates):
         allowed |= _pay_kinds(state, player, cost, big, candidates)
+    if _guide.get('qic_ore') and _qic_last_ore(state, player, candidates):
+        allowed.add('QicToOre')
     return {i for i, kind in convs.items() if kind not in allowed}
+
+
+def _qic_last_ore(state, player, candidates):
+    """qic_ore (E563): one QIC is the last ore of a mine or a trading station and no legal power action gives it."""
+    import qic_ore
+    return not _power_action_covers(candidates, POWER_ACTION_ORE, 1) \
+        and any(not big and built and qic_ore.last_ore(player, cost)
+                for _, cost, big, built in _pay_targets(state, player, candidates))
 
 
 # fed_tokens (user 2026-12-01 「광석 그리 많이 쓰지는 말고, 3파워 2토큰 추가나 부스터를 활용해야지. 소각을 최대한 하지
@@ -7970,6 +7982,106 @@ def install_nevlas_tracks():
                                                       'levels': sum(state['players'][snapshot['player']]['research_tracks'].values())}
             return inner_rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs)
         _wrapper_flags(rollout, inner_rollout, '_knowledge_four')
+        rollout.__wrapped__ = getattr(inner_rollout, '__wrapped__', inner_rollout)
+        p.rollout = rollout
+
+
+# qic_ore (E562-E563, tools/qic_ore.py): 1 QIC -> 1 ore for a mine or a trading station, compared with keeping the QIC.
+def _qic_opens(env, snapshot, index):
+    """Whether the conversion makes a building legal that the pruning tables leave."""
+    import qic_ore
+    after, targets = qic_ore.opened(env, snapshot, index)
+    pruned = prune_indices(after) if targets else ()
+    return any(i not in pruned and qic_ore.identity(c['action']) in targets for i, c in enumerate(after['candidates']))
+
+
+def qic_ore_scores(env, snapshot, scores):
+    """Root and rollouts: a conversion that only qic_ore keeps open ranks behind every other live move, so no default move makes it;
+    without a building that it makes legal at once it is banned."""
+    import qic_ore
+    from current_actions.conservation import blocked
+    state, actor = snapshot['state'], snapshot.get('player')
+    if not _guide.get('qic_ore') or actor is None or 'ActionPhase' not in str(state.get('phase')):
+        return scores
+    index, player, candidates = qic_ore.conversion(snapshot), state['players'][actor], snapshot['candidates']
+    if index is None or blocked(scores[index]) or not _qic_last_ore(state, player, candidates) \
+            or any('QicToOre' in _pay_kinds(state, player, cost, big, candidates) for _, cost, big, _ in _pay_targets(state, player, candidates)):
+        return scores
+    if not _qic_opens(env, snapshot, index):     # the costs fit, but no place, or only a pruned one: no conversion, as before
+        return _block_out(scores, {index}, 'qic_ore: the ore of the QIC opens no building (E563)')
+    others = [s[0] for i, s in enumerate(scores) if i != index and not blocked(s)]
+    if not others or scores[index][0] < min(others):
+        return scores
+    scores = list(scores)
+    scores[index] = (min(others)-1, 'qic_ore: compared only, behind the other moves (E563)', *scores[index][2:])
+    return scores
+
+
+def qic_ore_slot(snapshot, scores):
+    """The goal for the first root's comparison: convert and build at once, or the best move that keeps the QIC when the conversion leads; None."""
+    import qic_ore
+    from current_actions.conservation import blocked
+    from four_factions.preparation import Goal
+    from gaia_rl import Environment
+    state, actor = snapshot['state'], snapshot.get('player')
+    if actor is None or 'ActionPhase' not in str(state.get('phase')):
+        return None
+    index = qic_ore.conversion(snapshot)
+    if index is None or blocked(scores[index]) or not _qic_last_ore(state, state['players'][actor], snapshot['candidates']):
+        return None
+    env = Environment.from_state_json(json.dumps(state), 2000)
+    here = json.loads(env.snapshot_json())
+    if [c['action'] for c in here['candidates']] != [c['action'] for c in snapshot['candidates']] or not _qic_opens(env, here, index):
+        return None
+    others = [i for i, s in enumerate(scores) if i != index and not blocked(s)]
+    best = max(others, key=lambda i: (scores[i][0], -i), default=None)
+    if best is not None and (scores[index][0], -index) > (scores[best][0], -best):
+        return Goal(qic_ore.KEEP_NAME, 'root', first=best)
+    return Goal(qic_ore.NAME, 'root', first=index)
+
+
+def qic_ore_hold(snapshot, scores, memory):
+    """Inside its own rollout: after the conversion only the buildings it opened, until one stands or the round ends."""
+    import qic_ore
+    from current_actions.conservation import blocked
+    saved, state = (memory or {}).get(qic_ore.KEY), snapshot['state']
+    if not saved or saved['player'] != snapshot.get('player') or 'ActionPhase' not in str(state.get('phase')):
+        return scores
+    if saved['round'] != state['round'] or saved['buildings'] != qic_ore.buildings(state['players'][saved['player']]):
+        del memory[qic_ore.KEY]
+        return scores
+    way = {i for i, c in enumerate(snapshot['candidates']) if not blocked(scores[i]) and qic_ore.identity(c['action']) in saved['targets']}
+    return _block_out(scores, set(range(len(scores)))-way, qic_ore.WHY) if way else scores
+
+
+def install_qic_ore():
+    import four_factions.preparation as p
+    import qic_ore
+    from current_actions.conservation import blocked
+    _guide['qic_ore'] = True
+    _wrap_rank('_qic_ore', qic_ore_scores)
+    inner_rank = p.Policies.rank
+    if not getattr(inner_rank, '_qic_ore_hold', False):
+        def rank(self, env, snapshot):
+            return qic_ore_hold(snapshot, inner_rank(self, env, snapshot), self.memory)
+        _wrapper_flags(rank, inner_rank, '_qic_ore_hold')
+        rank.__wrapped__ = getattr(inner_rank, '__wrapped__', inner_rank)
+        p.Policies.rank = rank
+    inner_rollout = p.rollout
+    if not getattr(inner_rollout, '_qic_ore', False):
+        def rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs):
+            if goal.name == qic_ore.NAME:
+                after, targets = qic_ore.opened(env, snapshot, first)
+                policies, actor = policies.clone(), snapshot['player']
+                branch = env.fork(snapshot['decision_id'], first)
+                ranked = policies.clone().rank(branch, after)
+                if not any(qic_ore.identity(c['action']) in targets and not blocked(s) for c, s in zip(after['candidates'], ranked)):
+                    return {'complete': False, 'value': None, 'actions': [], 'remaining_goal': p.asdict(goal),
+                            'reason': 'qic_ore: every building the ore opens is banned; the QIC is not turned into ore for nothing'}
+                policies.memory[qic_ore.KEY] = {'player': actor, 'round': snapshot['state']['round'], 'targets': sorted(targets),
+                                                'buildings': qic_ore.buildings(snapshot['state']['players'][actor])}
+            return inner_rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs)
+        _wrapper_flags(rollout, inner_rollout, '_qic_ore')
         rollout.__wrapped__ = getattr(inner_rollout, '__wrapped__', inner_rollout)
         p.rollout = rollout
 
@@ -9544,6 +9656,14 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     knowledge before a pass. Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst_order_idlecredit_keeptoken(seed, **kwargs)
     install_nevlas_tracks()
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst_order_idlecredit_keeptoken_nevlastracks_qicore(seed, **kwargs):
+    """Teacher factory: ..._keeptoken_nevlastracks + qic_ore (E563): 1 QIC -> 1 ore also for the last ore of a mine or a trading station,
+    one comparison against keeping the QIC. Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst_order_idlecredit_keeptoken_nevlastracks(seed, **kwargs)
+    install_qic_ore()
     return teacher
 
 

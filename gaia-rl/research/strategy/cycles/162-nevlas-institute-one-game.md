@@ -209,3 +209,14 @@ Tests: `test_nevlas_tracks` 8, with the queue and token files 76, `test_teacher_
 - **The pass of R2 stays** (`lab/scratch_162_r2_compare.py`): pass 233.9, burn 1 → 4th knowledge → Economy 2 214.9, one income ahead. Both ways stand at Economy 2 and Science 2
   at the start of R4. So the pass with 3 knowledge was no mistake by the teacher's estimate (corrects E560).
 - Still open: Economy 2 only in R3, no new building site in R2 and R3 (4 buildings), two federations, the second in R6 (with 2 satellites instead of 5).
+
+## Added: QIC → ore for a mine or a trading station, `qic_ore` (E562–E563)
+
+`tools/qic_ore.py`, factory `..._nevlastracks_qicore`, off by default, every faction. Before, the pruning kept QIC → ore only toward a lab, institute or academy.
+- It also stays when exactly 1 ore is missing, the rest is there and the conversion makes a mine or a station legal at once that the pruning leaves.
+  Not while a legal power action gives the ore (user, 2026-11-26); only the last ore, so one QIC a building.
+- It ranks behind every other move: the current choice and the other seats in the rollouts keep the QIC. "Convert and build at once" gets one comparison, in the first
+  root's place, only when `credit_paths`, `big_first` and `queue_order` leave that place free. Where a big building already puts the conversion on top, the best move that keeps
+  the QIC is compared instead.
+
+Tests: `test_qic_ore` 9, on a changed position of this game. No scene of a real game computed yet, so nothing is known about how often it is compared or wins.
