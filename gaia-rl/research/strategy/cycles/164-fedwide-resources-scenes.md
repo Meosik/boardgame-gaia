@@ -52,7 +52,8 @@ but buildings 4 → 5 and satellites 3 → 5, and the second federation before r
 
 ## Reading (HANDOFF 1 order)
 
-- **The received resources did not grow** (−0.4 / +0.6 on about 160, 3 scenes of 10). By the rule written before the run the fewer mines and
+- **No gain was found in this measure** (−0.4 / +0.6 on about 160, 3 scenes of 10). The measure is the sum of the net increases of each step:
+  what a step pays and receives cancels out, so whether the gross income grew is not known. By the rule written before the run the fewer mines and
   satellites are not counted as a gain.
 - ① Noise: one run an arm, scene differences from −19 to +37, so "the wide queue loses resources" is not shown either. The 10 scenes are 9 seats
   (162 Nevlas twice). Two of the three scenes with more are the round 3 scenes, both Xenos: too few for a rule by faction or round.
