@@ -58,3 +58,6 @@ No code or deployment change in this cycle. Lab queue empty; the theory phase st
 - (ㄴ) The same game again after (ㄱ), about 1–1.5 lab hours, on the user's 「돌려」.
 
 Bot recommendation: (ㄱ), then (ㄴ).
+
+**(ㄱ) done (E546, commit 4286ccc)**: the stop position no longer raises an error, and E543's six scenes were computed again
+(table in `research/strategy/round-plan-design.md`, last section). (ㄴ) waits for the user's 「돌려」.
