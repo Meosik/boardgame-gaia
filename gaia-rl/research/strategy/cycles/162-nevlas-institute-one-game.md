@@ -179,4 +179,5 @@ board. Against B8-02 and B08-S14 (Economy and Science first, Navigation after th
 - R6: a QIC for 1 ore, for a trading station. Against the user's rule (lab, academy, institute only), but that station made the 7 power of the second federation.
 - Two federations, the second only in R6. Tokens: never fewer than 2 in the bowls in rounds 1–5 after a move of its own.
 
-**Another seat of the game**: BalTaks ended with Navigation 0 (user, E439: Navigation 2, then expand). Tracks of Bescods and Xenos were not checked against the sources.
+**Another seat of the game** (corrected, second model): BalTaks' Navigation 0 is no fault. They cannot research it before the institute, and the user's condition for
+expanding is Gaia 4 in R1, R2 at the latest, or the range +1 tile (E440, after E439). Gaia 4 was reached in R1 (row 52), so the condition was met. Tracks of Bescods and Xenos were not checked against the sources.
