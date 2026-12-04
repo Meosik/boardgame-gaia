@@ -1,0 +1,18 @@
+{
+ "kind": "command",
+ "note": "162와 같은 판을 새 규칙으로 한 번 더(관찰; 사용자 2026-12-05 「돌려봐」, 이론 단계 한 판 예외; HANDOFF E564). 맵 · 시드 · 종족 · 예산(비교 4, 60초) · 엔진 만드는 법은 162와 같음. 162 공장(…_bigfirst_order_idlecredit)과 다른 것: E557의 결함 둘 고침(큐 고르기 · big_first 자금 길) · keep_token(그릇에 토큰 2개, E558–E559) · nevlas_tracks(경제 2 → 과학 3 → 항해 2, E561) · qic_ore(마지막 광석 1을 QIC로, 비교 1개, E563). 엔진 사본은 runs/lab-163-nevlas-qicore-one-game-engine, **이 판을 재생하는 분석은 그 사본 폴더를 sys.path 맨 앞에 놓을 것**. 판정 없음(한 판, 규칙 넷이 함께 바뀌어 어느 규칙의 효과인지 나누어 읽지 않음). 볼 것(정리 턴, 162와 나란히): ① 건강: complete true, 오류 · 타임아웃 · 폴백 0, 걸린 시간(162는 37분), 60초 초과 결정 ② 네블라: 의회 라운드(목표 1R; 162는 끝까지 없음), 라운드별 트랙(경제 2 · 과학 3 · 항해 2), knowledge-four 비교 수와 뽑힌 수 ③ 토큰: 좌석 · 라운드마다 내 수 뒤 그릇 토큰이 2개 미만인 때(1–5R 목표 0), 빈 그릇이라 거절한 충전 ④ qic_ore: 비교 이름 qic-ore · qic-kept가 나온 결정 수, 이긴 수, 값 차이, QIC → 광석을 둔 수마다 바로 지은 건물과 그 뒤 QIC가 모자라 못 한 수, 조건이 맞았는데 첫 root 자리가 차서 비교가 빠진 결정 수 ⑤ 좌석별 연방 수 · 라운드 · 위성 수 · 최종 전력(목표 좌석마다 연방 3; 162는 3 · 1 · 2 · 3) ⑥ 1–3R 충전(`lab/scratch_151d_charges.py`) ⑦ 연방이 3 미만인 좌석마다 막힌 까닭. 최종 VP는 참고. 예상 ≈40분–1.5시간(빌드 포함), 제한 4시간.",
+ "run": [
+  "bash",
+  "-c",
+  "set -e; /home/sohegi/.cargo/bin/cargo build --release --features python --config \"env.PYO3_PYTHON='$0'\"; \"$0\" tools/engine_copy.py runs/lab-163-nevlas-qicore-one-game-engine; exec env GAIA_ENGINE_FIXES_2=1 GAIA_ENGINE_COPY=\"$PWD/runs/lab-163-nevlas-qicore-one-game-engine\" PYTHONPATH=\"$PWD/runs/lab-163-nevlas-qicore-one-game-engine:baseline-teacher-20260917:tools\" \"$0\" tools/teacher_ab.py run --teacher-a \"$1\" --teacher-b \"$1\" --games 1 --seeds \"$2\" --comparisons 4 --jobs \"$3\" --fast-copy --single --output runs/lab-163-nevlas-qicore-one-game",
+  "{python}",
+  "tools/teacher-a-search4-h1-all-tier-openingneeds-creditpaths-fednext-passalt-tsonward-labtwo-tsspare-pilab-fedpower-fedqueue-roundqueue-bigfirst-order-idlecredit-keeptoken-nevlastracks-qicore-cap60-p2.json",
+  "e362-20388@factions=Bescods,Nevlas,BalTaks,Xenos",
+  "{jobs}"
+ ],
+ "metrics": "runs/lab-163-nevlas-qicore-one-game/results.json",
+ "seeds": [
+  "e362-20388@factions=Bescods,Nevlas,BalTaks,Xenos"
+ ],
+ "timeout_hours": 4
+}
