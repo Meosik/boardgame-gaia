@@ -67,7 +67,8 @@ def cost(state, player, hexes, satellites, choices=None):
     for h, cell in board.items():
         if h not in closed and h not in ships and not cell.get('planet') and not cell['structures']:
             single[h] = [(0, SATELLITE)]
-    near = {h: [n for n in map(str, tp._hex_neighbors(h)) if n in single] for h in single}
+    single = dict(sorted(single.items()))          # one order in every process: the first of equal trees is the one kept
+    near = {h: sorted(n for n in map(str, tp._hex_neighbors(h)) if n in single) for h in single}
     heap, count, best = [], 0, {}                  # best: (hex, power) -> cost; a tree is rooted at a hex, planets in it are not used twice
     done = {h: {} for h in single}                 # hex -> {power: (cost, planets)}
 

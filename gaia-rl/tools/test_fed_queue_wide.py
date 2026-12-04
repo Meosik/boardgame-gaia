@@ -68,6 +68,9 @@ class FedQueueWideTests(unittest.TestCase):
         self.assertNotIn(closed, other)
         self.assertEqual(*({(s.coord, s.target) for s in steps if s.coord} for steps in (best, other)))
         self.assertEqual(fed_queue.declared(best[-1]), fed_queue.declared(other[-1]))
+        with mock.patch.object(fed_queue, 'WAYS', 1):       # only the cheapest way: this federation is lost
+            lost = self.find_again(allowed)
+        self.assertTrue(lost is None or fed_queue.declared(lost[-1]) != fed_queue.declared(best[-1]))
 
     def find_again(self, allowed):
         with mock.patch.dict(fed_queue._memo, clear=True):
@@ -102,6 +105,16 @@ class FedQueueWideTests(unittest.TestCase):
         self.assertLess(free, absorbed)
         self.assertGreaterEqual(absorbed-free, fed_next_cost.MOVE-100)
         self.assertEqual(fed_next_cost.cost(state, player, fed, [], {}), fed_next_cost.NONE)
+
+    def test_next_cost_does_not_depend_on_the_order(self):
+        """The order of the board and of the neighbours differs from process to process; the kept tree must not."""
+        state, player = self.snap['state'], self.snap['state']['players'][self.me]
+        board, near = state['board'], tp._hex_neighbors
+        turned = {**state, 'board': {**board, 'hexes': dict(reversed(board['hexes'].items()))}}
+        feds = [(['-9,2', '-6,1', '-4,0'], ['-8,2', '-7,2', '-5,0']), (['-9,2', '-6,1', '-7,0'], ['-8,2', '-7,1']), ([], [])]
+        costs = [fed_next_cost.cost(state, player, *f) for f in feds]
+        with mock.patch.object(tp, '_hex_neighbors', lambda h: list(near(h))[::-1]):
+            self.assertEqual([fed_next_cost.cost(turned, player, *f) for f in feds], costs)
 
 
 if __name__ == '__main__':
