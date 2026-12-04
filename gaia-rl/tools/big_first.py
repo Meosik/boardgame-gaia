@@ -4,13 +4,16 @@ Sources: one of the two in round 1 without exception (B18-S30, B07-S08), the lab
 pay for either and the moves in between spent it.  While one of them can still be paid this round, moves after which none can be are
 blocked, the pass too.  Which of the two is left to the comparisons: each gets one (teacher_patches.big_first_slot), and a rollout
 of its own is held to its building (memory KEY).  Payable = bgg_openings.fixed.r1_reachable: the open power actions, terraforming
-0->1 and the free conversions, no charge still to come."""
+0->1 and the free conversions, no charge still to come.
+
+Nevlas (user 2026-12-04 「네블라는 의회 고정이잖아」, E555): the institute alone, an academy does not end the rule.  Sources: the first
+opening is institute + lab + mine (B8-03 (1)); with it a token in bowl III pays 2 (B08-S04).  The teacher built it in 3 of 26 games (E554)."""
 import json
 
 from fed_queue import action_phase
 
-FACTIONS = frozenset({'Itars'})
 TARGETS = ('PlanetaryInstitute', 'Science')
+FACTIONS = {'Itars': TARGETS, 'Nevlas': ('PlanetaryInstitute',)}
 KEY = '_big_first'
 NAME = 'big-first-'
 STEPS = {'PlanetaryInstitute': ('PlanetaryInstitute', 'TradingStation'),         # last step first
@@ -22,7 +25,9 @@ def _is(kind, target):
 
 
 def built(player):
-    return any(s['kind'] == 'PlanetaryInstitute' or (isinstance(s['kind'], dict) and 'Academy' in s['kind']) for s in player['structures'])
+    academy = 'Science' in FACTIONS[player['faction']]      # either academy ends the rule where the academy is one of the buildings
+    return any(s['kind'] == 'PlanetaryInstitute' or (academy and isinstance(s['kind'], dict) and 'Academy' in s['kind'])
+               for s in player['structures'])
 
 
 def applies(snapshot):
@@ -55,7 +60,7 @@ def payable(state, actor, target, memo=None):
 
 def open_targets(snapshot, only=None):
     """The buildings that can still be paid; just `only` while that one can."""
-    found = [t for t in TARGETS if payable(snapshot['state'], snapshot['player'], t)]
+    found = [t for t in FACTIONS[snapshot['state']['players'][snapshot['player']]['faction']] if payable(snapshot['state'], snapshot['player'], t)]
     return [only] if only in found else found
 
 

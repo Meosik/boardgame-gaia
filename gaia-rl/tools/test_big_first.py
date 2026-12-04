@@ -94,6 +94,33 @@ class BigFirstTests(unittest.TestCase):
             players[me] = {**players[me], **change}
             self.assertFalse(big_first.applies({**snap, 'state': {**snap['state'], 'players': players}}))
 
+    def nevlas(self, name):
+        return self.position(json.loads(gzip.decompress((STATES.parent/'big_first_nevlas.json.gz').read_bytes()))[name])
+
+    def test_nevlas_keep_the_institute_payable(self):
+        """E555: ore 4, credits 12 and one trading station; the teacher built the lab here and the institute never."""
+        env, snap = self.nevlas('before_lab')
+        self.assertEqual(big_first.open_targets(snap), ['PlanetaryInstitute'])
+        ups = lambda live: {str(snap['candidates'][i]['action']['to']) for i in live if snap['candidates'][i]['action']['type'] == 'Upgrade'}
+        live = self.live(env, snap)[1]
+        self.assertIn('PlanetaryInstitute', ups(live))
+        self.assertNotIn('ResearchLab', ups(live))
+        self.assertNotIn('Pass', self.types(snap, live))
+        with mock.patch.object(tp, 'big_first_hold', lambda env, snapshot, scores, memory: scores):
+            self.assertIn('ResearchLab', ups(self.live(env, snap)[1]))      # only this rule stops it
+        goals = []
+        self.assertIsNone(tp.big_first_slot(snap, self.live(env, snap)[0], goals))      # one building, one comparison
+        self.assertEqual([g.target for g in goals], ['PlanetaryInstitute'])
+
+    def test_nevlas_end_with_the_institute_not_with_an_academy(self):
+        self.assertFalse(big_first.applies(self.nevlas('built')[1]))
+        _, snap = self.nevlas('start')
+        self.assertTrue(big_first.applies(snap))
+        players = list(snap['state']['players'])
+        me = snap['player']
+        players[me] = {**players[me], 'structures': players[me]['structures']+[{'hex': '0,0', 'kind': {'Academy': 'Science'}}]}
+        self.assertTrue(big_first.applies({**snap, 'state': {**snap['state'], 'players': players}}))
+
     def test_each_building_gets_a_comparison(self):
         env, snap = self.scene(21)
         goals = []

@@ -8866,8 +8866,9 @@ def install_fed_queue():
         TimedPreparationTeacher.observe = observe
 
 
-# big_first (E540-E541, tools/big_first.py): Itars build the institute or the knowledge academy in round 1 while one can be paid.
-BIG_FIRST_WHY = 'big_first: after this neither the institute nor the academy can be paid in round 1 (E541)'
+# big_first (E540-E541, tools/big_first.py): Itars build the institute or the knowledge academy in round 1 while one can be paid;
+# Nevlas the institute (E555).
+BIG_FIRST_WHY = 'big_first: after this the institute (Itars: or the academy) cannot be paid in round 1 any more (E541, E555)'
 _big_root = [None]      # the goal that takes the first root's comparison of the search being built
 
 
