@@ -60,6 +60,25 @@ class BigFirstTests(unittest.TestCase):
         with mock.patch.object(tp, 'big_first_hold', lambda env, snapshot, scores, memory: scores):
             self.assertIn(mine, self.live(env, snap)[1])        # only this rule stops it
 
+    def test_a_kept_queue_does_not_get_around_it(self):
+        """The queue leaves one move; when this rule bans that move the queue is dropped and the turn is thought over again."""
+        from dataclasses import asdict
+        import fed_queue
+        import round_queue
+        env, snap = self.scene(26)
+        me, free = str(snap['player']), self.live(env, snap)[1]
+        mine = next(c['action'] for c in snap['candidates'] if c['action'].get('coord') == '-12,4'
+                    and c['action']['type'] == 'RoundBoosterTerraformBuild')
+        research = next(c['action'] for c in snap['candidates'] if c['action'].get('track') == 'Terraforming')
+        entry = lambda todo: {round_queue.KEY: {me: {'round': 1, 'todo': todo, 'fed': True, 'seen': []}}}
+        self.assertEqual(self.live(env, snap, entry([mine]))[1], free)
+        self.assertEqual([snap['candidates'][i]['action'] for i in self.live(env, snap, entry([research]))[1]], [research])
+        with mock.patch.object(tp, 'big_first_hold', lambda env, snapshot, scores, memory: scores):
+            build = next(c['action'] for i, c in enumerate(snap['candidates']) if c['action']['type'] == 'Build'
+                         and i in self.live(env, snap)[1] and i not in free)
+        goal = asdict(fed_queue.as_goal(snap['state'], (fed_queue.step_of(build),)))
+        self.assertEqual(self.live(env, snap, {'_fed_queue': {me: goal}})[1], free)
+
     def test_nothing_is_blocked_when_neither_can_be_paid(self):
         env, snap = self.scene(30)
         self.assertFalse([s for s in self.live(env, snap)[0] if tp.BIG_FIRST_WHY in str(s[1])])

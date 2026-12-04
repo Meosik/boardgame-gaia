@@ -8785,6 +8785,8 @@ def fed_queue_hold(env, snapshot, scores, memory):
     saved = ((memory or {}).get('_fed_queue') or {}).get(str(snapshot.get('player')))
     if not saved or not fed_queue.action_phase(snapshot):
         return scores
+    if _guide.get('big_first'):     # before the queue leaves one move, as in round_queue_hold
+        scores = big_first_hold(env, snapshot, scores, memory)
     now = {i for i in fed_queue.open_now(env, snapshot, goal_from_dict(saved)) if not blocked(scores[i])}
     if not now:
         return scores
@@ -8919,6 +8921,8 @@ def round_queue_hold(env, snapshot, scores, memory):
     saved = ((memory or {}).get(round_queue.KEY) or {}).get(str(snapshot.get('player')))
     if not saved or not saved['todo']:
         return scores
+    if _guide.get('big_first'):     # before the queue leaves one move: a ban cannot empty the menu afterwards
+        scores = big_first_hold(env, snapshot, scores, memory)
     live = {i for i, s in enumerate(scores) if not blocked(s)}
     index = round_queue.next_index(env, snapshot, saved, live)
     if index is not None and _guide.get('fed_queue') and str(snapshot['player']) not in (memory.get('_fed_queue') or {}):
