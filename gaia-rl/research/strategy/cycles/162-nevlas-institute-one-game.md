@@ -1,0 +1,77 @@
+# Cycle 162 — one game with Nevlas (institute rule, "4 power → 1 ore + 1 credit", idle_credit), observation, 6R
+
+A = B = `tools/teacher-a-search4-h1-all-tier-openingneeds-creditpaths-fednext-passalt-tsonward-labtwo-tsspare-pilab-fedpower-fedqueue-roundqueue-bigfirst-order-idlecredit-cap60-p2.json`
+(161's teacher + `idle_credit` E551, `big_first` for Nevlas E555; own engine copy with `PowerToOreAndCredit` E555).
+Queued 2026-12-04, user 「그렇게 해. 코드 작성할거 다 하고, 게임 돌려」 (E555, one-game exception to the theory phase).
+Pre-registered verdict: none (one game, a faction and rules change together). Read alongside: the list ①–⑧ in the queue note.
+e362-20388 Bescods / Nevlas / BalTaks / Xenos, one game, comparisons 4, cap 60 s, agentmaco, commit 65bbe455,
+2026-12-04 21:57 → 22:33 (37 min with the build; 161 30 min). Result: lab/results/162-nevlas-institute-one-game.md.
+
+**Health: clean.** 1 of 1 games complete, 321 decisions, no error, timeout or fallback. Decision time mean 6.8 s, median 0.2 s, max 60.1 s,
+16 over 60 s (161: 5.7, 0.3, 60.5, 4). The result page has no second-model review section.
+
+**The thing to be observed did not happen: Nevlas never built the institute**, so the new conversion was never on offer (0 uses).
+
+## Charges in rounds 1–3 (reference, no verdict)
+
+All scripts below were run through `lab/scratch_162_run.py`, which loads the engine copy of this game first.
+Charges `lab/scratch_151d_charges.py`, federations `lab/scratch_154_all_feds.py`, final power `lab/scratch_power21.py`.
+
+| Seat | Charges R1–3 162 / 161 | Federations (rounds) 162 / 161 | Final power (need) | Final VP 162 / 161 |
+|---|---|---|---|---|
+| Bescods | 208.6 / 189.6 | **3** (R2, R5, R6) / 2 | 23 (21) | 117 / 93 |
+| Nevlas (161: Itars) | 129.8 / 146.3 | **1** (R2) / 2 | **14** (21) | 74 / 110 |
+| BalTaks | 141.5 / 199.8 | 2 (R2, R5) / 1 | 22 (21) | 97 / 106 |
+| Xenos | 171.3 / 102.9 | 3 (R3, R5, R6) / 3 | 25 (18) | 102 / 86 |
+
+Federations 9 (161: 8), seats with three 2 of 4 (161: 1 of 4). An opponent changed, so no difference from 161 is read as the effect of a rule.
+
+## Activation
+
+- **big_first, Nevlas**: on from the first own move of R1, but the institute was not built in any round. Nevlas R1: 1 lab + 4 mines; academy in R3.
+- **PowerToOreAndCredit**: 0 uses, no institute. Power actions of Nevlas: 0. Tokens for knowledge (the faction ability): R1 4, R2 2, R3 1, R4 1, R5 1
+  (`lab/scratch_162_health.py`).
+- **Power conversion candidates** (`lab/scratch_power_bundle.py`, Nevlas, 17 decisions, no institute): 1.5 on the menu of the engine, 0.2 that are
+  exactly a shortfall. With an institute nothing was measured.
+- **idle_credit**: power → credit in R1–5 three seats-and-rounds (Bescods R3, R4; BalTaks R5), each followed by a build or an upgrade the credits paid:
+  0 idle ones (`lab/scratch_161_power_credit.py`).
+- **round_queue** (`lab/scratch_161_queue.py`): of 239 own-turn moves 169 (71%) from the queue, 53 after a comparison, 17 neither.
+
+## Reading (HANDOFF 1 order)
+
+No verdict; ① one game. The missing institute is ② / ③, two faults in the code, not the source.
+
+**Why Nevlas built no institute in R1** (`lab/scratch_162_nevlas.py`, `scratch_162_why_no_pi.py`, `scratch_162_ban49.py`, `scratch_162_queue_plan.py`)
+
+1. **The queue kept the wrong plan (row 15, the first move of R1).** Compared: opening plan "institute + lab + mine" **235.6**, current choice 224.1,
+   both beginning with mine → trading station. `_value_max` changes nothing when the best plan has the same first move as the named one, so the name stayed
+   "current choice", and `round_queue.chosen` takes the plan by that name. The queue then played the moves of the 224.1 plan.
+   In this game 3 of 53 decisions with a kept plan are like this (rows 13, 15, 17: the first R1 move of Bescods, Nevlas, BalTaks), in 161 0 of 66.
+   The log has no moves of the losing plans, so it is not shown that the 235.6 plan builds the institute in its rollout; it is its goal.
+2. **The institute could be bought at once at rows 24, 31 and 35** (4–5 ore, 12–14 credits; 4 ore and 6 credits needed). `big_first` only forbids moves
+   after which it cannot be paid any more, so the queue built a mine at row 35 (3 ore left, the fourth ore by 3 power).
+3. **Row 43 took that power away.** 4 power became 4 knowledge. The rule let it through because its count (`fixed.r1_reachable`) includes
+   "4 knowledge → Terraforming 0→1 → 2 ore". That research was banned at the same time by `track_first` (Nevlas: Economy first), so the way did not exist.
+   Without it the institute was payable before row 43 and not after it.
+4. At row 49 every move left would break the way, a ban never empties the menu (`_block_out`), so the rule was silent and the lab took the last ore.
+
+At row 43 the comparison "institute first" had the value of the current choice (254.3, same first move) and the opening plan with the institute 209.8.
+So the teacher's own estimate does not favour the institute there; the sources do (first opening institute + lab + mine, B8-03 (1); a token in bowl III
+pays 2, B08-S04). The estimate ends one income later.
+
+**Nevlas from R2 on: no power tokens.** 6 at the start, 1 from R3 to the end. Four satellites cost 4 and the federation token gave 2 (5 → 3); entering
+TF Mars, Rebellion and Eclipse cost one each. All 6 power offers of R3–R5 were declined with three empty bowls. Three tokens stayed after the federation (E494), but the rule
+does not count the two ship entries after it. Final power 14 of 21, so a third federation was out of reach by buildings as well.
+
+**The other seats**: BalTaks stopped at two although its buildings have 22 power: the two federations lock 18 of it, 4 outside. Bescods and Xenos reached three.
+
+No code or deployment change in this cycle. Lab queue empty; the theory phase stays.
+
+## Proposal (user decision, nothing queued)
+
+- (ㄱ) Repair both faults, with tests, then Nevlas' R1 of this game again from row 15. Bot turn, no game.
+  `round_queue.chosen`: among the plans with the played first move the highest value, the name only for ties.
+  `big_first`: the way over Terraforming 0→1 does not count while that research is banned by `track_first`.
+- (ㄴ) Ship entries after the first federation and the token count (how many are left, which source says when an entry is worth a token). Bot turn, no game.
+
+Bot recommendation: (ㄱ), then (ㄴ). Another game only after (ㄱ), on the user's 「돌려」.
