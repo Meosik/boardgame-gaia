@@ -9081,6 +9081,10 @@ def fed_queue_slot(snapshot, scores, goals):
         return
     first = max((i for i in live if fed_queue.matches(steps[0], snapshot['candidates'][i]['action'])),
                 key=lambda i: (scores[i][0], -i), default=None)
+    if first is None and fed_queue.wide():      # the first step needs a conversion
+        from gaia_rl import Environment
+        env = Environment.from_state_json(json.dumps(snapshot['state']), 2000)
+        first = next(iter(fed_queue.needed(env, json.loads(env.snapshot_json()), steps[0], live)), None)
     if first is not None:
         goals.insert(0, fed_queue.as_goal(snapshot['state'], steps, first))
 
@@ -9138,7 +9142,8 @@ def install_fed_queue():
                 goal = goal_from_dict(saved) if saved else None
                 if goal is not None:
                     todo = fed_queue.pending(before['state'], actor, goal)
-                    if not todo or not fed_queue.matches(todo[0], before['candidates'][index]['action']):
+                    played = before['candidates'][index]['action']
+                    if not todo or not (fed_queue.matches(todo[0], played) or fed_queue.wide() and fed_queue.conversion(played)):
                         goal = None
                 goal = goal or fed_queue.won(getattr(self, 'last_audit', None), before, index)
                 kept = {k: v for k, v in kept.items() if k != str(actor)}
@@ -9676,6 +9681,14 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     action of round 1 is open. Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst_order_idlecredit_keeptoken_nevlastracks_qicore(seed, **kwargs)
     _guide['pi_now'] = True
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst_order_idlecredit_keeptoken_nevlastracks_qicore_fedwide(seed, **kwargs):
+    """Teacher factory: ..._nevlastracks_qicore + fed_queue_wide (E578): the first federation's queue also looks for resource actions, booster
+    and power-action builds and the conversions they need, and compares what the next federation still costs. Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst_order_idlecredit_keeptoken_nevlastracks_qicore(seed, **kwargs)
+    _guide['fed_queue_wide'] = True
     return teacher
 
 

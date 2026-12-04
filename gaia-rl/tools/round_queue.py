@@ -71,7 +71,7 @@ def queue_federation(player, steps):
     for step in steps or ():
         if step.target == 'FormFederation':
             todo.append({'type': 'FormFederation', 'hexes': declared(step)[0], 'satellite_hexes': range(step.level)})
-        elif step.target != 'Mine':
+        elif step.target == 'TradingStation':
             todo.append({'type': 'Upgrade', 'coord': step.coord, 'to': step.target})
     return first_federation(player, todo)
 
