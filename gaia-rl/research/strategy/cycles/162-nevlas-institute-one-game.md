@@ -102,3 +102,28 @@ Scenes `lab/scratch_162_scene.py` (Nevlas think as in the game, the others play 
 - **The teacher's estimate is against the institute**: at row 43 209.8 with it, 254.3 without it (one income later). The rule follows the sources, not the estimate.
   After the repair Nevlas has the institute but no lab and no technology tile in R1; the source's opening is institute + lab + mine (B8-03 (1)).
 - Not changed: a queue that breaks only because more power came than expected is thought over again as a whole.
+
+## Added: the bowls are never empty, `keep_token` (user 「그릇에 토큰이 아예 없으면 안되는데?」, E558)
+
+**Count** (`lab/scratch_empty_bowls.py`, games 155, 156, 157, 159, 161, 162, rounds 1–5): own moves that left bowls 1–3 without a token: 5, all in 162, 0 in
+the other five games. Nevlas 4 (power → knowledge 3, entering Eclipse 1), Bescods 1 (artifact, 6 → 0). After them 5 passes with empty bowls and 12 power
+offers while the bowls were empty. The fed_tokens and form_tokens rules do not look at these moves; the artifact rule only swaps the top move, no ban.
+
+**Rule**: rounds 1–5, an own move after which bowls 1–3 hold no token (Brainstone counted, Gaia area not) is banned; also for a kept queue.
+Round 6 is free. Factory `..._order_idlecredit_keeptoken`, off by default, `test_keep_token` 6 tests against the engine. Others: `test_teacher_patches` + `test_factory_twice` 320, `test_round_queue` 13 alone, pass.
+Six test files in one process: 62 of 64. Two tests of `test_round_queue` fail there because the switches set by the files before it stay on
+(one of them also with `test_idle_credit` alone in front, without this rule); run that file on its own.
+
+**Scene** (`lab/scratch_162_keep.py`, Nevlas from row 70 to the start of R4, the others on the quick ranking, no verdict):
+
+| | Bowls at the pass R2 | R3 | Start of R4 |
+|---|---|---|---|
+| off | 0/0/0 | 0/0/0, the offer after it declined | 2 tokens, 7 knowledge, 1 QIC |
+| on | 1/0/0 | 1/0/0, the offer after it taken | 2 tokens, 7 knowledge, 0 QIC |
+
+So the bowls are no longer empty, but Nevlas still has only 2 tokens in all.
+
+**Sources on ship entries and tokens.** A source that says after which number of tokens a ship may be entered: none found. Near it: about 7–9 tokens for Nevlas
+(N01), "about 5" in general (B2-01, base game), 4 or more left after an artifact (MJ01-09), Nevlas with 4 tokens freezes 2 and
+keeps 2 for the Eclipse research action (PG24-S08). Ship entries in the six games, R1–5: 35 before the first federation, all with 5 or more tokens left;
+20 after it, 11 of them with 3 or fewer left in all. A higher floor than 1 is a number for the user.

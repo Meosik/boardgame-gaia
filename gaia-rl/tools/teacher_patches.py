@@ -7803,6 +7803,49 @@ def idle_credit_scores(env, snapshot, scores):
     return _block_out(scores, idle_credit.idle(env, snapshot, convs, booster), 'idle_credit: the credits buy nothing, the power is missing next round (E551)')
 
 
+# keep_token (user 2026-12-04 「그릇에 토큰이 아예 없으면 안되는데?」, E558): in rounds 1-5 no own move that leaves bowls 1-3 without a token.
+# The Gaia area does not count: its tokens come back only after the next income, so offers and income charges before that move nothing.
+# 162: Nevlas 4 times (power -> knowledge 3, ship entry 1), Bescods once (artifact, 6 -> 0); the games 155-161 never.  Federations
+# (fed_tokens) and Gaia formations (form_tokens) have higher floors of their own; round 6 is free, nothing comes after it.
+KEEP_TOKENS = 1
+KEEP_TOKEN_LAST = 5
+KEEP_TOKEN_WHY = 'keep_token: no power token would be left in the bowls (user 2026-12-04, E558)'
+
+
+def _bowl_tokens(player):
+    power = player['resources']['power']
+    return sum(power.get(k) or 0 for k in ('bowl1', 'bowl2', 'bowl3'))+(power.get('brainstone') in ('Area1', 'Area2', 'Area3'))
+
+
+def _tokens_taken(player, action):
+    """The most tokens a move can take out of the bowls; 0 for moves that only turn them."""
+    kind = action.get('type')
+    if kind == 'FreeAction':
+        return action.get('count', 1) if action.get('kind') in ('BurnPower', 'PowerToGaiaKnowledge') else 0
+    if kind in SHIP_ENTRIES:
+        return 1
+    if kind == 'ExamineArtifact':
+        return ARTIFACT_TOKENS_DISCARDED
+    if kind == 'FormFederation':
+        return len(action.get('satellite_hexes') or ())
+    return FORM_TOKENS_COST[player['research_tracks']['gaia']] if kind in FORM_TOKENS_TYPES else 0
+
+
+def keep_token_scores(env, snapshot, scores):
+    from current_actions.conservation import blocked
+    state, actor = snapshot['state'], snapshot.get('player')
+    if actor is None or not _guide.get('keep_token') or not 1 <= (state.get('round') or 0) <= KEEP_TOKEN_LAST or 'ActionPhase' not in state['phase']:
+        return scores
+    player = state['players'][actor]
+    held = _bowl_tokens(player)
+    if held < KEEP_TOKENS:
+        return scores
+    out = {i for i, c in enumerate(snapshot['candidates']) if not blocked(scores[i])
+           and (taken := _tokens_taken(player, c['action'])) and held-taken < KEEP_TOKENS
+           and _bowl_tokens(json.loads(env.preview_state_json(snapshot['decision_id'], i))['players'][actor]) < KEEP_TOKENS}
+    return _block_out(scores, out, KEEP_TOKEN_WHY)
+
+
 # lab_two (E521, user 2026-12-04 「일단 해봐」): old score of Xenos and Hadsch Hallas gives the first lab a base of 62 and every later one
 # 37 (strategy_teacher.py:124) whatever the ore, credits and idle stations; 157 Xenos R3-R5: the second lab was never compared and, rolled
 # out, beat the played move in 6 of 6; the ranking also plays the rollouts, so the switch changes both what is compared and how comparisons go on.
@@ -8812,6 +8855,7 @@ def fed_queue_hold(env, snapshot, scores, memory):
         return scores
     if _guide.get('big_first'):     # before the queue leaves one move, as in round_queue_hold
         scores = big_first_hold(env, snapshot, scores, memory)
+    scores = keep_token_scores(env, snapshot, scores)
     now = {i for i in fed_queue.open_now(env, snapshot, goal_from_dict(saved)) if not blocked(scores[i])}
     if not now:
         return scores
@@ -8949,7 +8993,7 @@ def round_queue_hold(env, snapshot, scores, memory):
         return scores
     if _guide.get('big_first'):     # before the queue leaves one move: a ban cannot empty the menu afterwards
         scores = big_first_hold(env, snapshot, scores, memory)
-    scores = idle_credit_scores(env, snapshot, scores)
+    scores = keep_token_scores(env, snapshot, idle_credit_scores(env, snapshot, scores))
     live = {i for i, s in enumerate(scores) if not blocked(s)}
     index = round_queue.next_index(env, snapshot, saved, live)
     if index is not None and _guide.get('fed_queue') and str(snapshot['player']) not in (memory.get('_fed_queue') or {}):
@@ -9355,6 +9399,14 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst_order(seed, **kwargs)
     _guide['idle_credit'] = True
     _wrap_rank('_idle_credit', idle_credit_scores)
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst_order_idlecredit_keeptoken(seed, **kwargs):
+    """Teacher factory: ..._order_idlecredit + keep_token (E558): in rounds 1-5 no own move that empties bowls 1-3. Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst_order_idlecredit(seed, **kwargs)
+    _guide['keep_token'] = True
+    _wrap_rank('_keep_token', keep_token_scores)
     return teacher
 
 
