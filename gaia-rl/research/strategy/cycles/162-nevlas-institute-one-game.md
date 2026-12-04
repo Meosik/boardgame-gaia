@@ -174,10 +174,37 @@ board. Against B8-02 and B08-S14 (Economy and Science first, Navigation after th
 
 **Moves.**
 - R2, the pass with 3 ore, 0 credits, **3 knowledge**, bowls 2/2/0: burn 1, the token for 1 knowledge, Economy 2 is playable in the engine and leaves 2 tokens
-  (`lab/scratch_162_r2_burn.py`). B8-01 allows a burn there exactly for "4 knowledge → a step". Its value was not computed.
+  (`lab/scratch_162_r2_burn.py`). B8-01 allows a burn there exactly for "4 knowledge → a step". Its value was not computed then;
+  E561 below: by the teacher's estimate the pass was better, so this is no proven mistake.
 - No new building site from R2 to the end of R3: 4 buildings, power 8 at the end of R3 (target 11). No lab and no tile before R3; B8-03 (1) has the lab in R1, R2 at the latest.
 - R6: a QIC for 1 ore, for a trading station. Against the user's rule (lab, academy, institute only), but that station made the 7 power of the second federation.
 - Two federations, the second only in R6. Tokens: never fewer than 2 in the bowls in rounds 1–5 after a move of its own.
 
 **Another seat of the game** (corrected, second model): BalTaks' Navigation 0 is no fault. They cannot research it before the institute, and the user's condition for
 expanding is Gaia 4 in R1, R2 at the latest, or the range +1 tile (E440, after E439). Gaia 4 was reached in R1 (row 52), so the condition was met. Tracks of Bescods and Xenos were not checked against the sources.
+
+## Added: Nevlas' research order and the 4th knowledge, `nevlas_tracks` (E561)
+
+`tools/nevlas_tracks.py`, factory `..._keeptoken_nevlastracks`, off by default, Nevlas only, rounds 1–5:
+- Economy 2 → Science 3 → Navigation 2 (Science 3 first where the user's condition N1 holds); a step, or a tile's step, on another track is banned while the same
+  move is open on the next one. With the order done Navigation and Gaia are banned while another track is open. Which tile is taken is left alone (first tile 4 charges, B08-S12).
+- When the pass leads the ranking and tokens can make the 4th knowledge (fewest burns, 2 left in the bowls), that way up to the research step gets one comparison.
+  Only this burn is an exception to `burn_short` (B8-01).
+
+Tests: `test_nevlas_tracks` 8, with the queue and token files 76, `test_teacher_patches` + `test_factory_twice` 320, all pass.
+
+**Scene** (`lab/scratch_162_rest.py 43 6 tracks`, as in E560, no verdict; before → now):
+
+| After | Economy | Science | Navigation | Gaia | Buildings |
+|---|---|---|---|---|---|
+| R2 | 1 → 1 | 1 → 1 | 0 → 0 | 0 → 0 | 4 → 4 |
+| R3 | 2 → 2 | 1 → **2** | 2 → **1** | 0 → 0 | 4 → 4 |
+| R4 | 2 → 2 | 3 → 3 | 2 → 2 | 0 → 0 | 7 → 7 |
+| R5 | 3 → 2 | 5 → **3** | 3 → **2** | 1 → **0** | 8 → **10** |
+| R6 | 4 → 3 | 5 → **3** | 4 → **2** | 1 → **0** | 9 → **11** |
+
+- The order is kept. The Navigation step in R3 comes with the 4-charge tile. In R5 the knowledge went to Terraforming 1 and Artificial Intelligence 1, not to Science 4
+  (B8-02: Economy 4, Science 4, Navigation 2 before those two); the order ends at Navigation 2.
+- **The pass of R2 stays** (`lab/scratch_162_r2_compare.py`): pass 233.9, burn 1 → 4th knowledge → Economy 2 214.9, one income ahead. Both ways stand at Economy 2 and Science 2
+  at the start of R4. So the pass with 3 knowledge was no mistake by the teacher's estimate (corrects E560).
+- Still open: Economy 2 only in R3, no new building site in R2 and R3 (4 buildings), two federations, the second in R6 (with 2 satellites instead of 5).

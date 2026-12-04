@@ -3290,6 +3290,10 @@ def track_step_targets(state, actor):
     """The unmet round targets (engine track names, in order) track_steps leads for the actor now: the opening,
     neighbour, science_when or source entry when that part is on, else TRACK_STEPS (mj01 replaced); [] when none."""
     player = state['players'][actor]
+    if _guide.get('nevlas_tracks') and player['faction'] == 'Nevlas':       # one target at a time (E561)
+        import nevlas_tracks
+        track = nevlas_tracks.next_track(player, science_first(state, player))
+        return [TRACK_NAMES[track]] if track else []
     when = _part(player, 'science_when') and player['faction'] in SCIENCE_WHEN
     src = _part(player, 'track_steps_src') and player['faction'] in TRACK_STEPS_SRC
     built = {_structure_kind(s) for s in player.get('structures', ())}
@@ -3334,6 +3338,8 @@ def track_first_scores(env, snapshot, scores):
     if actor is None or not isinstance(state.get('phase'), (dict, str)) or 'ActionPhase' not in state['phase'] \
             or (state.get('round') or 0) > TRACK_FIRST_LAST_ROUND:
         return scores
+    if _guide.get('nevlas_tracks') and state['players'][actor]['faction'] == 'Nevlas':
+        return scores           # nevlas_track_scores, which leaves the choice of the tile alone
     wanted = set(track_step_targets(state, actor))
     if not wanted:
         return scores
@@ -5963,6 +5969,8 @@ def install_task_dedup():
                 credit_paths_slot(snapshot, scores, goals)
             if _guide.get('fed_next'):
                 fed_refill_slot(snapshot, scores, goals)
+            if _guide.get('nevlas_tracks'):
+                knowledge_four_slot(snapshot, scores, goals)
             if _guide.get('firaks_twilight'):   # last, so that it ends in front
                 firaks_twilight_slot(snapshot, scores, goals)
             if _guide.get('fed_queue'):
@@ -7884,6 +7892,88 @@ def keep_token_scores(env, snapshot, scores):
     return lifted
 
 
+# nevlas_tracks (E560-E561, tools/nevlas_tracks.py): the research order of Nevlas, and the 4th knowledge before a pass.
+def nevlas_track_scores(env, snapshot, scores):
+    import nevlas_tracks
+    from current_actions.conservation import blocked
+    if not _guide.get('nevlas_tracks') or not nevlas_tracks.ours(snapshot):
+        return scores
+    live = [i for i, s in enumerate(scores) if not blocked(s)]
+    wanted = track_step_targets(snapshot['state'], snapshot['player'])
+    return _block_out(scores, nevlas_tracks.off_order(snapshot, live, wanted[0] if wanted else None), nevlas_tracks.WHY)
+
+
+def _knowledge_four_open(snapshot, scores):
+    """The first step to the 4th knowledge when the pass leads the live moves, else None.  A burn may be banned by burn_short or burn_follow_up only."""
+    import nevlas_tracks
+    from current_actions.conservation import blocked
+    if not nevlas_tracks.ours(snapshot):
+        return None
+    index = nevlas_tracks.next_step(snapshot, KEEP_TOKENS)
+    live = [i for i, s in enumerate(scores) if not blocked(s)]
+    if index is None or not live or snapshot['candidates'][max(live, key=lambda i: (scores[i][0], -i))]['action']['type'] != 'Pass':
+        return None
+    if blocked(scores[index]) and not any(why in str(scores[index][1]) for why in ('burn_short', 'burn_follow_up')):
+        return None
+    return index
+
+
+def knowledge_four_hold(snapshot, scores, memory):
+    """Root and rollouts: the burn that starts the way is open, behind every other move.  In its own rollout: the way, up to the research step."""
+    import nevlas_tracks
+    from current_actions.conservation import blocked
+    if not _guide.get('nevlas_tracks') or not nevlas_tracks.ours(snapshot):
+        return scores
+    saved, player = (memory or {}).get(nevlas_tracks.KEY), snapshot['state']['players'][snapshot['player']]
+    if saved and saved['player'] == snapshot['player'] and saved['round'] == snapshot['state']['round'] \
+            and saved['levels'] == sum(player['research_tracks'].values()):
+        index = nevlas_tracks.next_step(snapshot, KEEP_TOKENS)
+        way = {i for i, c in enumerate(snapshot['candidates']) if c['action']['type'] == 'ResearchAdvance'} if player['resources']['knowledge'] >= 4 else {index}
+        if any(i is not None and not blocked(scores[i]) for i in way):
+            return _block_out(scores, {i for i in range(len(scores)) if i not in way}, 'knowledge_four: this comparison makes the 4th knowledge and the step (E561)')
+        return scores
+    index = _knowledge_four_open(snapshot, scores)
+    if index is None or not blocked(scores[index]):
+        return scores
+    scores = list(scores)
+    scores[index] = (min(s[0] for s in scores if not blocked(s))-1, 'knowledge_four: a burn for the 4th knowledge and a step (B8-01, E561)', *scores[index][2:])
+    return scores
+
+
+def knowledge_four_slot(snapshot, scores, goals):
+    from four_factions.preparation import Goal
+    from current_actions.conservation import blocked
+    index = _knowledge_four_open(snapshot, scores)
+    if index is not None and not blocked(scores[index]):
+        import nevlas_tracks
+        goals.insert(0, Goal(nevlas_tracks.NAME, 'root', first=index))
+
+
+def install_nevlas_tracks():
+    import four_factions.preparation as p
+    import nevlas_tracks
+    _guide['nevlas_tracks'] = True
+    _wrap_rank('_nevlas_tracks', nevlas_track_scores)
+    inner_rank = p.Policies.rank
+    if not getattr(inner_rank, '_knowledge_four', False):
+        def rank(self, env, snapshot):
+            return knowledge_four_hold(snapshot, inner_rank(self, env, snapshot), self.memory)
+        _wrapper_flags(rank, inner_rank, '_knowledge_four')
+        rank.__wrapped__ = getattr(inner_rank, '__wrapped__', inner_rank)
+        p.Policies.rank = rank
+    inner_rollout = p.rollout
+    if not getattr(inner_rollout, '_knowledge_four', False):
+        def rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs):
+            if goal.name == nevlas_tracks.NAME:
+                policies, state = policies.clone(), snapshot['state']
+                policies.memory[nevlas_tracks.KEY] = {'player': snapshot['player'], 'round': state['round'],
+                                                      'levels': sum(state['players'][snapshot['player']]['research_tracks'].values())}
+            return inner_rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs)
+        _wrapper_flags(rollout, inner_rollout, '_knowledge_four')
+        rollout.__wrapped__ = getattr(inner_rollout, '__wrapped__', inner_rollout)
+        p.rollout = rollout
+
+
 # lab_two (E521, user 2026-12-04 「일단 해봐」): old score of Xenos and Hadsch Hallas gives the first lab a base of 62 and every later one
 # 37 (strategy_teacher.py:124) whatever the ore, credits and idle stations; 157 Xenos R3-R5: the second lab was never compared and, rolled
 # out, beat the played move in 6 of 6; the ranking also plays the rollouts, so the switch changes both what is compared and how comparisons go on.
@@ -9446,6 +9536,14 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst_order_idlecredit(seed, **kwargs)
     _guide['keep_token'] = True
     _wrap_rank('_keep_token', keep_token_scores)
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst_order_idlecredit_keeptoken_nevlastracks(seed, **kwargs):
+    """Teacher factory: ..._idlecredit_keeptoken + nevlas_tracks (E561): Nevlas' research order in rounds 1-5 and one comparison for the 4th
+    knowledge before a pass. Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst_order_idlecredit_keeptoken(seed, **kwargs)
+    install_nevlas_tracks()
     return teacher
 
 

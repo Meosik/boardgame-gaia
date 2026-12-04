@@ -1,6 +1,6 @@
 """E560: Nevlas of 162 with every rule up to E559 (keep_token floor 2), from a saved position to a last round: own moves with the stock before each,
 buildings, tracks and tiles at every round start.  Nevlas think as in the game (4 comparisons, 60 s), the others play the first of the quick ranking.
-One scene, no verdict.  Run with scratch_162_run.py (engine copy).   scratch_162_rest.py 15|43|70 <last round> [file to go on from / save to]"""
+One scene, no verdict.  Run with scratch_162_run.py (engine copy).   scratch_162_rest.py 15|43|70 <last round> [tracks] [file to go on from / save to]"""
 import gzip
 import json
 import os
@@ -23,7 +23,8 @@ def brief(a):
 
 def main():
     row, last = sys.argv[1], int(sys.argv[2])
-    save = Path(sys.argv[3]) if len(sys.argv) > 3 else None
+    more = '_nevlastracks' if 'tracks' in sys.argv[3:] else ''        # with the rules of E561
+    save = next((Path(a) for a in sys.argv[3:] if a != 'tracks'), None)
     import fast_teacher
     fast_teacher.install()
     import budget_teacher
@@ -33,7 +34,7 @@ def main():
     import four_factions.preparation as p
     budget_teacher.install(4, max_seconds=60)
     budget_teacher.set_horizon(1)
-    teacher = getattr(tp, next(n for n in dir(tp) if n.endswith('_order_idlecredit_keeptoken')))('e362-20388', bgg_openings=True, shared_factions=True)
+    teacher = getattr(tp, next(n for n in dir(tp) if n.endswith('_order_idlecredit_keeptoken'+more)))('e362-20388', bgg_openings=True, shared_factions=True)
     parallel_search.install(2)
     if save and save.exists():
         state = json.loads(save.read_text())
