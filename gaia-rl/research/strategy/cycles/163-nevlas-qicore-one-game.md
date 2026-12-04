@@ -80,3 +80,25 @@ No code or deployment change in this cycle. Lab queue empty; the theory phase st
 
 Bot recommendation (changed in the debate of E569): first the burn lines of E569 side by side, which set the condition of (ㄴ), then (ㄱ) → (ㄴ).
 Done in E570: no gain from burning in 18 scenes (−13 charges, better in 5), so (ㄴ) only for an action that is already open. The next game waits for the user's 「돌려」.
+
+## Added: the institute at the first move that can, `pi_now` (E571)
+
+Off by default, no game. `tools/big_first.py` `institute_now`, factory `…_nevlastracks_qicore_pinow`. Round 1, Nevlas: when the institute can be built at this move and
+the 2-ore power action is not used yet, only the institute stays open, and that action itself when it is legal already. Otherwise as before.
+Source: B8-03 ① (base game). Tests `tools/test_pi_now.py` 5; `test_big_first`, `test_round_queue`, `test_factory_twice`, `test_qic_ore`, `test_fed_queue`,
+`test_queue_order`, `test_teacher_patches` pass.
+
+Scene from row 23 to the start of round 4 (`lab/scratch_163_pi_scene.py on|off`; Nevlas with 4 comparisons and 60 s, the others the first of the quick ranking,
+no kept queue at the start, so "off" is not the game either). One scene, no verdict.
+
+| | on | off |
+|---|---|---|
+| 2-ore action of R1 | Nevlas | BalTaks |
+| institute in R1 | first own move | last move before the pass |
+| first federation | R2, 3 satellites | R3, 2 satellites |
+| buildings at the start of R4 | 5 (institute, academy, 3 mines) | 4 (institute, academy, 2 mines) |
+| ore / credits / knowledge at the start of R4 | 6 / 7 / 6 | 5 / 8 / 7 |
+| power tokens at the start of R4 | 5 | 3 |
+| charges at the start of R4 | 427.0 | 393.2 |
+
++33.8 charges in this scene. New places in R1–R3 are still few: 1 · 1 · 0 with it, 1 · 0 · 1 without.

@@ -9157,6 +9157,7 @@ def install_fed_queue():
 # big_first (E540-E541, tools/big_first.py): Itars build the institute or the knowledge academy in round 1 while one can be paid;
 # Nevlas the institute (E555).
 BIG_FIRST_WHY = 'big_first: after this the institute (Itars: or the academy) cannot be paid in round 1 any more (E541, E555)'
+PI_NOW_WHY = 'pi_now: Nevlas build the institute at once while the 2-ore power action is open (B8-03, E571)'
 _big_root = [None]      # the goal that takes the first root's comparison of the search being built
 
 
@@ -9169,6 +9170,9 @@ def big_first_hold(env, snapshot, scores, memory):
     if not targets:
         return scores
     live = [i for i, s in enumerate(scores) if not blocked(s)]
+    now = big_first.institute_now(snapshot, live) if _guide.get('pi_now') else ()
+    if now:
+        return _block_out(scores, set(range(len(scores)))-now, PI_NOW_WHY)
     return _block_out(scores, big_first.breaking(env, snapshot, live, targets), BIG_FIRST_WHY)
 
 
@@ -9664,6 +9668,14 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     one comparison against keeping the QIC. Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst_order_idlecredit_keeptoken_nevlastracks(seed, **kwargs)
     install_qic_ore()
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst_order_idlecredit_keeptoken_nevlastracks_qicore_pinow(seed, **kwargs):
+    """Teacher factory: ..._nevlastracks_qicore + pi_now (E571): Nevlas build the institute at the first move that can, while the 2-ore power
+    action of round 1 is open. Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst_order_idlecredit_keeptoken_nevlastracks_qicore(seed, **kwargs)
+    _guide['pi_now'] = True
     return teacher
 
 

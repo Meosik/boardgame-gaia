@@ -16,6 +16,7 @@ TARGETS = ('PlanetaryInstitute', 'Science')
 FACTIONS = {'Itars': TARGETS, 'Nevlas': ('PlanetaryInstitute',)}
 KEY = '_big_first'
 NAME = 'big-first-'
+TWO_ORE = 3     # power action: 4 power -> 2 ore
 STEPS = {'PlanetaryInstitute': ('PlanetaryInstitute', 'TradingStation'),         # last step first
          'Science': ({'Academy': 'Science'}, 'ResearchLab', 'TradingStation')}
 
@@ -85,6 +86,18 @@ def breaking(env, snapshot, live, targets):
         if not any(payable(state, actor, t, memo) for t in targets):
             out.add(i)
     return out
+
+
+def institute_now(snapshot, live):
+    """pi_now (E571), Nevlas: the live moves that build the institute, and the 2-ore power action when it is open already; empty when
+    the institute cannot be built at this move or that action is gone.  Source: the institute as soon as the game starts, aiming at
+    the 2-ore power action (B8-03 (1), base game); lab 163 built it four moves late and BalTaks took the action."""
+    state = snapshot['state']
+    if state['players'][snapshot['player']]['faction'] != 'Nevlas' or TWO_ORE in (state.get('used_power_actions') or ()):
+        return set()
+    actions = {i: snapshot['candidates'][i]['action'] for i in live}
+    out = {i for i, a in actions.items() if a['type'] == 'Upgrade' and a['to'] == 'PlanetaryInstitute'}
+    return out | {i for i, a in actions.items() if a['type'] == 'PowerAction' and a.get('id') == TWO_ORE} if out else out
 
 
 def first_move(snapshot, scores, live, target):
