@@ -128,7 +128,8 @@ Tests: 0/0/4 with 8 charges allowed; 0/4/4 with 4 charges (this scene) banned; a
 The two exceptions above, and a third that the user's order needs: with everything in bowl III **one** power may become a credit
 (E505, "urgent: one power to a credit, then the urgent move"). The income is played in the engine with the booster ranked first at the pass.
 A kept queue does not play a banned conversion either; it is thought over again.
-What a conversion opens is asked in the engine too (second model: the first version left the Brainstone in bowl III while the engine spends it).
+What a conversion opens is asked in the engine too (second model: the first version left the Brainstone in bowl III while the engine spends it;
+the second missed that Nevlas' institute pays 2 credits with one token only when they are taken at once).
 
 Scenes computed again (`lab/scratch_161_what_if.py`, negative process count = with the rule; teacher's estimates, no game):
 - **BalTaks R4**: the plan of row 162 now ends without the conversion, 383.7 (before 382.6). Row 194: conversions banned, pass 384.0 against 381.9 played.

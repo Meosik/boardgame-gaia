@@ -126,6 +126,32 @@ class IdleCreditTests(unittest.TestCase):
             convs = {i: c['action']['count'] for i, c in enumerate(snap['candidates']) if c['action'].get('kind') == 'PowerToCredit'}
             self.assertEqual({convs[i] for i in idle_credit.opening(env, snap, convs)}, {1, 2})
 
+    def nevlas(self, bowls, credits):
+        """Scene 259 (an institute stands) played by Nevlas."""
+        state = copy.deepcopy(SCENES['259'])
+        me = state['players'][idle_credit._position(state)[1]['player']]
+        me['faction'] = 'Nevlas'
+        me['resources'].update(credits=credits)
+        me['resources']['power'].update(zip(('bowl1', 'bowl2', 'bowl3'), bowls))
+        return idle_credit._position(state)
+
+    def test_nevlas_pays_a_mine_with_one_token(self):
+        """No credits, one token in bowl III: 2 credits at once pay the mine, 1 credit takes the same token and pays nothing."""
+        env, snap = self.nevlas((3, 4, 1), 0)
+        self.assertTrue(idle_credit.double(snap['state']['players'][snap['player']]))
+        self.assertFalse([a for a in idle_credit._actions(snap) if json.loads(a)['type'] == 'Build'])
+        convs = {c['action']['count']: i for i, c in enumerate(snap['candidates']) if c['action'].get('kind') == 'PowerToCredit'}
+        after = json.loads(env.fork(snap['decision_id'], convs[2]).snapshot_json())
+        self.assertEqual(after['state']['players'][snap['player']]['resources']['power']['bowl3'], 0)
+        self.assertTrue([a for a in idle_credit._actions(after) if json.loads(a)['type'] == 'Build'])
+        self.assertEqual(idle_credit.opening(env, snap, {i: n for n, i in convs.items()}), {convs[2]})
+        self.assertFalse(self.banned(env, snap)[2])
+
+    def test_nevlas_one_token_when_everything_is_in_bowl_3(self):
+        env, snap = self.nevlas((0, 0, 5), 25)
+        banned = self.banned(env, snap)
+        self.assertEqual((banned[1], banned[2]), (False, False))
+
     def test_the_brainstone_is_not_one_power(self):
         """Only the stone, in bowl III: the 2 charges of the income bring it back, so the credits are free; without a charge the
         exception for one power does not hold."""

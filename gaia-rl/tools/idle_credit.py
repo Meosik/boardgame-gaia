@@ -29,19 +29,26 @@ def _key(state, actor):
     return res['credits'], json.dumps(res['power'], sort_keys=True)
 
 
+def double(player):
+    """Nevlas with the institute: a token in bowl III pays 2, so 2 credits at once take one token and 1 credit twice takes two."""
+    return player['faction'] == 'Nevlas' and any(s['kind'] == 'PlanetaryInstitute' for s in player['structures'])
+
+
 def opening(env, snapshot, convs):
     """Candidates of convs {index: n} after which, at once or after further conversions, an action is possible that fewer than n credits do
-    not give.  Every position is the engine's own: which tokens a conversion takes depends on the Brainstone (3 or more, or too few others)."""
+    not give.  Every position is the engine's own: which tokens a conversion takes depends on the Brainstone (3 or more, or too few others)
+    and on Nevlas' institute (double)."""
     actor, here = snapshot['player'], _key(snapshot['state'], snapshot['player'])
     before, nodes, todo = _actions(snapshot), {}, [(env, snapshot, here)]
     while todo:                     # every position conversions lead to: {key: (its new actions, the positions after one conversion)}
         at, snap, key = todo.pop()
         if key in nodes:
             continue
-        stone, nexts = snap['state']['players'][actor]['resources']['power'].get('brainstone') == 'Area3', []
+        player, nexts = snap['state']['players'][actor], []
+        bundles = double(player) or player['resources']['power'].get('brainstone') == 'Area3'
         for j, c in enumerate(snap['candidates']):
             a = c['action']
-            if a['type'] == 'FreeAction' and a.get('kind') == 'PowerToCredit' and (stone or a.get('count', 1) == 1):     # without it n = n times 1
+            if a['type'] == 'FreeAction' and a.get('kind') == 'PowerToCredit' and (bundles or a.get('count', 1) == 1):     # else n = n times 1
                 branch = at.fork(snap['decision_id'], j)
                 after = json.loads(branch.snapshot_json())
                 nexts.append(_key(after['state'], actor))
@@ -93,7 +100,7 @@ def idle(env, snapshot, convs, booster):
         return _memo[digest]
     power = state['players'][actor]['resources']['power']
     full = power['bowl1']+power['bowl2'] == 0 < power['bowl3'] and power.get('brainstone') not in ('Area1', 'Area2')      # never the Brainstone for 1
-    left = {i: n for i, n in convs.items() if not (full and n == 1)}
+    left = {i: n for i, n in convs.items() if not (full and n <= 1+double(state['players'][actor]))}      # one token
     if left:
         useful = opening(env, snapshot, left)
         left = {i: n for i, n in left.items() if i not in useful}
