@@ -111,3 +111,14 @@ reaches the 7 it needs (6 · 2 · 6 | 5 · 6 | 5 · 5 · 4). So a ban at that de
 
 Whether the locked power is a cause stays open: the 5 are no upper bound. Only the other moves at the same decision were counted, not an earlier placement after which
 the same power would have grown outside. With all 14 outside (arithmetic only, the tiles' share included) 5 of the 8 seats would reach 7. No line was played on.
+
+## Added: the sites outside for the buildings that joined a federation (E573)
+
+`lab/scratch_placement.py`, the five seats that had 7 power with all the locked power outside (161 Bescods; 162 Nevlas, BalTaks; 163 Bescods, Nevlas).
+Seven new buildings joined a federation. At **one** of those decisions a site outside was legal (162 BalTaks, R6, 18 sites). At the other six there was none, and the
+seat held 0 QIC at all six. Moved to a site outside at that decision or at the first later turn that had one, with the rest of the log unchanged, the engine offers one more federation in
+**0 of 5** seats. 161 Bescods has the power (9) but needs 12–15 satellites and holds at most 9 tokens; 162 Nevlas reaches 7 and gets no federation even with 15 more tokens;
+the other three stay below 7.
+
+So in these seats another or a later site for the same buildings is not enough. The 0 QIC points to range, but neither QIC nor Navigation was changed, so that is
+not shown. The composition of the first federation and everything before it were not looked at.
