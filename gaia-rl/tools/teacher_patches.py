@@ -5977,6 +5977,15 @@ def install_task_dedup():
                 fed_queue_slot(snapshot, scores, goals)
             _big_root[0] = big_first_slot(snapshot, scores, goals) if _guide.get('big_first') else None
             power_first = queue_order_root(snapshot, scores) if _guide.get('queue_order') else None
+            fill = fill_short_goal(snapshot, scores) if _guide.get('fill_short') else None
+            if fill is not None:
+                if fill.first in (_credit_root[0], _big_root[0] and _big_root[0].first, goals[0].first if goals else None):
+                    fill = None         # it has a comparison already
+                elif power_first == fill.first:
+                    power_first = None
+            fill_twin = [] if fill is None else [p.Goal(f'root-{fill.first}', 'root', first=fill.first)]
+            if fill is not None and snapshot['state']['round'] <= 1 and _credit_root[0] is None and _big_root[0] is None:
+                _big_root[0], fill = fill, None     # the opening plan pushes the pairs' place out of the four in round 1
             if power_first is not None and _credit_root[0] is None and _big_root[0] is None:
                 _credit_root[0], power_first = power_first, None
             if _guide.get('qic_ore') and _credit_root[0] is None and _big_root[0] is None:      # only when that place is free
@@ -5997,10 +6006,12 @@ def install_task_dedup():
             goals[:] = kept
             # queue_order: the first root's place is taken, so the power action gets the next one (the fifth in round 1, after the opening)
             paired = [p.Goal('power-first', 'root', first=power_first)] if power_first is not None and not setup else []
+            if fill is not None:        # from round 2 the fourth comparison
+                paired.insert(0, fill)
             for goal in ([] if setup else inner_pairs(snapshot, scores, goals)):
                 if not _task_in(goal, kept) and not _task_in(goal, paired):
                     paired.append(goal)
-            _task_seen[:] = kept + paired
+            _task_seen[:] = kept + paired + fill_twin       # the same move is not compared again as a root
             _pass_alt[0] = (snapshot, scores, kept, paired) if _guide.get('pass_alt') and not setup else None
             return paired
         _wrapper_flags(scoring_pairs, inner_pairs, '_task_dedup')
@@ -8267,6 +8278,35 @@ def balance_scores(env, snapshot, scores):
     return lifted
 
 
+# fill_short (user 2026-12-05 「부족한걸 채우는 시도를 못하나」, E567 · E570): balance_scores only changes the order, and for ore only when
+# the first choice is no progress; in rounds 1-3 of nine games 13 seat-rounds had the action open and did not take it at that turn. Now it
+# gets one comparison (round 1: only while no other rule holds the first root's place, else it is the fifth). Not forced, no burning, no
+# new threshold.
+FILL_SHORT = 'fill-short'
+
+
+def fill_short_goal(snapshot, scores):
+    """The comparison of the open power action that gives what is short (credits: 7 credits, ore: 2 ore), or None. Short = balance_scores'
+    numbers on the holdings of now: with the next income credits < ore, or credits > 2 * ore; rounds 1-5; BALANCE_SKIP stays."""
+    from current_actions.conservation import blocked
+    from four_factions.preparation import Goal, best_index
+    from four_factions.value import production
+    state, actor = snapshot['state'], snapshot.get('player')
+    if actor is None or 'ActionPhase' not in str(state.get('phase')) or state['round'] >= 6:
+        return None
+    player = state['players'][actor]
+    income = production(state, player, include_booster=False)
+    ore, credits = player['resources']['ore']+income[0], player['resources']['credits']+income[1]
+    short = 'credits' if credits < ore else 'ore' if credits > 2*ore else None
+    if short is None or short in BALANCE_SKIP.get(player['faction'], ()):
+        return None
+    index = next((i for i, c in enumerate(snapshot['candidates']) if c['action'].get('type') == 'PowerAction'
+                  and c['action'].get('id') == BALANCE_POWER[short] and not blocked(scores[i])), None)
+    if index is None or index == best_index(scores, range(len(scores))):        # the first choice is compared anyway
+        return None
+    return Goal(FILL_SHORT, 'root', first=index)
+
+
 # User 2026-11-28 「발타크만 넣어봐」 (rule of 2026-11-27, known-bad 30: 「즉시포밍 했으면 꼭 광산까지 지어」): BalTaks only.
 FORMED_MINE_FACTIONS = frozenset({'BalTaks'})
 
@@ -9681,6 +9721,14 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     action of round 1 is open. Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst_order_idlecredit_keeptoken_nevlastracks_qicore(seed, **kwargs)
     _guide['pi_now'] = True
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst_order_idlecredit_keeptoken_nevlastracks_qicore_pinow_fillshort(seed, **kwargs):
+    """Teacher factory: ..._qicore_pinow + fill_short (E581): the open power action that gives the ore or credits that are short gets one
+    comparison. Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst_order_idlecredit_keeptoken_nevlastracks_qicore_pinow(seed, **kwargs)
+    _guide['fill_short'] = True
     return teacher
 
 
