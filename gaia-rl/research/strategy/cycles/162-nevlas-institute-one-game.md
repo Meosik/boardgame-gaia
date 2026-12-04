@@ -177,7 +177,8 @@ board. Against B8-02 and B08-S14 (Economy and Science first, Navigation after th
   (`lab/scratch_162_r2_burn.py`). B8-01 allows a burn there exactly for "4 knowledge → a step". Its value was not computed then;
   E561 below: by the teacher's estimate the pass was better, so this is no proven mistake.
 - No new building site from R2 to the end of R3: 4 buildings, power 8 at the end of R3 (target 11). No lab and no tile before R3; B8-03 (1) has the lab in R1, R2 at the latest.
-- R6: a QIC for 1 ore, for a trading station. Against the user's rule (lab, academy, institute only), but that station made the 7 power of the second federation.
+- R6: a QIC for 1 ore, for a trading station. **No fault (corrected 2026-12-04, E562):** that station made the 7 power of the second federation, the user says QIC → ore
+  is common, and B01-S51 has every QIC left in R6 become ore.
 - Two federations, the second only in R6. Tokens: never fewer than 2 in the bowls in rounds 1–5 after a move of its own.
 
 **Another seat of the game** (corrected, second model): BalTaks' Navigation 0 is no fault. They cannot research it before the institute, and the user's condition for
