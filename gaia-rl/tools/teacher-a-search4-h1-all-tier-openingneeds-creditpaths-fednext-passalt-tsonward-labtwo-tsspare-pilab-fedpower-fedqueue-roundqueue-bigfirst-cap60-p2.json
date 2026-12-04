@@ -1,0 +1,14 @@
+{
+ "description": "..._creditpaths_fednext_passalt_tsonward (157) + lab_two (E521-E522): the second research lab of Xenos / Hadsch Hallas is ranked from the first lab's base (62, not 37). + fed_ts_spare (E523-E524): a trading station before the declaration also when the federation keeps as many buildings but needs fewer satellites and more of the next federation's power stays outside, rounds 1-5. + pi_after_lab (E528): Firaks build no institute in round 1 before a research lab. + fed_engine_power (E531): federation power counts the Bescods institute's +1 on gray planets and the Lost Planet mine, as the engine does. + fed_queue (E535): before the first federation the best queue of at most two mines / trading stations and the declaration takes one comparison; once it won it is played to the declaration, dropped when it breaks or the round ends. + round_queue (E537): the moves of the chosen plan are played to the end of the round without new comparisons, thought over again when one cannot be played, a federation not among them opens, a better first-federation queue comes into view (E538), or only the pass is left. + big_first (E541): in round 1 Itars keep the institute or the knowledge academy payable and compare one plan for each. Lab measurement budget: 4 comparisons, 60 s cap, comparisons in 2 processes.",
+ "source": "gaia-rl/baseline-teacher-20260917",
+ "factory": "teacher_patches:guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst",
+ "kwargs": {
+  "bgg_openings": true,
+  "shared_factions": true
+ },
+ "comparisons": 4,
+ "horizon_incomes": 1,
+ "frozen": true,
+ "max_seconds": 60,
+ "parallel": 2
+}

@@ -5967,6 +5967,7 @@ def install_task_dedup():
                 firaks_twilight_slot(snapshot, scores, goals)
             if _guide.get('fed_queue'):
                 fed_queue_slot(snapshot, scores, goals)
+            _big_root[0] = big_first_slot(snapshot, scores, goals) if _guide.get('big_first') else None
             kept = []
             for goal in goals:
                 if not _task_in(goal, kept):
@@ -6013,6 +6014,8 @@ def install_task_dedup():
             if roots and _pass_alt[0] is not None:
                 search, _pass_alt[0] = _pass_alt[0], None
                 result = pass_alt_roots(result, *search)
+            if roots and _big_root[0] is not None:          # big_first: the second building takes the first root's comparison
+                result, _big_root[0] = [_big_root[0], *result], None
             return result
         _wrapper_flags(interleave_families, inner_interleave, '_task_dedup')
         interleave_families._task_dedup_outer = True
@@ -8840,6 +8843,70 @@ def install_fed_queue():
         TimedPreparationTeacher.observe = observe
 
 
+# big_first (E540-E541, tools/big_first.py): Itars build the institute or the knowledge academy in round 1 while one can be paid.
+BIG_FIRST_WHY = 'big_first: after this neither the institute nor the academy can be paid in round 1 (E541)'
+_big_root = [None]      # the goal that takes the first root's comparison of the search being built
+
+
+def big_first_hold(env, snapshot, scores, memory):
+    import big_first
+    from current_actions.conservation import blocked
+    if not big_first.applies(snapshot):
+        return scores
+    targets = big_first.open_targets(snapshot, ((memory or {}).get(big_first.KEY) or {}).get(str(snapshot['player'])))
+    if not targets:
+        return scores
+    live = [i for i, s in enumerate(scores) if not blocked(s)]
+    return _block_out(scores, big_first.breaking(env, snapshot, live, targets), BIG_FIRST_WHY)
+
+
+def big_first_slot(snapshot, scores, goals):
+    """One comparison for each building that can be paid: the first in front of search's goals, the second returned for the roots."""
+    import big_first
+    from current_actions.conservation import blocked
+    from four_factions.preparation import Goal
+    from gaia_rl import Environment
+    if not big_first.applies(snapshot):
+        return None
+    found, env = [], Environment.from_state_json(json.dumps(snapshot['state']), 2000)
+    here = json.loads(env.snapshot_json())
+    if [c['action'] for c in here['candidates']] != [c['action'] for c in snapshot['candidates']]:
+        return None
+    live = [i for i, s in enumerate(scores) if not blocked(s)]
+    for target in big_first.open_targets(snapshot):
+        out = big_first.breaking(env, here, live, (target,))
+        first = big_first.first_move(snapshot, scores, [i for i in live if i not in out], target)
+        if first is not None:
+            found.append(Goal(big_first.NAME+target, 'root', target=target, first=first))
+    if found:
+        goals.insert(0, found[0])
+    return found[1] if len(found) > 1 else None
+
+
+def install_big_first():
+    """Policies.rank: big_first_hold (root and rollouts). rollout: a building's own comparison is held to that building."""
+    import four_factions.preparation as p
+    import big_first
+    _guide['big_first'] = True
+    inner_rank = p.Policies.rank
+    if not getattr(inner_rank, '_big_first', False):
+        def rank(self, env, snapshot):
+            return big_first_hold(env, snapshot, inner_rank(self, env, snapshot), self.memory)
+        _wrapper_flags(rank, inner_rank, '_big_first')
+        rank.__wrapped__ = getattr(inner_rank, '__wrapped__', inner_rank)
+        p.Policies.rank = rank
+    inner_rollout = p.rollout
+    if not getattr(inner_rollout, '_big_first', False):
+        def rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs):
+            if goal.name.startswith(big_first.NAME):
+                policies = policies.clone()
+                policies.memory[big_first.KEY] = {str(snapshot['player']): goal.target}
+            return inner_rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs)
+        _wrapper_flags(rollout, inner_rollout, '_big_first')
+        rollout.__wrapped__ = getattr(inner_rollout, '__wrapped__', inner_rollout)
+        p.rollout = rollout
+
+
 # round_queue (E536-E537, tools/round_queue.py): the moves of the plan that was chosen are played to the end of the round without new
 # comparisons, until one of them cannot be played, a federation not among them opens, a better first-federation queue comes into view
 # (E538), or only the pass is left.
@@ -9161,6 +9228,14 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     over again only when they break. Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue(seed, **kwargs)
     install_round_queue()
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst(seed, **kwargs):
+    """Teacher factory: ..._fedqueue_roundqueue + big_first (E541): Itars build the institute or the knowledge academy in round 1
+    while one of them can be paid; the comparisons say which. Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue(seed, **kwargs)
+    install_big_first()
     return teacher
 
 

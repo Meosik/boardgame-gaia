@@ -1,0 +1,100 @@
+"""big_first (E541): Itars round 1 on saved positions of lab 159 (tools/fixtures/big_first_159.json.gz; rows 15, 21, 26, 30)."""
+import gzip
+import json
+import math
+import os
+import unittest
+from pathlib import Path
+from unittest import mock
+
+os.environ.setdefault('GAIA_ENGINE_FIXES_2', '1')
+import big_first
+import teacher_patches as tp
+
+STATES = Path(__file__).resolve().parent/'fixtures'/'big_first_159.json.gz'
+
+
+class BigFirstTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        name = next(n for n in dir(tp) if n.endswith('_roundqueue_bigfirst'))
+        cls.teacher = getattr(tp, name)('test', bgg_openings=True, shared_factions=True)
+
+    @staticmethod
+    def position(state):
+        from gaia_rl import Environment
+        env = Environment.from_state_json(json.dumps(state), 2000)
+        return env, json.loads(env.snapshot_json())
+
+    def scene(self, row):
+        return self.position(json.loads(gzip.decompress(STATES.read_bytes()))[str(row)])
+
+    @staticmethod
+    def policies(memory=None):
+        from four_factions.preparation import Policies, PolicyCache
+        return Policies(memory or {}, cache=PolicyCache(), shared_factions=True)
+
+    def live(self, env, snap, memory=None):
+        from current_actions.conservation import blocked
+        scores = self.policies(memory).rank(env, snap)
+        return scores, [i for i, s in enumerate(scores) if not blocked(s)]
+
+    @staticmethod
+    def types(snap, live):
+        return {snap['candidates'][i]['action']['type'] for i in live}
+
+    def test_what_can_be_paid(self):
+        for row, expected in ((15, ['PlanetaryInstitute', 'Science']), (21, ['PlanetaryInstitute', 'Science']), (26, ['Science']), (30, [])):
+            with self.subTest(row=row):
+                self.assertEqual(big_first.open_targets(self.scene(row)[1]), expected)
+
+    def test_the_mine_that_ended_the_academy_is_blocked(self):
+        env, snap = self.scene(26)
+        scores, live = self.live(env, snap)
+        kinds = self.types(snap, live)
+        self.assertNotIn('RoundBoosterTerraformBuild', kinds)
+        self.assertNotIn('Pass', kinds)
+        self.assertTrue(any(snap['candidates'][i]['action'].get('track') == 'Terraforming' for i in live))
+        mine = next(i for i, c in enumerate(snap['candidates']) if c['action'].get('coord') == '-12,4'
+                    and c['action']['type'] == 'RoundBoosterTerraformBuild')
+        with mock.patch.object(tp, 'big_first_hold', lambda env, snapshot, scores, memory: scores):
+            self.assertIn(mine, self.live(env, snap)[1])        # only this rule stops it
+
+    def test_nothing_is_blocked_when_neither_can_be_paid(self):
+        env, snap = self.scene(30)
+        self.assertFalse([s for s in self.live(env, snap)[0] if tp.BIG_FIRST_WHY in str(s[1])])
+
+    def test_not_for_others_or_later_or_with_one_built(self):
+        _, snap = self.scene(21)
+        me = snap['player']
+        self.assertTrue(big_first.applies(snap))
+        self.assertFalse(big_first.applies({**snap, 'state': {**snap['state'], 'round': 2}}))
+        for change in ({'faction': 'Xenos'}, {'structures': [{'hex': '-9,4', 'kind': 'PlanetaryInstitute'}]},
+                       {'structures': [{'hex': '-9,4', 'kind': {'Academy': 'Science'}}]}):
+            players = list(snap['state']['players'])
+            players[me] = {**players[me], **change}
+            self.assertFalse(big_first.applies({**snap, 'state': {**snap['state'], 'players': players}}))
+
+    def test_each_building_gets_a_comparison(self):
+        env, snap = self.scene(21)
+        goals = []
+        second = tp.big_first_slot(snap, self.live(env, snap)[0], goals)
+        to = [snap['candidates'][g.first]['action']['to'] for g in (goals[0], second)]
+        self.assertEqual([g.target for g in (goals[0], second)], list(big_first.TARGETS))
+        self.assertEqual(to, ['PlanetaryInstitute', 'ResearchLab'])
+
+    def test_its_rollout_builds_it_in_round_1(self):
+        import four_factions.preparation as p
+        for row in (15, 21):
+            env, snap = self.scene(row)
+            goals = []
+            second = tp.big_first_slot(snap, self.live(env, snap)[0], goals)
+            for goal in (goals[0], second):
+                with self.subTest(row=row, goal=goal.name):
+                    plan = p.rollout(env, snap, goal.first, goal, self.policies(), math.inf)
+                    built = [e['action']['to'] for e in plan['actions'] if e['round'] == 1 and e['action']['type'] == 'Upgrade']
+                    self.assertIn(big_first.STEPS[goal.target][0], built)
+
+
+if __name__ == '__main__':
+    unittest.main()

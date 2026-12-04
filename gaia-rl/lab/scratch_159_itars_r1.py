@@ -1,7 +1,7 @@
 """159 Itars round 1 from row 21 (one trading station, ore 6, credits 11): the moves played, the institute, or the academy (terraforming
 research + QIC -> ore), then the teacher thinks on every own turn to the start of round 3; the others play the first of the quick
 ranking.  A diagnosis of one position, no game and no verdict.
-  scratch_159_itars_r1.py <game dir> played|institute|academy [last round]"""
+  scratch_159_itars_r1.py <game dir> played|institute|academy|rule|queue [last round] [first row]     (rule: nothing forced, action queue + big_first, E541; queue: the action queue alone)"""
 import gzip
 import json
 import os
@@ -13,6 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 os.environ.setdefault('GAIA_ENGINE_FIXES_2', '1')
 sys.path[:0] = [str(Path.home()/'projects/gaia-lab/gaia-rl/python'), str(ROOT/'baseline-teacher-20260917'), str(ROOT/'tools')]
 LINES = {
+    'rule': [],
+    'queue': [],
     'played': [{'type': 'Upgrade', 'to': 'ResearchLab'}, {'type': 'RoundBoosterTerraformBuild', 'coord': '-12,4'}],
     'institute': [{'type': 'Upgrade', 'to': 'PlanetaryInstitute'}],
     'academy': [{'type': 'Upgrade', 'to': 'ResearchLab'}, {'type': 'ResearchAdvance', 'track': 'Terraforming'},
@@ -22,6 +24,7 @@ LINES = {
 
 def main():
     game, line, last = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 2
+    row = int(sys.argv[4]) if len(sys.argv) > 4 else 21
     import fast_teacher
     fast_teacher.install()
     import budget_teacher
@@ -33,18 +36,18 @@ def main():
     result = json.loads((game/'result.json').read_text())
     budget_teacher.install(4, max_seconds=60)
     budget_teacher.set_horizon(1)
-    teacher = getattr(tp, next(n for n in dir(tp) if n.endswith('_fedpower_fedqueue')))(result['seed'], bgg_openings=True, shared_factions=True)
+    teacher = getattr(tp, next(n for n in dir(tp) if n.endswith({'rule': '_roundqueue_bigfirst', 'queue': '_fedqueue_roundqueue'}[line] if line in ('rule', 'queue') else '_fedpower_fedqueue')))(result['seed'], bgg_openings=True, shared_factions=True)
     parallel_search.install(2)
     env = Environment(result['seed'], 2000)
     for i, text in enumerate(gzip.open(game/'decisions.jsonl.gz', 'rt')):
         r = json.loads(text)
-        if i == 21:
+        if i == row:
             played = r['index']
             break
         env.step(r['decision_id'], r['index'])
     env = Environment.from_state_json(json.dumps(json.loads(env.snapshot_json())['state']), 2000)
     snap = json.loads(env.snapshot_json())
-    recorded =snap['candidates'][played]['action']
+    recorded = snap['candidates'][played]['action']
     me, start = snap['player'], snap['state']['players'][snap['player']]
     teacher.bind(env)
     todo, began = list(LINES[line]), time.time()
@@ -64,7 +67,9 @@ def main():
                 how = f"forced{' (the teacher bans it: ' + str(scores[index][1])[:90] + ')' if blocked(scores[index]) else ''}"
                 todo.pop(0)
             else:
+                asked = time.time()
                 _, index = teacher.choose(snap)
+                how = f'{time.time()-asked:.0f}s '+' '.join(f"{q_['goal']}={q_['value']:.1f}" for q_ in teacher.last_audit.get('plans', []) if q_.get('complete'))
             a = actions[index]
             print(f"  R{snap['state']['round']} o{q['ore']} c{q['credits']} k{q['knowledge']} q{q['qic']} p{w['bowl1']}/{w['bowl2']}/{w['bowl3']} ",
                   ' '.join(str(a[k]) for k in ('type', 'kind', 'coord', 'to', 'track', 'id', 'booster_id', 'ship') if a.get(k) not in (None, '')),
