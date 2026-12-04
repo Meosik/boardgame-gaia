@@ -74,8 +74,8 @@ No code or deployment change in this cycle. Lab queue empty; the theory phase st
 ## Proposal (user decision, nothing queued)
 
 - (ㄱ) Nevlas: the institute **at the first own move at which it can be paid** while the 2-ore action of R1 is still open (B8-03 ①), as a switch of `big_first`, off by default,
-  with tests; then this game from row 23 to the end of R3 with and without it. Bot turn, no game. Decides: the R1 action taken, ore and new places in R1–R3, federations.
+  with tests; then this game from row 23 to the end of R3 with and without it. Bot turn, no game. Decides: the R1 action taken, ore and new places in R1–R3, charges of R1–R3, federations.
 - (ㄴ) `fill_short` (E567): one comparison for the way that fills what is short, with the burn it needs. Bot turn, no game. Serves Itars and the later rounds of Nevlas too.
 - (ㄷ) Xenos' R1–R3 of 162 and 163 side by side (academy in R2 there, none here). Bot turn, replay only.
 
-Bot recommendation: (ㄱ) → (ㄴ). The next game waits for the user's 「돌려」.
+Bot recommendation (changed in the debate of E569): first the burn lines of E569 side by side, which set the condition of (ㄴ), then (ㄱ) → (ㄴ). The next game waits for the user's 「돌려」.
