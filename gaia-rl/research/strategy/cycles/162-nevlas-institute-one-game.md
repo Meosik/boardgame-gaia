@@ -151,3 +151,32 @@ With floor 2 Nevlas do not enter the Rebellion in R2 and research Navigation 2 i
 **Cheap federations** (`lab/scratch_fed_cost.py`, games 155, 156, 157, 159, 161, 162): 43 federations, satellites of the first ones 1–2: 4, 3: 7, 4: 6, 5: 4, 6: 3.
 In none of the 43 was a federation with fewer satellites on offer at that moment. The price is settled by where the buildings stand before the declaration,
 so a ban at the declaration can only delay it. Which earlier mine or upgrade would have made the 13 first federations with 4 or more satellites cheaper was not computed.
+
+## Added: the moves and tracks after that (user 「그 뒤에 문제 있는 수 없었나? 제대로 트랙 탔고?」, E560)
+
+`lab/scratch_162_rest.py 43 6`: Nevlas from row 43 of 162 to the end with every rule up to E559, the others on the quick ranking (no verdict, VP not compared).
+
+| After | Buildings | Economy | Science | Navigation | Gaia | Tiles |
+|---|---|---:|---:|---:|---:|---:|
+| R1 | institute, 3 mines | 1 | 1 | 0 | 0 | 0 |
+| R2 | institute, station, 2 mines; federation, 4 satellites | 1 | 1 | 0 | 0 | 0 |
+| R3 | institute, science academy, 2 mines | 2 | 1 | 2 | 0 | 2 |
+| R4 | + 3 mines | 2 | 3 | 2 | 0 | 2 |
+| R5 | + lab, + 1 mine | 3 | 5 | 3 | 1 | 3 |
+| R6 | 2 academies, institute, 3 stations, 3 mines; second federation, 5 satellites | 4 | 5 | 4 | 1 | 4 |
+
+(The game itself, `lab/scratch_162_tracks.py`: Economy 2 in R1, then Navigation 3 before Science 2; Science 4–5 only in R5–R6.)
+
+**Tracks.** Economy first is right here by the condition the user gave on 2026-10-20 (N1): no research tile in R5–R6, the Advanced tile above Science is not a good one, two good ones on the
+board. Against B8-02 and B08-S14 (Economy and Science first, Navigation after them and only to 2) and B08-S15 (no synergy with Gaia):
+- Economy 2 only in R3, R2 without any research. Navigation 2 before Science 2–3. Navigation 3 and 4, Gaia 1: knowledge on tracks the sources leave out.
+- In the code: `SCIENCE_WHEN` ends for Nevlas at Economy 2, nothing says Science next; the Navigation cap of 2 is an order, not a ban.
+
+**Moves.**
+- R2, the pass with 3 ore, 0 credits, **3 knowledge**, bowls 2/2/0: burn 1, the token for 1 knowledge, Economy 2 is playable in the engine and leaves 2 tokens
+  (`lab/scratch_162_r2_burn.py`). B8-01 allows a burn there exactly for "4 knowledge → a step". Its value was not computed.
+- No new building site from R2 to the end of R3: 4 buildings, power 8 at the end of R3 (target 11). No lab and no tile before R3; B8-03 (1) has the lab in R1, R2 at the latest.
+- R6: a QIC for 1 ore, for a trading station. Against the user's rule (lab, academy, institute only), but that station made the 7 power of the second federation.
+- Two federations, the second only in R6. Tokens: never fewer than 2 in the bowls in rounds 1–5 after a move of its own.
+
+**Another seat of the game**: BalTaks ended with Navigation 0 (user, E439: Navigation 2, then expand). Tracks of Bescods and Xenos were not checked against the sources.
