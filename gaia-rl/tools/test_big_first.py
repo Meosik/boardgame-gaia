@@ -122,8 +122,8 @@ class BigFirstTests(unittest.TestCase):
         self.assertTrue(big_first.applies({**snap, 'state': {**snap['state'], 'players': players}}))
 
     def test_a_banned_terraforming_step_is_no_way_to_the_institute(self):
-        """E557 (lab 162 row 43): Nevlas, ore 3, credits 10, power 0/2/4, Terraforming 0.  Only Terraforming 0->1 (+2 ore) would pay the institute,
-        and track_first_scores bans that research, so the knowledge move that spends the power is not the one that breaks it."""
+        """E557 (lab 162 row 43): Nevlas, ore 3, credits 10, power 0/2/4, Terraforming 0.  3 power -> 1 ore pays the institute.  After
+        4 power -> 4 knowledge only Terraforming 0->1 (+2 ore) would, and track_first_scores bans that research: the knowledge move is banned."""
         states = json.loads(gzip.decompress((STATES.parent/'big_first_162.json.gz').read_bytes()))
         env, snap = self.position(states['43'])
         me = snap['player']

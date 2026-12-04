@@ -43,6 +43,8 @@ No verdict; ① one game. The missing institute is ② / ③, two faults in the 
 
 **Why Nevlas built no institute in R1** (`lab/scratch_162_nevlas.py`, `scratch_162_why_no_pi.py`, `scratch_162_ban49.py`, `scratch_162_queue_plan.py`)
 
+**Point 1 is wrong as a cause (E557, see "Added" at the end): the 235.6 plan had no institute, the 224.1 plan that was kept had it.**
+
 1. **The queue kept the wrong plan (row 15, the first move of R1).** Compared: opening plan "institute + lab + mine" **235.6**, current choice 224.1,
    both beginning with mine → trading station. `_value_max` changes nothing when the best plan has the same first move as the named one, so the name stayed
    "current choice", and `round_queue.chosen` takes the plan by that name. The queue then played the moves of the 224.1 plan.
@@ -75,3 +77,28 @@ No code or deployment change in this cycle. Lab queue empty; the theory phase st
 - (ㄴ) Ship entries after the first federation and the token count (how many are left, which source says when an entry is worth a token). Bot turn, no game.
 
 Bot recommendation: (ㄱ), then (ㄴ). Another game only after (ㄱ), on the user's 「돌려」.
+
+## Added: both repairs, and the cause corrected (E557)
+
+46eaa70e: `round_queue.chosen` keeps the best plan with the played first move (the name only for ties); `big_first.payable` does not count
+Terraforming 0→1 while `track_first` bans it. Tests: `test_round_queue` 13, `test_big_first` 10, `test_queue_order` 15, `test_fed_queue` 7, `test_idle_credit` 13, all pass.
+
+Scenes `lab/scratch_162_scene.py` (Nevlas think as in the game, the others play the quick ranking, so other charges than in the game; no verdict):
+
+| From | Repairs | Institute in R1 | Start of R2 |
+|---|---|---|---|
+| row 43 | none | no: the five moves of the game again | lab + 4 mines, 5 ore, 12 credits |
+| row 43 | both | **yes** (3 power → 1 ore, institute) | institute + 3 mines, 3 ore, 6 credits, no tile |
+| row 15 | none | yes | institute + 3 mines, 3 ore, 10 credits |
+| row 15 | both | yes, the same moves | the same |
+| row 15 | only the queue repair | **no** | lab + station + 1 mine |
+
+- **What happened in the game.** The plan kept at row 15 was: mine → station, booster mine, Economy, mine, TF Mars, burn 1, 3 power → 1 ore, **institute**.
+  A charge more than expected came (bowls 0/2/4 at row 43), so the burn after TF Mars was no longer possible (0/1/4) and the queue broke, although
+  the same moves without the burn still pay the institute (`lab/scratch_162_queue43.py`). The new comparison then took the knowledge move through
+  the fault in `big_first` (points 3 and 4). **The cause is that fault, not the plan that was kept.**
+- **The 235.6 plan** ("1PI+1RL+1M") builds no institute in its rollout: it went through the same fault. With the repair its value is 216.1 and it builds one.
+- So the queue repair is right by its own rule (play the plan that won) but did not help here, and alone it loses the institute. Both are in together.
+- **The teacher's estimate is against the institute**: at row 43 209.8 with it, 254.3 without it (one income later). The rule follows the sources, not the estimate.
+  After the repair Nevlas has the institute but no lab and no technology tile in R1; the source's opening is institute + lab + mine (B8-03 (1)).
+- Not changed: a queue that breaks only because more power came than expected is thought over again as a whole.
