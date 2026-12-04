@@ -8840,6 +8840,78 @@ def install_fed_queue():
         TimedPreparationTeacher.observe = observe
 
 
+# round_queue (E536-E537, tools/round_queue.py): the moves of the plan that was chosen are played to the end of the round without new
+# comparisons, until one of them cannot be played, a federation not among them opens, or only the pass is left.
+ROUND_QUEUE_WHY = 'round_queue: the moves of this round are fixed (E537)'
+
+
+def round_queue_hold(env, snapshot, scores, memory):
+    import round_queue
+    from current_actions.conservation import blocked
+    saved = ((memory or {}).get(round_queue.KEY) or {}).get(str(snapshot.get('player')))
+    if not saved:
+        return scores
+    live = {i for i, s in enumerate(scores) if not blocked(s)}
+    index = round_queue.next_index(env, snapshot, saved, live)
+    if index is None and round_queue.ours(snapshot):        # broken: the search that follows must not meet it again in a fork
+        del memory[round_queue.KEY][str(snapshot['player'])]
+    return scores if index is None else _block_out(scores, {i for i in range(len(scores)) if i != index}, ROUND_QUEUE_WHY)
+
+
+def round_queue_budget(snapshot, scores, budget):
+    """budget_teacher hook: nothing to compare while the queue names the move (parallel_search starts no rollout below 2)."""
+    from current_actions.conservation import blocked
+    if not _guide.get('round_queue') or not scores:
+        return budget
+    live = [i for i, s in enumerate(scores) if not blocked(s)]
+    return min(budget, 1) if len(live) == 1 else budget
+
+
+def install_round_queue():
+    """Policies.rank: round_queue_hold at the root. rollout: played without the kept queue (a plan is compared when the queue is thought
+    over again). TimedPreparationTeacher.observe: keep the chosen plan's moves, take off the one played, drop the rest at the round's end."""
+    import budget_teacher
+    import four_factions.preparation as p
+    import round_queue
+    from four_factions.timed import TimedPreparationTeacher
+    _guide['round_queue'] = True
+    if round_queue_budget not in budget_teacher.budget_hooks:
+        budget_teacher.budget_hooks.append(round_queue_budget)
+    inner_rank = p.Policies.rank
+    if not getattr(inner_rank, '_round_queue', False):
+        def rank(self, env, snapshot):
+            return round_queue_hold(env, snapshot, inner_rank(self, env, snapshot), self.memory)
+        _wrapper_flags(rank, inner_rank, '_round_queue')
+        rank.__wrapped__ = getattr(inner_rank, '__wrapped__', inner_rank)
+        p.Policies.rank = rank
+    inner_rollout = p.rollout
+    if not getattr(inner_rollout, '_round_queue', False):
+        def rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs):
+            if round_queue.KEY in policies.memory:
+                policies = policies.clone()
+                policies.memory.pop(round_queue.KEY)
+            return inner_rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs)
+        _wrapper_flags(rollout, inner_rollout, '_round_queue')
+        rollout.__wrapped__ = getattr(inner_rollout, '__wrapped__', inner_rollout)
+        p.rollout = rollout
+    inner_observe = TimedPreparationTeacher.observe
+    if not getattr(inner_observe, '_round_queue', False):
+        def observe(self, before, index, after):
+            kept, actor = dict(self.memory.get(round_queue.KEY) or {}), before.get('player')
+            if round_queue.ours(before):
+                entry = round_queue.after_move(kept.pop(str(actor), None), getattr(self, 'last_audit', None), before, index)
+                if entry:
+                    kept[str(actor)] = entry
+            kept = {k: v for k, v in kept.items() if v['round'] == after['state']['round']}
+            if kept:
+                self.memory[round_queue.KEY] = kept
+            else:
+                self.memory.pop(round_queue.KEY, None)
+            return inner_observe(self, before, index, after)
+        _wrapper_flags(observe, inner_observe, '_round_queue')
+        TimedPreparationTeacher.observe = observe
+
+
 def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune(seed, **kwargs):
     """Teacher factory: ships_menu1_all_tier + the user's candidate-pruning tables (E362, one game)."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier(seed, **kwargs)
@@ -9076,6 +9148,14 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     compared as one queue and played to the end once it won. Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower(seed, **kwargs)
     install_fed_queue()
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue(seed, **kwargs):
+    """Teacher factory: ..._fedpower_fedqueue + round_queue (E537): the chosen plan's own moves are played to the end of the round, thought
+    over again only when they break. Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue(seed, **kwargs)
+    install_round_queue()
     return teacher
 
 
