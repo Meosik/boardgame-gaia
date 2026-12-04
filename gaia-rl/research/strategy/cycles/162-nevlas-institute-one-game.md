@@ -127,3 +127,26 @@ So the bowls are no longer empty, but Nevlas still has only 2 tokens in all.
 (N01), "about 5" in general (B2-01, base game), 4 or more left after an artifact (MJ01-09), Nevlas with 4 tokens freezes 2 and
 keeps 2 for the Eclipse research action (PG24-S08). Ship entries in the six games, R1–5: 35 before the first federation, all with 5 or more tokens left;
 20 after it, 11 of them with 3 or fewer left in all. A higher floor than 1 is a number for the user.
+
+## Added: floor 2, filled up with ore (user 「2개. 광석을 쓰든 해서 무조건 채우거나. 아니면 애초에 연방을 싸게 짓거나.」, E559)
+
+**Rule** (`keep_token`, rounds 1–5, still off by default):
+- no own move that takes the bowls below 2 tokens (with 1 left, none that takes it);
+- a ship entry or a federation that only this stops: ore → token (1 or 2) takes its place in the ranking, then the move is open. Not for power → knowledge;
+- fewer than 2 in the bowls and the ore to fill them up: that ore is kept and the pass waits for it.
+
+Tests: `test_keep_token` 9; the six queue and token files together 67, `test_teacher_patches` + `test_factory_twice` 320, all pass.
+
+**Scene** as above (Nevlas from R2 to the start of R4; teacher's own play, others on the quick ranking, no verdict):
+
+| | Tokens in the bowls at the start of R4 | Buildings | Tiles | Ore, credits, knowledge |
+|---|---|---|---|---|
+| off | 2 | academy, lab, 4 mines | 3 | 5, 6, 7 |
+| floor 1 | 2 | academy, lab, 4 mines | 3 | 5, 6, 7 |
+| floor 2 | **3** | 2 labs, 6 mines | 2 | 8, 5, 6 |
+
+With floor 2 Nevlas do not enter the Rebellion in R2 and research Navigation 2 instead; no academy by R4. No ore was turned into tokens in this scene.
+
+**Cheap federations** (`lab/scratch_fed_cost.py`, games 155, 156, 157, 159, 161, 162): 43 federations, satellites of the first ones 1–2: 4, 3: 7, 4: 6, 5: 4, 6: 3.
+In none of the 43 was a federation with fewer satellites on offer at that moment. The price is settled by where the buildings stand before the declaration,
+so a ban at the declaration can only delay it. Which earlier mine or upgrade would have made the 13 first federations with 4 or more satellites cheaper was not computed.

@@ -7807,9 +7807,13 @@ def idle_credit_scores(env, snapshot, scores):
 # The Gaia area does not count: its tokens come back only after the next income, so offers and income charges before that move nothing.
 # 162: Nevlas 4 times (power -> knowledge 3, ship entry 1), Bescods once (artifact, 6 -> 0); the games 155-161 never.  Federations
 # (fed_tokens) and Gaia formations (form_tokens) have higher floors of their own; round 6 is free, nothing comes after it.
-KEEP_TOKENS = 1
+# Floor 2 and filling up (user 2026-12-04 「2개. 광석을 쓰든 해서 무조건 채우거나」, E559): a ship entry or federation that only the floor stops is
+# made possible with ore -> token (at most FED_TOKENS_ORE), which then takes the stopped move's place in the ranking; with fewer than 2 in the
+# bowls the ore that fills them up is kept and the pass waits for it.  Power -> knowledge is not paid with ore.
+KEEP_TOKENS = 2
 KEEP_TOKEN_LAST = 5
-KEEP_TOKEN_WHY = 'keep_token: no power token would be left in the bowls (user 2026-12-04, E558)'
+KEEP_TOKEN_WHY = 'keep_token: fewer than 2 power tokens would be in the bowls (user 2026-12-04, E558, E559)'
+KEEP_TOKEN_FILL = 'keep_token: ore -> token, so that 2 stay in the bowls (user 2026-12-04, E559)'
 
 
 def _bowl_tokens(player):
@@ -7836,14 +7840,49 @@ def keep_token_scores(env, snapshot, scores):
     state, actor = snapshot['state'], snapshot.get('player')
     if actor is None or not _guide.get('keep_token') or not 1 <= (state.get('round') or 0) <= KEEP_TOKEN_LAST or 'ActionPhase' not in state['phase']:
         return scores
-    player = state['players'][actor]
-    held = _bowl_tokens(player)
-    if held < KEEP_TOKENS:
+    player, acts = state['players'][actor], [c['action'] for c in snapshot['candidates']]
+    held, ore = _bowl_tokens(player), player['resources']['ore']
+    live = [i for i in range(len(acts)) if not blocked(scores[i])]
+    # ore -> token moves by count; one that only the pruning tables stop may be opened again, any other ban holds
+    fills = {a['count']: i for i, a in enumerate(acts) if _free_kind(a, 'OreToPower', a.get('count', 1)) and a.get('count')
+             and (not blocked(scores[i]) or 'prune: pruning tables' in str(scores[i][1]))}
+    out, wanted = set(), {}         # wanted: fill -> the best score among the moves it is for
+    for i in live:
+        taken = _tokens_taken(player, acts[i])
+        if not taken or held-taken >= KEEP_TOKENS:
+            continue
+        left = _bowl_tokens(json.loads(env.preview_state_json(snapshot['decision_id'], i))['players'][actor])
+        if left >= KEEP_TOKENS or left >= held:
+            continue
+        out.add(i)
+        fill = fills.get(KEEP_TOKENS-left)
+        if fill is not None and KEEP_TOKENS-left <= FED_TOKENS_ORE and (acts[i]['type'] in SHIP_ENTRIES or acts[i]['type'] == 'FormFederation') \
+                and any(c['action'] == acts[i] for c in json.loads(env.fork(snapshot['decision_id'], fill).snapshot_json())['candidates']):
+            wanted[fill] = max(wanted.get(fill, scores[i][0]), scores[i][0])
+    short = KEEP_TOKENS-held
+    if short > 0 and short in fills:
+        fill = fills[short]
+        for i in live:
+            if i == fill or i in out:
+                continue
+            if acts[i]['type'] != 'Pass':
+                after = json.loads(env.preview_state_json(snapshot['decision_id'], i))['players'][actor]
+                if after['resources']['ore'] >= max(0, KEEP_TOKENS-_bowl_tokens(after)):
+                    continue
+            out.add(i)
+            wanted[fill] = max(wanted.get(fill, scores[i][0]), scores[i][0])
+    if not out:
         return scores
-    out = {i for i, c in enumerate(snapshot['candidates']) if not blocked(scores[i])
-           and (taken := _tokens_taken(player, c['action'])) and held-taken < KEEP_TOKENS
-           and _bowl_tokens(json.loads(env.preview_state_json(snapshot['decision_id'], i))['players'][actor]) < KEEP_TOKENS}
-    return _block_out(scores, out, KEEP_TOKEN_WHY)
+    if wanted:
+        scores = list(scores)
+        for fill, score in wanted.items():
+            if blocked(scores[fill]) or scores[fill][0] < score:
+                scores[fill] = (score, KEEP_TOKEN_FILL, *scores[fill][2:])
+    lifted = _block_out(scores, out, KEEP_TOKEN_WHY)
+    remembered = _fed_scores.get(id(snapshot))          # as prune_scores: the federation / flip goals read this ranking
+    if lifted is not scores and remembered is not None and len(remembered) == len(lifted):
+        _fed_scores[id(snapshot)] = [lifted[i] if i in out else s for i, s in enumerate(remembered)]
+    return lifted
 
 
 # lab_two (E521, user 2026-12-04 「일단 해봐」): old score of Xenos and Hadsch Hallas gives the first lab a base of 62 and every later one
@@ -9403,7 +9442,8 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
 
 
 def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst_order_idlecredit_keeptoken(seed, **kwargs):
-    """Teacher factory: ..._order_idlecredit + keep_token (E558): in rounds 1-5 no own move that empties bowls 1-3. Not in the base stack."""
+    """Teacher factory: ..._order_idlecredit + keep_token (E558, E559): in rounds 1-5 no own move leaves fewer than 2 tokens in bowls 1-3;
+    ore fills them up for a ship entry or a federation and before the pass. Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst_order_idlecredit(seed, **kwargs)
     _guide['keep_token'] = True
     _wrap_rank('_keep_token', keep_token_scores)
