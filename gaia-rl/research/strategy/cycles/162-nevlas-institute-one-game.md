@@ -133,7 +133,8 @@ keeps 2 for the Eclipse research action (PG24-S08). Ship entries in the six game
 **Rule** (`keep_token`, rounds 1–5, still off by default):
 - no own move that takes the bowls below 2 tokens (with 1 left, none that takes it);
 - a ship entry or a federation that only this stops: ore → token (1 or 2) takes its place in the ranking, then the move is open. Not for power → knowledge;
-- fewer than 2 in the bowls and the ore to fill them up: that ore is kept and the pass waits for it.
+- fewer than 2 in the bowls and any ore: that ore is kept for the filling and the pass waits for it, also when it is not enough for 2
+  (no token and 1 ore: the ore becomes a token, then the pass is open; second model's finding).
 
 Tests: `test_keep_token` 9; the six queue and token files together 67, `test_teacher_patches` + `test_factory_twice` 320, all pass.
 

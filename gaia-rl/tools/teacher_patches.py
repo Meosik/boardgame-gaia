@@ -7859,15 +7859,14 @@ def keep_token_scores(env, snapshot, scores):
         if fill is not None and KEEP_TOKENS-left <= FED_TOKENS_ORE and (acts[i]['type'] in SHIP_ENTRIES or acts[i]['type'] == 'FormFederation') \
                 and any(c['action'] == acts[i] for c in json.loads(env.fork(snapshot['decision_id'], fill).snapshot_json())['candidates']):
             wanted[fill] = max(wanted.get(fill, scores[i][0]), scores[i][0])
-    short = KEEP_TOKENS-held
-    if short > 0 and short in fills:
-        fill = fills[short]
+    fill = fills.get(max((n for n in fills if n <= KEEP_TOKENS-held), default=None))        # with less ore than that, what there is
+    if fill is not None:
         for i in live:
             if i == fill or i in out:
                 continue
             if acts[i]['type'] != 'Pass':
                 after = json.loads(env.preview_state_json(snapshot['decision_id'], i))['players'][actor]
-                if after['resources']['ore'] >= max(0, KEEP_TOKENS-_bowl_tokens(after)):
+                if _bowl_tokens(after)+after['resources']['ore'] >= min(KEEP_TOKENS, held+ore):
                     continue
             out.add(i)
             wanted[fill] = max(wanted.get(fill, scores[i][0]), scores[i][0])

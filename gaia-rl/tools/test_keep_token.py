@@ -103,6 +103,23 @@ class KeepTokenTests(unittest.TestCase):
         env = env.fork(snap['decision_id'], self.index(snap, kind='OreToPower', count=1))
         self.assertIn('Pass', {a['type'] for a in self.rank(env, json.loads(env.snapshot_json()))[1]})
 
+    def test_one_ore_is_used_when_two_tokens_are_missing(self):
+        """No token and 1 ore: the ore becomes a token first; then, without ore, the pass is open.  With 2 ore both do."""
+        for ore in (1, 2):
+            with self.subTest(ore=ore):
+                env, snap = self.scene('172', (0, 0, 0), ore=ore)
+                live = self.rank(env, snap)[1]
+                self.assertNotIn('Pass', {a['type'] for a in live})
+                self.assertIn(('OreToPower', ore), {(a.get('kind'), a.get('count')) for a in live})
+                me = snap['player']
+                for a in live:          # nothing open gives the ore away for something else
+                    q = json.loads(env.preview_state_json(snap['decision_id'], self.index(snap, **a)))['players'][me]
+                    self.assertGreaterEqual(tp._bowl_tokens(q)+q['resources']['ore'], ore, a)
+                env = env.fork(snap['decision_id'], self.index(snap, kind='OreToPower', count=ore))
+                snap = json.loads(env.snapshot_json())
+                self.assertEqual(tp._bowl_tokens(snap['state']['players'][me]), ore)
+                self.assertIn('Pass', {a['type'] for a in self.rank(env, snap)[1]})
+
     def test_without_ore_the_pass_is_open(self):
         for bowls in (None, (0, 0, 0)):
             env, snap = self.scene('99', bowls, ore=0)
