@@ -19,6 +19,8 @@ PASS = {'type': 'Pass', 'booster_id': 1}
 class RoundQueueTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        saved = dict(tp._guide)
+        cls.addClassCleanup(lambda: (tp._guide.clear(), tp._guide.update(saved)))     # the factory's switches end with this class
         name = next(n for n in dir(tp) if n.endswith('_fedqueue_roundqueue'))
         cls.teacher = getattr(tp, name)('test', bgg_openings=True, shared_factions=True)
 

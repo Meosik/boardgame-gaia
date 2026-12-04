@@ -21,6 +21,8 @@ WHY = 'idle_credit'
 class IdleCreditTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        saved = dict(tp._guide)
+        cls.addClassCleanup(lambda: (tp._guide.clear(), tp._guide.update(saved)))     # the factory's switches end with this class
         cls.teacher = getattr(tp, next(n for n in dir(tp) if n.endswith('_order_idlecredit')))('test', bgg_openings=True, shared_factions=True)
 
     def scene(self, row, bowls=None, **changes):

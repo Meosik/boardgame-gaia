@@ -19,6 +19,8 @@ STATES = Path(__file__).resolve().parent/'fixtures'/'fed_queue_159.json.gz'     
 class FedQueueTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        saved = dict(tp._guide)
+        cls.addClassCleanup(lambda: (tp._guide.clear(), tp._guide.update(saved)))     # the factory's switches end with this class
         name = next(n for n in dir(tp) if n.endswith('_fedpower_fedqueue'))
         cls.teacher = getattr(tp, name)(SEED, bgg_openings=True, shared_factions=True)
 

@@ -18,6 +18,8 @@ FIXTURES = Path(__file__).resolve().parent/'fixtures'
 class QueueOrderTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        saved = dict(tp._guide)
+        cls.addClassCleanup(lambda: (tp._guide.clear(), tp._guide.update(saved)))     # the factory's switches end with this class
         name = next(n for n in dir(tp) if n.endswith('_bigfirst_order'))
         cls.teacher = getattr(tp, name)('test', bgg_openings=True, shared_factions=True)
 
