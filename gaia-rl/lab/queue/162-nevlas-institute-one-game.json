@@ -1,0 +1,18 @@
+{
+ "kind": "command",
+ "note": "네블라가 들어간 한 판(관찰; 사용자 2026-12-04 「그렇게 해. 코드 작성할거 다 하고, 게임 돌려」, 이론 단계 한 판 예외; HANDOFF E555). 161과 같은 맵 · 예산(비교 4, 60초), 아이타 자리에 네블라(모행성 색이 같음). 161 공장(…_bigfirst_order)과 다른 것: idle_credit(E551) · big_first가 네블라의 1R 의회도 지킴(E555) · 엔진에 네블라 의회 변환 「4파워 → 1광석 + 1돈」(PowerToOreAndCredit, 토큰 2개). 엔진은 이 작업이 새로 빌드해 runs/lab-162-nevlas-institute-one-game-engine에 사본을 두고 그것만 씀: lab에 설치된 엔진은 그대로. **이 판을 재생하는 분석은 PYTHONPATH/sys.path 앞에 그 사본 폴더를 놓을 것**(의회 네블라 차례의 후보 번호가 설치된 엔진과 다름). 판정 없음(한 판, 종족과 규칙이 함께 바뀜). 볼 것(정리 턴): ① 건강: complete true, 오류 · 타임아웃 · 폴백 0, 걸린 시간(161과 나란히), 결정 시간 평균 · 최대 · 60초 초과 ② 네블라: 의회 라운드(목표 1R; E554의 26판 중 3판만 지음), 그 뒤 연구소 · 아카데미 시점, 첫 연방 라운드 ③ 네블라의 파워: PowerToOreAndCredit를 쓴 수와 그때 모자란 자원, 변환마다 낸 토큰, 3그릇 → 지식 능력을 쓴 수와 라운드, 의회 능력으로 한 파워 행동 ④ 네블라의 파워 변환 후보 수(`lab/scratch_power_bundle.py`, 새 엔진 사본으로) ⑤ 좌석별 연방 수 · 라운드 · 최종 전력(목표 좌석마다 연방 3) ⑥ 1–3R 충전(`lab/scratch_151d_charges.py`), 다른 세 종족은 161과 나란히(상대가 바뀌어 규칙 효과로 읽지 않음) ⑦ idle_credit: 1–5R에 쓸 데 없이 파워를 돈으로 바꾼 수 ⑧ 연방이 3 미만인 좌석마다 막힌 까닭. 최종 VP는 참고. 예상 ≈1–1.5시간(빌드 몇 분 포함), 제한 4시간.",
+ "run": [
+  "bash",
+  "-c",
+  "set -e; /home/sohegi/.cargo/bin/cargo build --release --features python --config \"env.PYO3_PYTHON='$0'\"; \"$0\" tools/engine_copy.py runs/lab-162-nevlas-institute-one-game-engine; exec env GAIA_ENGINE_FIXES_2=1 GAIA_ENGINE_COPY=\"$PWD/runs/lab-162-nevlas-institute-one-game-engine\" PYTHONPATH=\"$PWD/runs/lab-162-nevlas-institute-one-game-engine:baseline-teacher-20260917:tools\" \"$0\" tools/teacher_ab.py run --teacher-a \"$1\" --teacher-b \"$1\" --games 1 --seeds \"$2\" --comparisons 4 --jobs \"$3\" --fast-copy --single --output runs/lab-162-nevlas-institute-one-game",
+  "{python}",
+  "tools/teacher-a-search4-h1-all-tier-openingneeds-creditpaths-fednext-passalt-tsonward-labtwo-tsspare-pilab-fedpower-fedqueue-roundqueue-bigfirst-order-idlecredit-cap60-p2.json",
+  "e362-20388@factions=Bescods,Nevlas,BalTaks,Xenos",
+  "{jobs}"
+ ],
+ "metrics": "runs/lab-162-nevlas-institute-one-game/results.json",
+ "seeds": [
+  "e362-20388@factions=Bescods,Nevlas,BalTaks,Xenos"
+ ],
+ "timeout_hours": 4
+}
