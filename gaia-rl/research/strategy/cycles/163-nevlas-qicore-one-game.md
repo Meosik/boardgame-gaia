@@ -126,10 +126,12 @@ power twice. Now every site at every later own turn counts, with the original bu
 | 161 Bescods | 8 | legal in R6 for 9 pairs of sites, all with 6,-5; 7-9 satellites, at most 9 tokens held |
 | 162 Nevlas | 6 | no |
 | 162 BalTaks | 5 | no |
-| 163 Bescods | 7 | no: of 18 choices 8 have no own turn left, 10 get none even with 15 more tokens |
+| 163 Bescods | 7 | no: of 18 choices 8 have no own turn left, 10 get none at any of their 16 turns |
 | 163 Nevlas | 6 | no |
 
-For 161 Bescods the two buildings were priced one at a time. Paid together, no pair leaves the recorded later moves affordable. The nearest (4,-4, then 6,-5) can be built in R5
-and is 2 QIC short later, with 8 satellites. A line that gives up those later QIC uses was not counted, so this seat stays open and the earlier
-sentence that another or a later site is not enough is withdrawn. The 0 QIC points to range, but neither QIC nor Navigation was changed, so that is
+For 161 Bescods the two buildings were then paid together, at every turn and every cost of either. **One pair** (4,-4 at row 262, 6,-5 at row 263, two turns late in R5; 5 ore,
+4 credits, 1 QIC) is affordable up to the federation in R6 (row 281) with the recorded moves kept. It takes 8 satellites and leaves 1 token, below the owner's 2. Keeping the whole
+log is 1 QIC short. The other 8 pairs are 1-2 QIC short before the federation; the only one that leaves 2 tokens (1,-3 and 6,-5) is 2 QIC short. So the earlier sentence that
+another or a later site is not enough is withdrawn: this seat could form a third federation, but not within the token rule. Not counted: sites in range only from the first moved
+building, and another federation before the seat's last recorded one. The 0 QIC points to range, but neither QIC nor Navigation was changed, so that is
 not shown. The composition of the first federation and everything before it were not looked at.
