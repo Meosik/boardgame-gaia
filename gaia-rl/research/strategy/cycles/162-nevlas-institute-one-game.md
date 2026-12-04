@@ -109,7 +109,7 @@ Scenes `lab/scratch_162_scene.py` (Nevlas think as in the game, the others play 
 the other five games. Nevlas 4 (power → knowledge 3, entering Eclipse 1), Bescods 1 (artifact, 6 → 0). After them 5 passes with empty bowls and 12 power
 offers while the bowls were empty. The fed_tokens and form_tokens rules do not look at these moves; the artifact rule only swaps the top move, no ban.
 
-**Rule**: rounds 1–5, an own move after which bowls 1–3 hold no token (Brainstone counted, Gaia area not) is banned; also for a kept queue.
+**Rule, first version (replaced by floor 2, E559, next section)**: rounds 1–5, an own move after which bowls 1–3 hold no token (Brainstone counted, Gaia area not) is banned; also for a kept queue.
 Round 6 is free. Factory `..._order_idlecredit_keeptoken`, off by default, `test_keep_token` 6 tests against the engine. Others: `test_teacher_patches` + `test_factory_twice` 320, `test_round_queue` 13 alone, pass.
 Six test files in one process: first 62 of 64, because the switches (`_guide`) a factory turns on stayed on for the next test class. Each of the
 six classes now puts them back (6ea4146, second model's finding): 64 of 64 in that order and in the reverse order.
