@@ -11,6 +11,7 @@ off · on for every seat; at the seat's turns before its first federation it cou
 the queue differed from the narrow one).  Received resources stay net sums of each step, not gross income: not the question of this run.
 --round-keep (E585): with --free, fed_round_keep on in both arms (E584, round_queue keeps a won first-federation queue).
 Every run also records seat_moves: each action-phase move of the scene seat to the end, with the kept round queue's length before / after it ('broken' = emptied with more than one move left).
+--decide (E587 (ㄱ')): same state, teacher seed result seed + k, 4 comparisons without a clock, narrow vs wide queue at the scene decision (--seeds k, --only game/row, several times).
   scratch_fedwide_play.py --jobs 4 --out runs/x/metrics.json      (--scenes: only list the scenes)"""
 import argparse
 import gzip
@@ -43,13 +44,16 @@ def setup(game):
     return json.loads(file.read_text()), [json.loads(line) for line in gzip.open(file.parent/'decisions.jsonl.gz', 'rt')]
 
 
-def make_teacher(seed):
-    """As teacher_ab's worker with the spec …_qicore-cap60-p2."""
+def make_teacher(seed, max_seconds=60):
+    """As teacher_ab's worker with the spec …_qicore-cap60-p2 (max_seconds None: no clock, deterministic)."""
     import fast_teacher
     fast_teacher.install()
     import budget_teacher
     import teacher_patches as tp
-    budget_teacher.install(4, max_seconds=60)
+    if max_seconds is None:
+        budget_teacher.install(4)
+    else:
+        budget_teacher.install(4, max_seconds=max_seconds)
     budget_teacher.set_horizon(1)
     from faction_teachers.clock import AdaptiveClock
     clock = AdaptiveClock()
@@ -235,6 +239,71 @@ def play(scene, arm):
             'decisions': count, 'over_60s': slow, 'moves_of_the_round': log, 'queue_turns': turns, 'seat_moves': seat_moves}
 
 
+def decide(scene, arm, k):
+    """E587 (ㄱ'): the teacher's choice at the scene decision, one arm, teacher seed result seed + k, no clock, serial."""
+    import time
+    result, rows = setup(scene['game'])
+    teacher = make_teacher(result['seed']+k, max_seconds=None)
+    import fed_queue
+    import teacher_patches as tp
+    from current_actions.conservation import blocked
+    from gaia_rl import Environment
+    tp._guide['fed_queue_wide'] = arm == 'wide'
+    tp._guide['fed_round_keep'] = False
+    env, seat = Environment(result['seed'], 2000), scene['seat']
+    teacher.bind(env)
+    snap = json.loads(env.snapshot_json())
+    for row in rows[:scene['row']]:
+        before = snap
+        env.step(row['decision_id'], row['index'])
+        snap = json.loads(env.snapshot_json())
+        teacher.observe(before, row['index'], snap)
+    assert snap['player'] == seat and snap['state']['round'] == scene['round']
+    tick = time.monotonic()
+    decision, index = teacher.choose(snap)
+    seconds = round(time.monotonic()-tick, 1)
+    audit = getattr(teacher, 'last_audit', None) or {}
+    fresh = audit.get('decision_id') == snap['decision_id']
+    plans = audit.get('plans') or () if fresh else ()
+    plan = next((p for p in plans if p.get('goal') == fed_queue.NAME), None)
+    won = fed_queue.won(audit, snap, index) if fresh else None
+    act = snap['candidates'][index]['action']
+    out = {'game': scene['game'], 'row': scene['row'], 'faction': scene['faction'], 'arm': arm, 'k': k, 'seconds': seconds,
+           'move': ' '.join(str(x) for x in (act.get('kind') or act['type'], act.get('to') or act.get('id') or '', act.get('coord') or '') if x != ''),
+           'queue_compared': plan is not None, 'queue_won': won is not None, 'audit_fresh': fresh,
+           'queue_steps': [s.get('name') for s in (plan.get('goal_spec') or {}).get('steps') or ()] if plan is not None else None,
+           'plans': []}
+    for p in plans:
+        small = {key: v for key, v in p.items() if isinstance(v, (int, float, str, bool)) or v is None}
+        small['goal'] = p.get('goal')
+        if p.get('first') is not None and 0 <= p['first'] < len(snap['candidates']):
+            a = snap['candidates'][p['first']]['action']
+            small['first_move'] = ' '.join(str(x) for x in (a.get('kind') or a['type'], a.get('to') or a.get('id') or '', a.get('coord') or '') if x != '')
+        out['plans'].append(small)
+    if arm == 'wide':
+        tp._guide['fed_queue_wide'] = False
+        narrow = fed_queue.find(snap, {i for i, s in enumerate(scores_of(env, snap)) if not blocked(s)}, tp._fed_queue_allowed)
+        tp._guide['fed_queue_wide'] = True
+        out['narrow_steps'] = [s.name for s in narrow or ()] or None
+    return out
+
+
+def decide_table(rows):
+    print('game row faction arm k | chosen move | queue compared/won | queue steps | seconds')
+    for r in rows:
+        if 'error' in r:
+            print(r['game'], r['row'], r['faction'], r['arm'], r['k'], 'ERROR', r['error'][-300:])
+            continue
+        print(r['game'], r['row'], r['faction'], r['arm'], r['k'], '|', r['move'], '| compared', r['queue_compared'], 'won', r['queue_won'], '|', r['queue_steps'], '|', r['seconds'])
+    by = {(r['game'], r['row'], r['arm'], r['k']): r for r in rows if 'error' not in r}
+    for game, row in sorted({(g, w) for g, w, _, _ in by}):
+        for arm in FREE:
+            mine = [r for key, r in by.items() if key[:3] == (game, row, arm)]
+            print(game, row, arm, 'queue won in', sum(r['queue_won'] for r in mine), 'of', len(mine), 'seeds')
+        ks = sorted({key[3] for key in by if key[:3] == (game, row, 'narrow')} & {key[3] for key in by if key[:3] == (game, row, 'wide')})
+        print(game, row, 'narrow and wide chose the same move, by k:', {k: by[game, row, 'narrow', k]['move'] == by[game, row, 'wide', k]['move'] for k in ks})
+
+
 def child(*args):
     """The JSON a child process (one engine copy, one teacher) prints on its last line, or {'error': …}."""
     done = subprocess.run([sys.executable, __file__, *args], capture_output=True, text=True)
@@ -301,7 +370,10 @@ def main():
     parser.add_argument('--jobs', type=int, default=4)
     parser.add_argument('--out', type=Path)
     parser.add_argument('--scenes', action='store_true')
-    parser.add_argument('--only', help='one scene: game/row')
+    parser.add_argument('--only', action='append', help='one scene: game/row (may be given several times)')
+    parser.add_argument('--decide', action='store_true', help="E587 (ㄱ'): narrow vs wide queue at the scene decision, same state and seeds")
+    parser.add_argument('--seeds', type=int, default=5)
+    parser.add_argument('--one', help='internal: JSON of {scene, arm, k}')
     parser.add_argument('--end', help='round at whose start the games stop')
     parser.add_argument('--find')
     parser.add_argument('--play')
@@ -319,16 +391,33 @@ def main():
     if args.play:
         print(json.dumps(play(json.loads(args.play), args.arm)))
         return
+    if args.one:
+        print(json.dumps(decide(**json.loads(args.one))))
+        return
     with ThreadPoolExecutor(max(1, args.jobs)) as pool:
         found = list(pool.map(lambda g: child('--find', g), GAMES))
     for f in found:
         if isinstance(f, dict):
             sys.exit(f['error'])
-    scenes = [s for f in found for s in f if not args.only or args.only == f"{s['game']}/{s['row']}"]
+    scenes = [s for f in found for s in f if not args.only or f"{s['game']}/{s['row']}" in args.only]
     for s in scenes:
         print(s['game'], s['row'], f"R{s['round']}", s['faction'], s['why'], 'narrow', s['narrow'], {a: [x['name'] for x in q] for a, q in s['arms'].items()})
     if args.scenes:
         return
+    if args.decide:
+        def one(task):
+            scene, arm, k = task
+            r = child('--one', json.dumps({'scene': scene, 'arm': arm, 'k': k}))
+            r = {**{key: scene[key] for key in ('game', 'row', 'faction')}, 'arm': arm, 'k': k, **r}
+            print('finished', scene['game'], scene['row'], arm, k, r.get('error', ''), flush=True)
+            return r
+        with ThreadPoolExecutor(max(1, args.jobs)) as pool:
+            rows = list(pool.map(one, [(s, a, k) for s in scenes for a in FREE for k in range(args.seeds)]))
+        decide_table(rows)
+        if args.out:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(json.dumps({'errors': sum('error' in r for r in rows), 'rows': rows}, indent=1))
+        sys.exit(any('error' in r for r in rows))
     tasks = [(s, a) for s in scenes for a in (FREE if args.free else ('teacher', *s['arms']))]
 
     def run(task):
