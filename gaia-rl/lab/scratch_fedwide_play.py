@@ -9,6 +9,7 @@ The queue is dropped when its next step cannot be played any more.  Each game ru
 --free (E582, user 「넓은 큐를 왜 끄자고 하지? 판단할때 도움되라고 하는건데?」): arms narrow · wide = the teacher chooses everything, fed_queue_wide
 off · on for every seat; at the seat's turns before its first federation it counts whether the queue was compared and won (and, wide, whether
 the queue differed from the narrow one).  Received resources stay net sums of each step, not gross income: not the question of this run.
+--round-keep (E585): with --free, fed_round_keep on in both arms (E584, round_queue keeps a won first-federation queue).
   scratch_fedwide_play.py --jobs 4 --out runs/x/metrics.json      (--scenes: only list the scenes)"""
 import argparse
 import gzip
@@ -122,6 +123,7 @@ def play(scene, arm):
     teacher = make_teacher(result['seed'])
     import teacher_patches as tp
     tp._guide['fed_queue_wide'] = arm == 'wide'         # before the workers fork: they keep the value they start with
+    tp._guide['fed_round_keep'] = os.environ.get('FEDWIDE_ROUND_KEEP') == '1'        # E584: round_queue alone keeps a won first-federation queue; before the workers fork
     import parallel_search
     parallel_search.install(2)
     import round_queue
@@ -295,9 +297,12 @@ def main():
     parser.add_argument('--play')
     parser.add_argument('--arm')
     parser.add_argument('--free', action='store_true', help='arms narrow and wide, the teacher chooses (E582)')
+    parser.add_argument('--round-keep', action='store_true')
     args = parser.parse_args()
     if args.end:
         os.environ['FEDWIDE_END'] = args.end        # read by the child processes
+    if args.round_keep:
+        os.environ['FEDWIDE_ROUND_KEEP'] = '1'        # read by the child processes (E584 fed_round_keep)
     if args.find:
         print(json.dumps(find_scenes(args.find)))
         return
