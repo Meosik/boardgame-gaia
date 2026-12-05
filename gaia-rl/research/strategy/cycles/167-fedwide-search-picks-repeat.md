@@ -48,12 +48,12 @@ one scene where the move order before the declaration changed (161/90 BalTaks wi
 
 ## Reading (HANDOFF 1 order)
 
-- ① Noise: the repeat reproduced 165 exactly — 0/20 scene-arms differ on the shared records, charges equal everywhere, even
-  with 3 decisions over 60 s. On these scenes the 60 s budget and parallel load did not change any move.
-- Pre-registered test: 166 vs 167 = 1/10 scenes vs noise 0/10. By the pre-registered wording a one-scene difference is not
-  "clearly more", so formally the `fed_round_keep` effect is **not distinguishable from noise** with one repeat. But the
-  observed noise is zero, so the 161/90 divergence is not explained by repeat noise; the switch is the most likely cause.
-  The direct test is already queued (169: 161/90 scene restored before the queue is saved, switch off/on, no clock).
+- ① Noise: one repeat, **observed difference 0** on the shared records (0/20 scene-arms, charges equal everywhere, 3
+  decisions over 60 s). This is one repeat on the shared records only — 165 has no full `seat_moves` — so it does not show
+  the noise is zero (debate 1/1 Codex ①, accepted).
+- Pre-registered test: 166 vs 167 = 1/10 scenes vs 165 vs 167 = 0/10. The note gives no number for "clearly more", so the
+  verdict is **withheld: criterion not quantified, observed 1/10 vs 0/10** (debate 1/1 Codex ②, accepted). The cause of the
+  161/90 divergence is checked directly by 169 (scene restored before the queue is saved, switch off/on, no clock).
 - ② Activation: the switch acts on few decisions (1 scene before the declaration, 1 after) and not at all in the narrow
   arm — consistent with cycle 166.
 - ③–⑦: not reached; this is an observation run.
@@ -65,5 +65,5 @@ No code or deployment change. Lab order after this: 168-fedwide-narrow-slot-deci
 
 - (ㄱ) Wait for 168 and 169 (already queued, ~1.5 h together). 169 decides whether the 161/90 order change comes from
   `fed_round_keep` on the observe() path; if clean, one game with `…_qicore_fedround` (E590 (4)).
-- (ㄴ) A second repeat of 165 is not needed: the noise reference came out zero.
+- (ㄴ) No second repeat of 165 for now: 169's direct comparison comes first.
 Bot recommendation: (ㄱ).
