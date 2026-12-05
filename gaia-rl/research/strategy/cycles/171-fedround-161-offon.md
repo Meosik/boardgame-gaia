@@ -58,3 +58,7 @@ e362-20388 Bescods(좌석 0)/Itars(1)/BalTaks(2)/Xenos(3), 한 판씩(off 먼저
   한 판 끔/켬 비교를 잡음으로 오염시킴. 동점 후보의 집합 · 해시 순서(PYTHONHASHSEED) 의심, 확인 뒤 결정적 동점 깨기로 고침.
 - (ㄷ) 163 숙제(네블라 광석 부족, E568), 봇 턴.
 Bot recommendation: (ㄱ) + (ㄴ) 먼저, 그다음 (ㄷ).
+
+## 후속 (E600, 2026-12-05)
+
+(ㄴ) 원인: `gaia-engine/src/game_state.rs:734` `hexes: HashMap<HexCoord, Hex>`가 프로세스마다 다른 순서로 직렬화됨(같은 seed 세 번 띄운 hexes 앞 6개가 매번 다름, `lab/scratch_171_hexorder.py`). `goals_for`(`baseline-teacher-20260917/four_factions/preparation.py:230–234`)가 그 순서로 `colony@` 목표를 만들어 값 같은 메뉴 동점(step 95, 291.26)에서 판마다 다른 좌표가 뽑힘. 제안: 엔진에서 키 정렬 직렬화(봇 턴).
