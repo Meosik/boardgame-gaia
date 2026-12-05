@@ -1,0 +1,18 @@
+{
+ "kind": "command",
+ "note": "163과 같은 판을 fed_round_keep 켠 교사로 한 판(관찰; E590 (4) 사용자 「기본으로 키고 추천대로 한 후 괜찮으면 겜 돌려」, 169r 깨끗 · 해 없음 → E595 (ㄱ), 코덱스 이상 없음 진행). 163과 다른 것은 공장 접미사 _fedround(E584 fed_round_keep, 연방 큐를 라운드 큐 안에서 지킴) 하나뿐 — 맵 · 시드 · 종족 · 예산(비교 4, 60초, 2프로세스) · 엔진 사본 만드는 법 같음. 엔진 사본은 runs/lab-170-fedround-one-game-engine, 이 판을 재생하는 분석은 그 사본 폴더를 sys.path 맨 앞에 놓을 것. 판정 없음(한 판, 잡음과 분리 못 함). 볼 것(정리 턴, 163과 나란히): ① 건강: complete true, 오류 · 타임아웃 · 폴백 0, 걸린 시간(163 24분), 60초 초과 결정 ② 좌석별 첫 연방 라운드 · 연방 수 · ≥3 좌석(163: 2 · 2 · 2 · 3, ≥3 1/4) ③ 라운드 큐가 연방 큐에 깨진 차례 수와 연방 큐 결성이 라운드 큐 안 자기 순서로 둔 차례 ④ 첫 연방 선언 앞 이상한 수(같은 라운드에 결성 가능했는데 미룬 차례) ⑤ 1–3R 충전(표준 charge_rounds.py; 163 고친 집계 205.0 · 141.3 · 169.2 · 105.8). 최종 VP는 참고. 예상 ≈40분–1.5시간(빌드 포함), 제한 4시간.",
+ "run": [
+  "bash",
+  "-c",
+  "set -e; /home/sohegi/.cargo/bin/cargo build --release --features python --config \"env.PYO3_PYTHON='$0'\"; \"$0\" tools/engine_copy.py runs/lab-170-fedround-one-game-engine; exec env GAIA_ENGINE_FIXES_2=1 GAIA_ENGINE_COPY=\"$PWD/runs/lab-170-fedround-one-game-engine\" PYTHONPATH=\"$PWD/runs/lab-170-fedround-one-game-engine:baseline-teacher-20260917:tools\" \"$0\" tools/teacher_ab.py run --teacher-a \"$1\" --teacher-b \"$1\" --games 1 --seeds \"$2\" --comparisons 4 --jobs \"$3\" --fast-copy --single --output runs/lab-170-fedround-one-game",
+  "{python}",
+  "tools/teacher-a-search4-h1-all-tier-openingneeds-creditpaths-fednext-passalt-tsonward-labtwo-tsspare-pilab-fedpower-fedqueue-roundqueue-bigfirst-order-idlecredit-keeptoken-nevlastracks-qicore-fedround-cap60-p2.json",
+  "e362-20388@factions=Bescods,Nevlas,BalTaks,Xenos",
+  "{jobs}"
+ ],
+ "metrics": "runs/lab-170-fedround-one-game/results.json",
+ "seeds": [
+  "e362-20388@factions=Bescods,Nevlas,BalTaks,Xenos"
+ ],
+ "timeout_hours": 4
+}
