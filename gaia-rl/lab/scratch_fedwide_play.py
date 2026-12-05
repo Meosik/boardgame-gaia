@@ -12,6 +12,7 @@ the queue differed from the narrow one).  Received resources stay net sums of ea
 --round-keep (E585): with --free, fed_round_keep on in both arms (E584, round_queue keeps a won first-federation queue).
 Every run also records seat_moves: each action-phase move of the scene seat to the end, with the kept round queue's length before / after it ('broken' = emptied with more than one move left).
 --decide (E587 (ㄱ')): same state, teacher seed result seed + k, 4 comparisons without a clock, narrow vs wide queue at the scene decision (--seeds k, --only game/row, several times).
+--keep-toggle (E590, user 2026-12-05: restore the 161 BalTaks scene and the teacher's queues, toggle only fed_round_keep, no clock): wide arm, serial, seed result seed + k, fed_round_keep off vs on, records the seat's turns and both queues.
   scratch_fedwide_play.py --jobs 4 --out runs/x/metrics.json      (--scenes: only list the scenes)"""
 import argparse
 import gzip
@@ -288,6 +289,113 @@ def decide(scene, arm, k):
     return out
 
 
+def _move(action):
+    if not isinstance(action, dict):
+        return str(action)
+    return ' '.join(str(x) for x in (action.get('kind') or action['type'], action.get('to') or action.get('id') or '', action.get('coord') or '') if x != '')
+
+
+def toggle(scene, keep, k):
+    """E590: from the scene, the teacher plays on (wide arm, no clock, serial, seed result seed + k) with fed_round_keep off / on; the seat's turns and queues are recorded."""
+    import time
+    result, rows = setup(scene['game'])
+    teacher = make_teacher(result['seed']+k, max_seconds=None)
+    import teacher_patches as tp
+    tp._guide['fed_queue_wide'] = True
+    tp._guide['fed_round_keep'] = bool(keep)
+    import round_queue
+    import charge_rounds
+    import fed_queue
+    from gaia_rl import Environment
+    env, seat = Environment(result['seed'], 2000), scene['seat']
+    teacher.bind(env)
+    snap = json.loads(env.snapshot_json())
+    turns, first_fed, to_r4, count = [], None, None, 0
+
+    def step(decision, index):
+        nonlocal snap
+        before = snap
+        env.step(decision, index)
+        snap = json.loads(env.snapshot_json())
+        teacher.observe(before, index, snap)
+        return before
+
+    def saved():
+        return ((teacher.memory or {}).get(round_queue.KEY) or {}).get(str(seat))
+
+    def todo():
+        s = saved()
+        return [_move(a) for a in s['todo']] if s else None
+    for row in rows[:scene['row']]:
+        step(row['decision_id'], row['index'])
+    assert snap['player'] == seat and snap['state']['round'] == scene['round']
+    start = charge_rounds.charges(snap['state'], seat)
+    while not env.is_terminal() and not charge_rounds.round_started(snap['state'], 4):
+        mine = snap['player'] == seat and fed_queue.action_phase(snap)
+        if mine:
+            queue_before, queue_fed = todo(), (saved() or {}).get('fed')
+            fed_before = repr(((teacher.memory or {}).get('_fed_queue') or {}).get(str(seat)))[:300]
+        tick = time.monotonic()
+        decision, index = teacher.choose(snap)
+        seconds = round(time.monotonic()-tick, 1)
+        actor, action = snap['player'], snap['candidates'][index]['action']
+        if mine:
+            audit = getattr(teacher, 'last_audit', None) or {}
+            plan = next((p for p in audit.get('plans') or () if p.get('goal') == fed_queue.NAME), None) if audit.get('decision_id') == snap['decision_id'] else None
+            won = fed_queue.won(audit, snap, index)
+            won_steps = [s.name for s in (won.steps if won is not None else ())] or None
+        before = step(decision, index)
+        count += 1
+        if mine:
+            turns.append({'round': before['state']['round'], 'decision': before['decision_id'], 'move': _move(action), 'seconds': seconds,
+                          'round_queue_before': queue_before, 'round_queue_fed': queue_fed, 'fed_queue_before': fed_before, 'round_queue_after': todo(),
+                          'compared': plan is not None, 'won': won is not None, 'won_steps': won_steps})
+        old, new = before['state']['players'][seat], snap['state']['players'][seat]
+        if to_r4 is None and charge_rounds.round_started(snap['state'], 4):
+            to_r4 = round(charge_rounds.charges(snap['state'], seat)-start, 1)
+        if first_fed is None and not old.get('federated_hexes') and new.get('federated_hexes'):
+            hexes = {str(h) for h in action.get('hexes') or ()}
+            kinds = {str(s['hex']): fed_queue._kind(s) for s in old['structures']}
+            first_fed = {'round': before['state']['round'], 'buildings': len(hexes), 'mines': sum(kinds.get(h) == 'Mine' for h in hexes),
+                         'satellites': len(action.get('satellite_hexes') or ()), 'decision': before['decision_id']}
+            if actor == seat:
+                break
+    if to_r4 is None and charge_rounds.round_started(snap['state'], 4):
+        to_r4 = round(charge_rounds.charges(snap['state'], seat)-start, 1)
+    return {'game': scene['game'], 'row': scene['row'], 'faction': scene['faction'], 'keep': int(keep), 'k': k, 'turns': turns,
+            'first_federation': first_fed, 'charges_to_r4': to_r4, 'decisions': count}
+
+
+def toggle_table(rows):
+    ok = [r for r in rows if 'error' not in r]
+    for r in rows:
+        if 'error' in r:
+            print(r['game'], r['row'], r['faction'], 'keep', r['keep'], 'k', r['k'], 'ERROR', r['error'][-300:])
+    by = {(r['game'], r['row'], r['k'], r['keep']): r for r in ok}
+    differ = total = 0
+    for game, row, k in sorted({key[:3] for key in by}):
+        if (game, row, k, 0) not in by or (game, row, k, 1) not in by:
+            continue
+        off, on = by[game, row, k, 0], by[game, row, k, 1]
+        a, b = off['turns'], on['turns']
+        first = next((i for i, (x, y) in enumerate(zip(a, b)) if x['move'] != y['move']), None if len(a) == len(b) else min(len(a), len(b)))
+        total += 1
+        ff = {name: f and (f['round'], f['decision']) for name, f in (('off', off['first_federation']), ('on', on['first_federation']))}
+        print(game, row, 'k', k, '| first federation', ff, '| charges to R4 off', off['charges_to_r4'], 'on', on['charges_to_r4'])
+        if first is None:
+            print('   moves of the seat: same')
+            continue
+        x, y = (a[first] if first < len(a) else None), (b[first] if first < len(b) else None)
+        print(f'   first different turn index {first}:')
+        for name, t in (('off', x), ('on ', y)):
+            if t is None:
+                print('   ', name, 'no turn (the run ended)')
+                continue
+            print('   ', name, f"R{t['round']} decision {t['decision']} move {t['move']}\n        round_queue_before {t['round_queue_before']} (fed {t['round_queue_fed']})\n        fed_queue_before {t['fed_queue_before']}")
+        differ += 1        # the turns stop at the seat's first federation, so a difference is at or before it
+    print('k where moves differ before the first federation:', differ, 'of', total)
+
+
 def decide_table(rows):
     print('game row faction arm k | chosen move | queue compared/won | queue steps | seconds')
     for r in rows:
@@ -374,6 +482,8 @@ def main():
     parser.add_argument('--decide', action='store_true', help="E587 (ㄱ'): narrow vs wide queue at the scene decision, same state and seeds")
     parser.add_argument('--seeds', type=int, default=5)
     parser.add_argument('--one', help='internal: JSON of {scene, arm, k}')
+    parser.add_argument('--keep-toggle', action='store_true', help='E590: fed_round_keep off vs on from the scene, wide, no clock, serial (--seeds k)')
+    parser.add_argument('--tog', help='internal: JSON of {scene, keep, k}')
     parser.add_argument('--end', help='round at whose start the games stop')
     parser.add_argument('--find')
     parser.add_argument('--play')
@@ -394,8 +504,11 @@ def main():
     if args.one:
         print(json.dumps(decide(**json.loads(args.one))))
         return
+    if args.tog:
+        print(json.dumps(toggle(**json.loads(args.tog))))
+        return
     with ThreadPoolExecutor(max(1, args.jobs)) as pool:
-        found = list(pool.map(lambda g: child('--find', g), GAMES))
+        found =list(pool.map(lambda g: child('--find', g), GAMES))
     for f in found:
         if isinstance(f, dict):
             sys.exit(f['error'])
@@ -404,6 +517,20 @@ def main():
         print(s['game'], s['row'], f"R{s['round']}", s['faction'], s['why'], 'narrow', s['narrow'], {a: [x['name'] for x in q] for a, q in s['arms'].items()})
     if args.scenes:
         return
+    if args.keep_toggle:
+        def tog(task):
+            scene, keep, k = task
+            r = child('--tog', json.dumps({'scene': scene, 'keep': keep, 'k': k}))
+            r = {**{key: scene[key] for key in ('game', 'row', 'faction')}, 'keep': keep, 'k': k, **r}
+            print('finished', scene['game'], scene['row'], 'keep', keep, k, r.get('error', ''), flush=True)
+            return r
+        with ThreadPoolExecutor(max(1, args.jobs)) as pool:
+            rows = list(pool.map(tog, [(s, keep, k) for s in scenes for keep in (0, 1) for k in range(args.seeds)]))
+        toggle_table(rows)
+        if args.out:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(json.dumps({'errors': sum('error' in r for r in rows), 'rows': rows}, indent=1))
+        sys.exit(any('error' in r for r in rows))
     if args.decide:
         def one(task):
             scene, arm, k = task
