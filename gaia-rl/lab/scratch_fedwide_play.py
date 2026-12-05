@@ -120,8 +120,11 @@ def play(scene, arm):
     import time
     result, rows = setup(scene['game'])
     teacher = make_teacher(result['seed'])
+    import teacher_patches as tp
+    tp._guide['fed_queue_wide'] = arm == 'wide'         # before the workers fork: they keep the value they start with
     import parallel_search
     parallel_search.install(2)
+    import round_queue
     import charge_rounds
     import fed_queue
     import teacher_patches as tp
@@ -130,7 +133,6 @@ def play(scene, arm):
     from gaia_rl import Environment
     env, seat = Environment(result['seed'], 2000), scene['seat']
     free = arm in FREE
-    tp._guide['fed_queue_wide'] = arm == 'wide'
     turns = []          # the seat's turns before its first federation (free arms)
     teacher.bind(env)
     snap = json.loads(env.snapshot_json())
@@ -164,16 +166,25 @@ def play(scene, arm):
                     index = max((i for i in now if not blocked(scores[i])), key=lambda i: (scores[i][0], -i), default=now[0])
                 else:
                     goal, queue = None, f"broken before {fed_queue.pending(snap['state'], seat, goal)[0].name}"
+        watch = free and snap['player'] == seat and fed_queue.action_phase(snap) and not snap['state']['players'][seat].get('federated_hexes')
+        rescan = None
+        if index is None and watch:     # E538: a better first-federation queue in view breaks the kept round queue (round_queue_hold)
+            saved = ((teacher.memory or {}).get(round_queue.KEY) or {}).get(str(seat))
+            if saved and saved['todo'] and str(seat) not in (teacher.memory.get('_fed_queue') or {}):
+                live = {i for i, s in enumerate(scores_of(env, snap)) if not blocked(s)}
+                rescan = bool(round_queue.better_federation(snap, saved, fed_queue.find(snap, live, tp._fed_queue_allowed)))
         if index is None:
             tick = time.monotonic()
             decision, index = teacher.choose(snap)
             slow += time.monotonic()-tick > 60
-            if free and snap['player'] == seat and fed_queue.action_phase(snap) and not snap['state']['players'][seat].get('federated_hexes'):
+            if watch:
                 audit = getattr(teacher, 'last_audit', None) or {}
                 plan = next((p for p in audit.get('plans') or () if p.get('goal') == fed_queue.NAME), None) \
                     if audit.get('decision_id') == snap['decision_id'] else None
                 won = fed_queue.won(audit, snap, index)
-                turn = {'round': snap['state']['round'], 'compared': plan is not None, 'won': won is not None,
+                act = snap['candidates'][index]['action']
+                turn = {'round': snap['state']['round'], 'compared': plan is not None, 'won': won is not None, 'rescan': rescan,
+                        'move': ' '.join(str(x) for x in (act.get('kind') or act['type'], act.get('to') or act.get('id') or '', act.get('coord') or '') if x != ''),
                         'steps': [s.name for s in (won.steps if won is not None else ())] or None}
                 if plan is not None and arm == 'wide':
                     tp._guide['fed_queue_wide'] = False
@@ -230,6 +241,7 @@ def free_table(rows):
         won = [x for x in t if x['won']]
         print(r['game'], r['row'], f"R{r['round']}", r['faction'], '|', r['arm'], '| turns', len(t), 'compared', sum(x['compared'] for x in t), 'won', len(won),
               '| differs', sum(bool(x.get('differs')) for x in t), 'won+differs', sum(bool(x.get('differs')) and x['won'] for x in t),
+              '| round queue broken by a better federation queue', sum(bool(x.get('rescan')) for x in t),
               '| first won', won[0]['steps'] if won else None, '| charges to R4', r['charges_to_r4'], '| federations', r['federations'],
               f and f"(R{f['round']}: {f['buildings']} buildings, {f['mines']} mines, {f['satellites']} satellites)", '| over 60 s', r['over_60s'])
     for arm in FREE:
@@ -237,7 +249,18 @@ def free_table(rows):
         t = [x for r in mine for x in r['queue_turns']]
         print(arm, len(mine), 'scenes:', 'turns', len(t), 'compared', sum(x['compared'] for x in t), 'won', sum(x['won'] for x in t),
               'scenes where it won', sum(any(x['won'] for x in r['queue_turns']) for r in mine),
-              'differs', sum(bool(x.get('differs')) for x in t), 'won+differs', sum(bool(x.get('differs')) and x['won'] for x in t))
+              'differs', sum(bool(x.get('differs')) for x in t), 'won+differs', sum(bool(x.get('differs')) and x['won'] for x in t),
+              'rescans', sum(bool(x.get('rescan')) for x in t))
+    by = {(r['game'], r['row'], r['arm']): [x['move'] for x in r['queue_turns']] for r in rows if 'error' not in r}
+    changed = 0
+    for game, row, arm in sorted(by):
+        if arm != 'wide' or (game, row, 'narrow') not in by:
+            continue
+        a, b = by[game, row, 'narrow'], by[game, row, 'wide']
+        first = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), None if len(a) == len(b) else min(len(a), len(b)))
+        changed += first is not None
+        print(game, row, 'seat moves before its first federation, narrow vs wide:', 'same' if first is None else f'differ from turn {first+1}: {a[first:first+3]} vs {b[first:first+3]}')
+    print('scenes where the seat played differently before its first federation:', changed)
 
 
 def table(rows):
