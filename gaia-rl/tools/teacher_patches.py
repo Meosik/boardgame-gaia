@@ -9176,6 +9176,9 @@ def install_fed_queue():
     if not getattr(inner_observe, '_fed_queue', False):
         def observe(self, before, index, after):
             from four_factions.preparation import goal_from_dict
+            if _guide.get('fed_round_keep') and _guide.get('round_queue'):      # E584: round_queue alone keeps what won
+                self.memory.pop('_fed_queue', None)
+                return inner_observe(self, before, index, after)
             actor, kept = before.get('player'), self.memory.get('_fed_queue') or {}
             if actor is not None and fed_queue.action_phase(before):
                 saved = kept.get(str(actor))
@@ -9197,6 +9200,13 @@ def install_fed_queue():
             return inner_observe(self, before, index, after)
         _wrapper_flags(observe, inner_observe, '_fed_queue')
         TimedPreparationTeacher.observe = observe
+
+
+# fed_round_keep (user 2026-12-05 「넓은 큐랑 라운드 큐랑 다른거야? 하나로 통일하면 좋겠는데」, E583-E584): a first-federation queue that won
+# is no longer kept by fed_queue ('_fed_queue', its steps to the declaration) beside round_queue (the winning rollout's own moves to the end of
+# the round): round_queue alone keeps it, with its own breaks (a move that cannot be played, a federation not in the queue, a better
+# first-federation queue, the round's end).  Inside the comparisons nothing changes: the queue's rollout still plants '_fed_queue' and plays its
+# steps to the declaration (install_fed_queue's rollout).  Needs round_queue; without it the switch does nothing.
 
 
 # big_first (E540-E541, tools/big_first.py): Itars build the institute or the knowledge academy in round 1 while one can be paid;
@@ -9729,6 +9739,14 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
     comparison. Not in the base stack."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst_order_idlecredit_keeptoken_nevlastracks_qicore_pinow(seed, **kwargs)
     _guide['fill_short'] = True
+    return teacher
+
+
+def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst_order_idlecredit_keeptoken_nevlastracks_qicore_fedround(seed, **kwargs):
+    """Teacher factory: ..._nevlastracks_qicore + fed_round_keep (E584): a first-federation queue that won is kept by round_queue alone.
+    Not in the base stack."""
+    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst_order_idlecredit_keeptoken_nevlastracks_qicore(seed, **kwargs)
+    _guide['fed_round_keep'] = True
     return teacher
 
 
