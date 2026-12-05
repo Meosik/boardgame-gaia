@@ -10,6 +10,7 @@ The queue is dropped when its next step cannot be played any more.  Each game ru
 off · on for every seat; at the seat's turns before its first federation it counts whether the queue was compared and won (and, wide, whether
 the queue differed from the narrow one).  Received resources stay net sums of each step, not gross income: not the question of this run.
 --round-keep (E585): with --free, fed_round_keep on in both arms (E584, round_queue keeps a won first-federation queue).
+Every run also records seat_moves: each action-phase move of the scene seat to the end, with the kept round queue's length before / after it ('broken' = emptied with more than one move left).
   scratch_fedwide_play.py --jobs 4 --out runs/x/metrics.json      (--scenes: only list the scenes)"""
 import argparse
 import gzip
@@ -136,6 +137,7 @@ def play(scene, arm):
     env, seat = Environment(result['seed'], 2000), scene['seat']
     free = arm in FREE
     turns = []          # the seat's turns before its first federation (free arms)
+    seat_moves = []          # every action-phase move of the seat to the end (E585 debate): round, decision, move, round-queue length before / after
     teacher.bind(env)
     snap = json.loads(env.snapshot_json())
 
@@ -197,8 +199,16 @@ def play(scene, arm):
                 turns.append(turn)
         else:
             decision = snap['decision_id']
+        mine = snap['player'] == seat and fed_queue.action_phase(snap)
+        held = len((((teacher.memory or {}).get(round_queue.KEY) or {}).get(str(seat)) or {}).get('todo') or ()) if mine else None
         actor, action = snap['player'], snap['candidates'][index]['action']
         before = step(decision, index)
+        if mine:
+            after_q = len((((teacher.memory or {}).get(round_queue.KEY) or {}).get(str(seat)) or {}).get('todo') or ())
+            seat_moves.append({'round': before['state']['round'], 'decision': decision,
+                               'move': ' '.join(str(x) for x in (action.get('kind') or action['type'], action.get('to') or action.get('id') or '', action.get('coord') or '') if x != ''),
+                               'queue_before': held, 'queue_after': after_q, 'forced': arm not in ('teacher', *FREE) and goal is not None,
+                               'broken': bool(held) and after_q == 0 and held > 1})
         count += 1
         old, new = before['state']['players'][seat], snap['state']['players'][seat]
         kind = action['type'] if actor == seat else None
@@ -215,14 +225,14 @@ def play(scene, arm):
             hexes = {str(h) for h in action.get('hexes') or ()}
             kinds = {str(s['hex']): fed_queue._kind(s) for s in old['structures']}
             first_fed = {'round': before['state']['round'], 'buildings': len(hexes), 'mines': sum(kinds.get(h) == 'Mine' for h in hexes),
-                         'satellites': len(action.get('satellite_hexes') or ())}
+                         'satellites': len(action.get('satellite_hexes') or ()), 'decision': before['decision_id']}
     player = snap['state']['players'][seat]
     return {**{k: scene[k] for k in ('game', 'row', 'round', 'faction', 'why')}, 'arm': arm, 'queue': queue, 'received': got,
             'received_in_power': sum(PRICE[k]*v for k, v in got.items()), 'spent': spent,
             'spent_in_power': sum(PRICE[k]*v for k, v in spent.items()), 'charges_to_r4': to_r4, 'charges_gained': round(charge_rounds.charges(snap['state'], seat)-start, 1),
             'left': {k: player['resources'][k] for k in ('ore', 'credits', 'qic', 'knowledge', 'power')}, 'buildings': len(player['structures']),
             'federations': tp._federations_formed(player), 'first_federation': first_fed, 'vp': player['vp'], 'end_round': snap['state']['round'],
-            'decisions': count, 'over_60s': slow, 'moves_of_the_round': log, 'queue_turns': turns}
+            'decisions': count, 'over_60s': slow, 'moves_of_the_round': log, 'queue_turns': turns, 'seat_moves': seat_moves}
 
 
 def child(*args):
