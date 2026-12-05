@@ -62,6 +62,13 @@ def make_teacher(seed, max_seconds=60):
         seed, target_seconds=clock.target_seconds, maximum_seconds=clock.long_seconds, adaptive_clock=clock, bgg_openings=True, shared_factions=True)
 
 
+def teacher_seed(seed, k):
+    """Teacher seed for repeat k: k 0 = the game's own seed (as in 165-167), k>0 = '<seed>+k<k>' (str) or seed + k (int)."""
+    if k == 0:
+        return seed
+    return seed + k if isinstance(seed, int) else f'{seed}+k{k}'
+
+
 def scores_of(env, snap):
     import teacher_patches as tp
     from four_factions.preparation import Policies, PolicyCache
@@ -244,7 +251,7 @@ def decide(scene, arm, k):
     """E587 (ㄱ'): the teacher's choice at the scene decision, one arm, teacher seed result seed + k, no clock, serial."""
     import time
     result, rows = setup(scene['game'])
-    teacher = make_teacher(result['seed']+k, max_seconds=None)
+    teacher = make_teacher(teacher_seed(result['seed'], k), max_seconds=None)
     import fed_queue
     import teacher_patches as tp
     from current_actions.conservation import blocked
@@ -299,7 +306,7 @@ def toggle(scene, keep, k):
     """E590: from the scene, the teacher plays on (wide arm, no clock, serial, seed result seed + k) with fed_round_keep off / on; the seat's turns and queues are recorded."""
     import time
     result, rows = setup(scene['game'])
-    teacher = make_teacher(result['seed']+k, max_seconds=None)
+    teacher = make_teacher(teacher_seed(result['seed'], k), max_seconds=None)
     import teacher_patches as tp
     tp._guide['fed_queue_wide'] = True
     tp._guide['fed_round_keep'] = bool(keep)
