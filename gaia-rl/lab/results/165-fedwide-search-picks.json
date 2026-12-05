@@ -1,0 +1,2062 @@
+{
+ "name": "165-fedwide-search-picks",
+ "kind": "command",
+ "status": "done",
+ "note": "사용자(2026-12-05 「넓은 큐를 왜 끄자고 하지? 판단할때 도움되라고 하는건데?」 → 「그렇게 해. 다음에 내가 지시할때까지 실험 돌려도 돼.」; HANDOFF E580 정정 · E582): 넓은 큐를 켜면 탐색이 그 큐를 고르는가. 164와 같은 장면 10곳(161–163, 2–3R)에서 5R 시작까지, 같은 교사(…_qicore, 비교 4, 60초), 두 팔 모두 교사가 자유롭게 고름: narrow = fed_queue_wide 꺼짐, wide = 켬(네 좌석 모두). 게임별 엔진 사본. 팔마다 한 번 = 관찰, 채택 판정 아님. 먼저 볼 것(wide 팔): 장면 좌석의 첫 연방 전 차례마다 큐가 비교에 들었는지 · 이겼는지 · 좁은 큐와 달랐는지, 합계와 이긴 장면 수, 「달랐는데 이김」 횟수. 또 좌석의 실제 수(첫 연방 전 차례마다)와, 넓은 큐가 보여서 지키던 라운드 큐가 깨진 횟수(재탐색, E538). 읽는 법(토론 1/1 코덱스 지적 수용): 「달랐는데 이김」 0은 「넓은 큐의 직접 승리 미관찰」일 뿐(재탐색으로 다른 후보가 이겨도 수가 바뀔 수 있음) → 실제 수가 narrow와 갈린 장면 수와 재탐색 횟수를 같이 읽음; 갈린 장면은 그 수를 다음 판단 재료로 봄. 스위치는 병렬 워커를 만들기 전에 켬. narrow 팔은 같은 집계(좁은 큐가 이긴 횟수)와 비교용. 함께: 4R 시작까지 충전(charges_to_r4), 첫 연방 라운드 · 건물 · 광산 · 위성, 연방 수, 60초 초과 결정. 받은 자원은 수마다 순증가의 합이라 이 실험의 근거로 쓰지 않음(E580 토론). 예상 1–1.5시간, 제한 6시간.",
+ "host": "agentmaco",
+ "commit": "7b0e05af",
+ "started_at": "2026-12-05T14:58:06+09:00",
+ "finished_at": "2026-12-05T15:56:17+09:00",
+ "command": [
+  "/home/sohegi/projects/gaia-lab/gaia-rl/.venv/bin/python",
+  "lab/scratch_fedwide_play.py",
+  "--free",
+  "--jobs",
+  "4",
+  "--out",
+  "runs/lab-165-fedwide-search-picks/metrics.json"
+ ],
+ "exit_code": 0,
+ "metrics": {
+  "errors": 0,
+  "rows": [
+   {
+    "game": "161",
+    "row": 82,
+    "round": 2,
+    "faction": "Bescods",
+    "arm": "narrow",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 22,
+     "credits": 11,
+     "qic": 7,
+     "knowledge": 9,
+     "charged": 20
+    },
+    "received_in_power": 161,
+    "spent": {
+     "ore": 20,
+     "credits": 19,
+     "qic": 4,
+     "knowledge": 8
+    },
+    "spent_in_power": 127,
+    "charges_to_r4": 100.1,
+    "charges_gained": 133.9,
+    "left": {
+     "ore": 9,
+     "credits": 5,
+     "qic": 2,
+     "knowledge": 4,
+     "power": {
+      "bowl1": 0,
+      "bowl2": 4,
+      "bowl3": 3,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 10,
+    "federations": 2,
+    "first_federation": {
+     "round": 2,
+     "buildings": 4,
+     "mines": 4,
+     "satellites": 3
+    },
+    "vp": 29,
+    "end_round": 5,
+    "decisions": 116,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "Upgrade PlanetaryInstitute -10,1",
+     "Build -5,-4",
+     "FormFederation",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "Upgrade PlanetaryInstitute -10,1",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "Build -5,-4",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ]
+   },
+   {
+    "game": "161",
+    "row": 82,
+    "round": 2,
+    "faction": "Bescods",
+    "arm": "wide",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 24,
+     "credits": 11,
+     "qic": 6,
+     "knowledge": 7,
+     "charged": 25
+    },
+    "received_in_power": 160,
+    "spent": {
+     "ore": 20,
+     "credits": 19,
+     "qic": 6,
+     "knowledge": 4
+    },
+    "spent_in_power": 119,
+    "charges_to_r4": 98.1,
+    "charges_gained": 120.2,
+    "left": {
+     "ore": 8,
+     "credits": 5,
+     "qic": 1,
+     "knowledge": 6,
+     "power": {
+      "bowl1": 0,
+      "bowl2": 5,
+      "bowl3": 2,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 10,
+    "federations": 2,
+    "first_federation": {
+     "round": 2,
+     "buildings": 4,
+     "mines": 4,
+     "satellites": 3
+    },
+    "vp": 24,
+    "end_round": 5,
+    "decisions": 122,
+    "over_60s": 1,
+    "moves_of_the_round": [
+     "Build -5,-4",
+     "Upgrade PlanetaryInstitute -10,1",
+     "FormFederation",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "Build -5,-4",
+      "steps": null,
+      "differs": true
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "Upgrade PlanetaryInstitute -10,1",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ]
+   },
+   {
+    "game": "161",
+    "row": 90,
+    "round": 2,
+    "faction": "BalTaks",
+    "arm": "narrow",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 16,
+     "credits": 34,
+     "qic": 9,
+     "knowledge": 17,
+     "charged": 18
+    },
+    "received_in_power": 204,
+    "spent": {
+     "ore": 12,
+     "credits": 17,
+     "qic": 12,
+     "knowledge": 14
+    },
+    "spent_in_power": 157,
+    "charges_to_r4": 119.4,
+    "charges_gained": 157.0,
+    "left": {
+     "ore": 8,
+     "credits": 28,
+     "qic": 4,
+     "knowledge": 5,
+     "power": {
+      "bowl1": 0,
+      "bowl2": 7,
+      "bowl3": 1,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 6,
+    "federations": 1,
+    "first_federation": {
+     "round": 2,
+     "buildings": 4,
+     "mines": 2,
+     "satellites": 3
+    },
+    "vp": 23,
+    "end_round": 5,
+    "decisions": 112,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "Build -5,-2",
+     "GaiaformerToQic",
+     "RebellionGainTechTile",
+     "RebellionFreeTradingStation -6,1",
+     "FormFederation",
+     "AcademyQicAction",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": null,
+      "move": "Build -5,-2",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "GaiaformerToQic",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "RebellionGainTechTile",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": true,
+      "won": false,
+      "rescan": true,
+      "move": "RebellionFreeTradingStation -6,1",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ]
+   },
+   {
+    "game": "161",
+    "row": 90,
+    "round": 2,
+    "faction": "BalTaks",
+    "arm": "wide",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 16,
+     "credits": 23,
+     "qic": 6,
+     "knowledge": 21,
+     "charged": 18
+    },
+    "received_in_power": 197,
+    "spent": {
+     "ore": 13,
+     "credits": 21,
+     "qic": 12,
+     "knowledge": 16
+    },
+    "spent_in_power": 172,
+    "charges_to_r4": 84.8,
+    "charges_gained": 136.0,
+    "left": {
+     "ore": 7,
+     "credits": 13,
+     "qic": 0,
+     "knowledge": 7,
+     "power": {
+      "bowl1": 1,
+      "bowl2": 7,
+      "bowl3": 0,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 7,
+    "federations": 1,
+    "first_federation": {
+     "round": 3,
+     "buildings": 3,
+     "mines": 0,
+     "satellites": 1
+    },
+    "vp": 30,
+    "end_round": 5,
+    "decisions": 109,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "RebellionGainTechTile",
+     "AcademyQicAction",
+     "GaiaformerToQic",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "RebellionGainTechTile",
+      "steps": null,
+      "differs": true
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "AcademyQicAction",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": true,
+      "won": false,
+      "rescan": true,
+      "move": "GaiaformerToQic",
+      "steps": null,
+      "differs": true
+     },
+     {
+      "round": 2,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "Pass",
+      "steps": null,
+      "differs": true
+     },
+     {
+      "round": 3,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "RebellionFreeTradingStation -6,1",
+      "steps": null,
+      "differs": false
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "RoundBoosterTerraformBuild -4,0",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "Upgrade TradingStation -8,1",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ]
+   },
+   {
+    "game": "161",
+    "row": 97,
+    "round": 2,
+    "faction": "Xenos",
+    "arm": "narrow",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 20,
+     "credits": 34,
+     "qic": 1,
+     "knowledge": 11,
+     "charged": 28
+    },
+    "received_in_power": 170,
+    "spent": {
+     "ore": 12,
+     "credits": 27,
+     "qic": 2,
+     "knowledge": 8
+    },
+    "spent_in_power": 103,
+    "charges_to_r4": 60.0,
+    "charges_gained": 84.5,
+    "left": {
+     "ore": 8,
+     "credits": 10,
+     "qic": 0,
+     "knowledge": 4,
+     "power": {
+      "bowl1": 2,
+      "bowl2": 3,
+      "bowl3": 0,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 11,
+    "federations": 1,
+    "first_federation": {
+     "round": 2,
+     "buildings": 4,
+     "mines": 1,
+     "satellites": 6
+    },
+    "vp": 19,
+    "end_round": 5,
+    "decisions": 103,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "PowerAction 3",
+     "Upgrade TradingStation -10,8",
+     "FormFederation",
+     "ExploreSpaceship",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": null,
+      "move": "PowerAction 3",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "Upgrade TradingStation -10,8",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ]
+   },
+   {
+    "game": "161",
+    "row": 97,
+    "round": 2,
+    "faction": "Xenos",
+    "arm": "wide",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 20,
+     "credits": 34,
+     "qic": 1,
+     "knowledge": 11,
+     "charged": 28
+    },
+    "received_in_power": 170,
+    "spent": {
+     "ore": 12,
+     "credits": 27,
+     "qic": 2,
+     "knowledge": 8
+    },
+    "spent_in_power": 103,
+    "charges_to_r4": 60.0,
+    "charges_gained": 84.5,
+    "left": {
+     "ore": 8,
+     "credits": 10,
+     "qic": 0,
+     "knowledge": 4,
+     "power": {
+      "bowl1": 2,
+      "bowl2": 3,
+      "bowl3": 0,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 11,
+    "federations": 1,
+    "first_federation": {
+     "round": 2,
+     "buildings": 4,
+     "mines": 1,
+     "satellites": 6
+    },
+    "vp": 19,
+    "end_round": 5,
+    "decisions": 103,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "PowerAction 3",
+     "Upgrade TradingStation -10,8",
+     "FormFederation",
+     "ExploreSpaceship",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": true,
+      "won": true,
+      "rescan": null,
+      "move": "PowerAction 3",
+      "steps": [
+       "power@3",
+       "station@-10,8",
+       "declare"
+      ],
+      "differs": true
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": null,
+      "move": "Upgrade TradingStation -10,8",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": null,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ]
+   },
+   {
+    "game": "162",
+    "row": 70,
+    "round": 2,
+    "faction": "Nevlas",
+    "arm": "narrow",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 17,
+     "credits": 17,
+     "qic": 2,
+     "knowledge": 11,
+     "charged": 22
+    },
+    "received_in_power": 142,
+    "spent": {
+     "ore": 14,
+     "credits": 17,
+     "qic": 2,
+     "knowledge": 12
+    },
+    "spent_in_power": 115,
+    "charges_to_r4": 77.4,
+    "charges_gained": 84.2,
+    "left": {
+     "ore": 8,
+     "credits": 12,
+     "qic": 0,
+     "knowledge": 4,
+     "power": {
+      "bowl1": 0,
+      "bowl2": 0,
+      "bowl3": 3,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 8,
+    "federations": 1,
+    "first_federation": {
+     "round": 2,
+     "buildings": 5,
+     "mines": 3,
+     "satellites": 4
+    },
+    "vp": 37,
+    "end_round": 5,
+    "decisions": 134,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "Upgrade TradingStation -7,0",
+     "FormFederation",
+     "Upgrade ResearchLab -7,0",
+     "PowerToGaiaKnowledge",
+     "ResearchAdvance",
+     "TechTileSpecialAction",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": true,
+      "won": true,
+      "rescan": null,
+      "move": "Upgrade TradingStation -7,0",
+      "steps": [
+       "station@-7,0",
+       "declare"
+      ]
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": null,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ]
+   },
+   {
+    "game": "162",
+    "row": 70,
+    "round": 2,
+    "faction": "Nevlas",
+    "arm": "wide",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 17,
+     "credits": 13,
+     "qic": 2,
+     "knowledge": 12,
+     "charged": 20
+    },
+    "received_in_power": 140,
+    "spent": {
+     "ore": 14,
+     "credits": 20,
+     "qic": 2,
+     "knowledge": 12
+    },
+    "spent_in_power": 118,
+    "charges_to_r4": 72.1,
+    "charges_gained": 95.1,
+    "left": {
+     "ore": 8,
+     "credits": 7,
+     "qic": 0,
+     "knowledge": 6,
+     "power": {
+      "bowl1": 1,
+      "bowl2": 0,
+      "bowl3": 2,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 8,
+    "federations": 1,
+    "first_federation": {
+     "round": 2,
+     "buildings": 5,
+     "mines": 3,
+     "satellites": 4
+    },
+    "vp": 42,
+    "end_round": 5,
+    "decisions": 130,
+    "over_60s": 1,
+    "moves_of_the_round": [
+     "Upgrade TradingStation -7,0",
+     "Upgrade ResearchLab -7,0",
+     "FormFederation",
+     "PowerToGaiaKnowledge",
+     "ResearchAdvance",
+     "TechTileSpecialAction",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "Upgrade TradingStation -7,0",
+      "steps": null,
+      "differs": true
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "Upgrade ResearchLab -7,0",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ]
+   },
+   {
+    "game": "162",
+    "row": 72,
+    "round": 2,
+    "faction": "BalTaks",
+    "arm": "narrow",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 19,
+     "credits": 30,
+     "qic": 3,
+     "knowledge": 13,
+     "charged": 24
+    },
+    "received_in_power": 175,
+    "spent": {
+     "ore": 16,
+     "credits": 30,
+     "qic": 6,
+     "knowledge": 9
+    },
+    "spent_in_power": 138,
+    "charges_to_r4": 79.5,
+    "charges_gained": 85.5,
+    "left": {
+     "ore": 10,
+     "credits": 15,
+     "qic": 0,
+     "knowledge": 6,
+     "power": {
+      "bowl1": 5,
+      "bowl2": 0,
+      "bowl3": 2,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 9,
+    "federations": 1,
+    "first_federation": {
+     "round": 2,
+     "buildings": 4,
+     "mines": 2,
+     "satellites": 6
+    },
+    "vp": 7,
+    "end_round": 5,
+    "decisions": 129,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "QicToOre",
+     "GaiaformerToQic",
+     "Build 2,-4",
+     "RoundBoosterTerraformBuild 3,-6",
+     "Upgrade TradingStation 1,-2",
+     "FormFederation",
+     "AcademyQicAction",
+     "GaiaformerToQic",
+     "QicToOre",
+     "ExploreSpaceship",
+     "EclipseAsteroidMine 2,-6",
+     "PowerAction 6 2,-2",
+     "ExploreSpaceship",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "QicToOre",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": true,
+      "won": false,
+      "rescan": true,
+      "move": "GaiaformerToQic",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "Build 2,-4",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "RoundBoosterTerraformBuild 3,-6",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "Upgrade TradingStation 1,-2",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ]
+   },
+   {
+    "game": "162",
+    "row": 72,
+    "round": 2,
+    "faction": "BalTaks",
+    "arm": "wide",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 23,
+     "credits": 27,
+     "qic": 2,
+     "knowledge": 11,
+     "charged": 24
+    },
+    "received_in_power": 172,
+    "spent": {
+     "ore": 19,
+     "credits": 36,
+     "qic": 4,
+     "knowledge": 5
+    },
+    "spent_in_power": 129,
+    "charges_to_r4": 78.9,
+    "charges_gained": 104.5,
+    "left": {
+     "ore": 10,
+     "credits": 8,
+     "qic": 4,
+     "knowledge": 8,
+     "power": {
+      "bowl1": 0,
+      "bowl2": 1,
+      "bowl3": 2,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 10,
+    "federations": 1,
+    "first_federation": {
+     "round": 2,
+     "buildings": 5,
+     "mines": 4,
+     "satellites": 6
+    },
+    "vp": 13,
+    "end_round": 5,
+    "decisions": 128,
+    "over_60s": 1,
+    "moves_of_the_round": [
+     "QicToOre",
+     "Build 2,-2",
+     "PowerToOre",
+     "Build 2,-4",
+     "FormFederation",
+     "GaiaformerToQic",
+     "ExploreSpaceship",
+     "PowerToOre",
+     "RoundBoosterTerraformBuild 3,-6",
+     "ExploreSpaceship",
+     "AcademyQicAction",
+     "EclipseAsteroidMine 2,-6",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "QicToOre",
+      "steps": null,
+      "differs": true
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "Build 2,-2",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "PowerToOre",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "Build 2,-4",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ]
+   },
+   {
+    "game": "162",
+    "row": 77,
+    "round": 2,
+    "faction": "Nevlas",
+    "arm": "narrow",
+    "why": [
+     "price"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 17,
+     "credits": 27,
+     "qic": 2,
+     "knowledge": 13,
+     "charged": 10
+    },
+    "received_in_power": 148,
+    "spent": {
+     "ore": 12,
+     "credits": 17,
+     "qic": 2,
+     "knowledge": 12
+    },
+    "spent_in_power": 109,
+    "charges_to_r4": 89.7,
+    "charges_gained": 102.6,
+    "left": {
+     "ore": 8,
+     "credits": 16,
+     "qic": 0,
+     "knowledge": 7,
+     "power": {
+      "bowl1": 1,
+      "bowl2": 0,
+      "bowl3": 2,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 8,
+    "federations": 1,
+    "first_federation": {
+     "round": 2,
+     "buildings": 5,
+     "mines": 3,
+     "satellites": 4
+    },
+    "vp": 37,
+    "end_round": 5,
+    "decisions": 109,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "Upgrade ResearchLab -7,0",
+     "FormFederation",
+     "PowerToGaiaKnowledge",
+     "ResearchAdvance",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": null,
+      "move": "Upgrade ResearchLab -7,0",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ]
+   },
+   {
+    "game": "162",
+    "row": 77,
+    "round": 2,
+    "faction": "Nevlas",
+    "arm": "wide",
+    "why": [
+     "price"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 17,
+     "credits": 15,
+     "qic": 2,
+     "knowledge": 12,
+     "charged": 16
+    },
+    "received_in_power": 138,
+    "spent": {
+     "ore": 12,
+     "credits": 17,
+     "qic": 2,
+     "knowledge": 12
+    },
+    "spent_in_power": 109,
+    "charges_to_r4": 83.6,
+    "charges_gained": 93.1,
+    "left": {
+     "ore": 8,
+     "credits": 7,
+     "qic": 0,
+     "knowledge": 6,
+     "power": {
+      "bowl1": 1,
+      "bowl2": 0,
+      "bowl3": 2,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 8,
+    "federations": 1,
+    "first_federation": {
+     "round": 2,
+     "buildings": 5,
+     "mines": 3,
+     "satellites": 4
+    },
+    "vp": 36,
+    "end_round": 5,
+    "decisions": 112,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "FormFederation",
+     "Upgrade ResearchLab -7,0",
+     "PowerToGaiaKnowledge",
+     "ResearchAdvance",
+     "TechTileSpecialAction",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "FormFederation",
+      "steps": null,
+      "differs": true
+     }
+    ]
+   },
+   {
+    "game": "162",
+    "row": 116,
+    "round": 3,
+    "faction": "Xenos",
+    "arm": "narrow",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 16,
+     "credits": 12,
+     "qic": 0,
+     "knowledge": 12,
+     "charged": 21
+    },
+    "received_in_power": 129,
+    "spent": {
+     "ore": 9,
+     "credits": 19,
+     "qic": 0,
+     "knowledge": 9
+    },
+    "spent_in_power": 82,
+    "charges_to_r4": 48.3,
+    "charges_gained": 59.9,
+    "left": {
+     "ore": 9,
+     "credits": 5,
+     "qic": 0,
+     "knowledge": 7,
+     "power": {
+      "bowl1": 2,
+      "bowl2": 4,
+      "bowl3": 0,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 8,
+    "federations": 1,
+    "first_federation": {
+     "round": 3,
+     "buildings": 3,
+     "mines": 0,
+     "satellites": 4
+    },
+    "vp": 18,
+    "end_round": 5,
+    "decisions": 83,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "PowerAction 3",
+     "TechTileSpecialAction",
+     "Upgrade TradingStation 6,-1",
+     "TwilightFreeResearchLab 7,-3",
+     "FormFederation",
+     "Upgrade ResearchLab 6,-1",
+     "ResearchAdvance",
+     "ExploreSpaceship",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 3,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "PowerAction 3",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "TechTileSpecialAction",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": true,
+      "won": false,
+      "rescan": false,
+      "move": "Upgrade TradingStation 6,-1",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "TwilightFreeResearchLab 7,-3",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ]
+   },
+   {
+    "game": "162",
+    "row": 116,
+    "round": 3,
+    "faction": "Xenos",
+    "arm": "wide",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 16,
+     "credits": 12,
+     "qic": 0,
+     "knowledge": 12,
+     "charged": 21
+    },
+    "received_in_power": 129,
+    "spent": {
+     "ore": 9,
+     "credits": 19,
+     "qic": 0,
+     "knowledge": 9
+    },
+    "spent_in_power": 82,
+    "charges_to_r4": 48.3,
+    "charges_gained": 59.9,
+    "left": {
+     "ore": 9,
+     "credits": 5,
+     "qic": 0,
+     "knowledge": 7,
+     "power": {
+      "bowl1": 2,
+      "bowl2": 4,
+      "bowl3": 0,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 8,
+    "federations": 1,
+    "first_federation": {
+     "round": 3,
+     "buildings": 3,
+     "mines": 0,
+     "satellites": 4
+    },
+    "vp": 18,
+    "end_round": 5,
+    "decisions": 83,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "PowerAction 3",
+     "TechTileSpecialAction",
+     "Upgrade TradingStation 6,-1",
+     "TwilightFreeResearchLab 7,-3",
+     "FormFederation",
+     "Upgrade ResearchLab 6,-1",
+     "ResearchAdvance",
+     "ExploreSpaceship",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 3,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "PowerAction 3",
+      "steps": null,
+      "differs": true
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "TechTileSpecialAction",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": true,
+      "won": false,
+      "rescan": false,
+      "move": "Upgrade TradingStation 6,-1",
+      "steps": null,
+      "differs": false
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "TwilightFreeResearchLab 7,-3",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ]
+   },
+   {
+    "game": "163",
+    "row": 66,
+    "round": 2,
+    "faction": "Nevlas",
+    "arm": "narrow",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 18,
+     "credits": 24,
+     "qic": 4,
+     "knowledge": 20,
+     "charged": 39
+    },
+    "received_in_power": 213,
+    "spent": {
+     "ore": 15,
+     "credits": 27,
+     "qic": 2,
+     "knowledge": 22
+    },
+    "spent_in_power": 168,
+    "charges_to_r4": 95.8,
+    "charges_gained": 155.2,
+    "left": {
+     "ore": 7,
+     "credits": 13,
+     "qic": 2,
+     "knowledge": 3,
+     "power": {
+      "bowl1": 0,
+      "bowl2": 0,
+      "bowl3": 6,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 6,
+    "federations": 1,
+    "first_federation": {
+     "round": 2,
+     "buildings": 3,
+     "mines": 0,
+     "satellites": 2
+    },
+    "vp": 19,
+    "end_round": 5,
+    "decisions": 114,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "RebellionFreeTradingStation -12,4",
+     "Upgrade TradingStation -11,3",
+     "FormFederation",
+     "TechTileSpecialAction",
+     "PowerAction 3",
+     "QicToOre",
+     "Upgrade ResearchLab -12,4",
+     "ResearchAdvance",
+     "ExploreSpaceship",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": null,
+      "move": "RebellionFreeTradingStation -12,4",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": true,
+      "won": true,
+      "rescan": true,
+      "move": "Upgrade TradingStation -11,3",
+      "steps": [
+       "station@-11,3",
+       "declare"
+      ]
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": null,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ]
+   },
+   {
+    "game": "163",
+    "row": 66,
+    "round": 2,
+    "faction": "Nevlas",
+    "arm": "wide",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 13,
+     "credits": 23,
+     "qic": 3,
+     "knowledge": 17,
+     "charged": 42
+    },
+    "received_in_power": 184,
+    "spent": {
+     "ore": 16,
+     "credits": 21,
+     "qic": 3,
+     "knowledge": 18
+    },
+    "spent_in_power": 153,
+    "charges_to_r4": 93.9,
+    "charges_gained": 135.2,
+    "left": {
+     "ore": 3,
+     "credits": 17,
+     "qic": 0,
+     "knowledge": 7,
+     "power": {
+      "bowl1": 2,
+      "bowl2": 1,
+      "bowl3": 6,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 4,
+    "federations": 1,
+    "first_federation": {
+     "round": 3,
+     "buildings": 3,
+     "mines": 0,
+     "satellites": 2
+    },
+    "vp": 15,
+    "end_round": 5,
+    "decisions": 112,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "RebellionFreeTradingStation -12,4",
+     "RebellionCreditsAndQic",
+     "QicToOre",
+     "Upgrade ResearchLab -12,4",
+     "TechTileSpecialAction",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "RebellionFreeTradingStation -12,4",
+      "steps": null,
+      "differs": true
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "RebellionCreditsAndQic",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "QicToOre",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "Upgrade ResearchLab -12,4",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "TechTileSpecialAction",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": null,
+      "move": "Pass",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "PowerAction 3",
+      "steps": null,
+      "differs": false
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "PowerToQic",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "RebellionGainTechTile",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "Upgrade TradingStation -11,3",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ]
+   },
+   {
+    "game": "163",
+    "row": 67,
+    "round": 2,
+    "faction": "BalTaks",
+    "arm": "narrow",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 16,
+     "credits": 30,
+     "qic": 6,
+     "knowledge": 20,
+     "charged": 14
+    },
+    "received_in_power": 196,
+    "spent": {
+     "ore": 15,
+     "credits": 25,
+     "qic": 9,
+     "knowledge": 16
+    },
+    "spent_in_power": 170,
+    "charges_to_r4": 73.2,
+    "charges_gained": 102.8,
+    "left": {
+     "ore": 6,
+     "credits": 13,
+     "qic": 0,
+     "knowledge": 6,
+     "power": {
+      "bowl1": 0,
+      "bowl2": 4,
+      "bowl3": 2,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 7,
+    "federations": 1,
+    "first_federation": {
+     "round": 2,
+     "buildings": 4,
+     "mines": 2,
+     "satellites": 3
+    },
+    "vp": 22,
+    "end_round": 5,
+    "decisions": 113,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "Upgrade TradingStation -6,1",
+     "PowerAction 5",
+     "GaiaFormation -8,1",
+     "ResearchAdvance",
+     "RoundBoosterTerraformBuild -4,0",
+     "FormFederation",
+     "ExploreSpaceship",
+     "AcademyQicAction",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": null,
+      "move": "Upgrade TradingStation -6,1",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "PowerAction 5",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "GaiaFormation -8,1",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "ResearchAdvance",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "RoundBoosterTerraformBuild -4,0",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ]
+   },
+   {
+    "game": "163",
+    "row": 67,
+    "round": 2,
+    "faction": "BalTaks",
+    "arm": "wide",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 16,
+     "credits": 30,
+     "qic": 6,
+     "knowledge": 20,
+     "charged": 14
+    },
+    "received_in_power": 196,
+    "spent": {
+     "ore": 15,
+     "credits": 25,
+     "qic": 9,
+     "knowledge": 16
+    },
+    "spent_in_power": 170,
+    "charges_to_r4": 73.2,
+    "charges_gained": 102.8,
+    "left": {
+     "ore": 6,
+     "credits": 13,
+     "qic": 0,
+     "knowledge": 6,
+     "power": {
+      "bowl1": 0,
+      "bowl2": 4,
+      "bowl3": 2,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 7,
+    "federations": 1,
+    "first_federation": {
+     "round": 2,
+     "buildings": 4,
+     "mines": 2,
+     "satellites": 3
+    },
+    "vp": 22,
+    "end_round": 5,
+    "decisions": 113,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "Upgrade TradingStation -6,1",
+     "PowerAction 5",
+     "GaiaFormation -8,1",
+     "ResearchAdvance",
+     "RoundBoosterTerraformBuild -4,0",
+     "FormFederation",
+     "ExploreSpaceship",
+     "AcademyQicAction",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "Upgrade TradingStation -6,1",
+      "steps": null,
+      "differs": true
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "PowerAction 5",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "GaiaFormation -8,1",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "ResearchAdvance",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "RoundBoosterTerraformBuild -4,0",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ]
+   },
+   {
+    "game": "163",
+    "row": 114,
+    "round": 3,
+    "faction": "Xenos",
+    "arm": "narrow",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 14,
+     "credits": 14,
+     "qic": 0,
+     "knowledge": 7,
+     "charged": 6
+    },
+    "received_in_power": 90,
+    "spent": {
+     "ore": 8,
+     "credits": 8,
+     "qic": 2,
+     "knowledge": 9
+    },
+    "spent_in_power": 76,
+    "charges_to_r4": 20.3,
+    "charges_gained": 26.8,
+    "left": {
+     "ore": 8,
+     "credits": 7,
+     "qic": 0,
+     "knowledge": 4,
+     "power": {
+      "bowl1": 1,
+      "bowl2": 4,
+      "bowl3": 0,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 10,
+    "federations": 1,
+    "first_federation": {
+     "round": 3,
+     "buildings": 5,
+     "mines": 3,
+     "satellites": 5
+    },
+    "vp": 14,
+    "end_round": 5,
+    "decisions": 61,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "PowerAction 4",
+     "TwilightRangeBuild 7,-3",
+     "Build 1,3",
+     "FormFederation",
+     "Build 6,-1",
+     "ResearchAdvance",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": null,
+      "move": "PowerAction 4",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": true,
+      "won": false,
+      "rescan": true,
+      "move": "TwilightRangeBuild 7,-3",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": true,
+      "won": false,
+      "rescan": true,
+      "move": "Build 1,3",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ]
+   },
+   {
+    "game": "163",
+    "row": 114,
+    "round": 3,
+    "faction": "Xenos",
+    "arm": "wide",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 14,
+     "credits": 14,
+     "qic": 0,
+     "knowledge": 7,
+     "charged": 6
+    },
+    "received_in_power": 90,
+    "spent": {
+     "ore": 8,
+     "credits": 8,
+     "qic": 2,
+     "knowledge": 9
+    },
+    "spent_in_power": 76,
+    "charges_to_r4": 20.3,
+    "charges_gained": 26.8,
+    "left": {
+     "ore": 8,
+     "credits": 7,
+     "qic": 0,
+     "knowledge": 4,
+     "power": {
+      "bowl1": 1,
+      "bowl2": 4,
+      "bowl3": 0,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 10,
+    "federations": 1,
+    "first_federation": {
+     "round": 3,
+     "buildings": 5,
+     "mines": 3,
+     "satellites": 5
+    },
+    "vp": 14,
+    "end_round": 5,
+    "decisions": 61,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "PowerAction 4",
+     "TwilightRangeBuild 7,-3",
+     "Build 1,3",
+     "FormFederation",
+     "Build 6,-1",
+     "ResearchAdvance",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 3,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "PowerAction 4",
+      "steps": null,
+      "differs": true
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "TwilightRangeBuild 7,-3",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": true,
+      "won": false,
+      "rescan": true,
+      "move": "Build 1,3",
+      "steps": null,
+      "differs": false
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ]
+   }
+  ]
+ }
+}
