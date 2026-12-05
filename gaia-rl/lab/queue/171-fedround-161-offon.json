@@ -1,0 +1,19 @@
+{
+ "kind": "command",
+ "note": "161 라인업 판을 fed_round_keep 끔 · 켬 교사로 한 판씩(관찰; E597 (ㄱ), 코덱스 이상 없음 진행). 170은 163 판에서 첫 연방 큐가 1걸음뿐이라 끔/켬이 갈릴 자리가 없었다(320/320 같은 수) → 169r이 끔/켬 갈림을 본 161 라인업(e362-20388 Bescods/Itars/BalTaks/Xenos)에서 다시. off = `…_qicore` cap60-p2, on = `…_qicore-fedround` cap60-p2, 두 교사 차이는 fed_round_keep 하나(4좌석 같은 교사). 맵 · 시드 · 종족 · 예산(비교 4, 60초, 2프로세스) · 엔진 사본 같음, off 먼저 on 다음, 결과 runs/lab-171-fedround-161-offon/{off,on}(metrics = on). 엔진 사본 runs/lab-171-fedround-161-offon-engine, 재생 분석은 그 폴더를 sys.path 맨 앞에. 판정 없음(한 판씩, 잡음과 분리 못 함). 볼 것(정리 턴): ① 건강 둘 다(complete, 오류 · 타임아웃 · 폴백 0, 60초 초과 수, 시간) ② off 대 on 첫 갈림 결정(step · 라운드 · 좌석, chosen/digest 대조) — 갈림이 없으면 활성 0으로 읽음 ③ fed-queue가 이긴 결정 수 · 각 큐의 남은 걸음 수(on에서 라운드 큐가 이어 둔 것) ④ 좌석별 첫 연방 라운드 · 연방 수 · ≥3 좌석 ⑤ 1–3R 충전(charge_rounds.py) 좌석별 off · on. 최종 VP는 참고. 예상 ≈1–1.5시간(빌드 포함), 제한 4시간.",
+ "run": [
+  "bash",
+  "-c",
+  "set -e; /home/sohegi/.cargo/bin/cargo build --release --features python --config \"env.PYO3_PYTHON='$0'\"; \"$0\" tools/engine_copy.py runs/lab-171-fedround-161-offon-engine; for arm in off on; do if [ $arm = off ]; then spec=\"$1\"; else spec=\"$2\"; fi; env GAIA_ENGINE_FIXES_2=1 GAIA_ENGINE_COPY=\"$PWD/runs/lab-171-fedround-161-offon-engine\" PYTHONPATH=\"$PWD/runs/lab-171-fedround-161-offon-engine:baseline-teacher-20260917:tools\" \"$0\" tools/teacher_ab.py run --teacher-a \"$spec\" --teacher-b \"$spec\" --games 1 --seeds \"$3\" --comparisons 4 --jobs \"$4\" --fast-copy --single --output runs/lab-171-fedround-161-offon/$arm; done",
+  "{python}",
+  "tools/teacher-a-search4-h1-all-tier-openingneeds-creditpaths-fednext-passalt-tsonward-labtwo-tsspare-pilab-fedpower-fedqueue-roundqueue-bigfirst-order-idlecredit-keeptoken-nevlastracks-qicore-cap60-p2.json",
+  "tools/teacher-a-search4-h1-all-tier-openingneeds-creditpaths-fednext-passalt-tsonward-labtwo-tsspare-pilab-fedpower-fedqueue-roundqueue-bigfirst-order-idlecredit-keeptoken-nevlastracks-qicore-fedround-cap60-p2.json",
+  "e362-20388@factions=Bescods,Itars,BalTaks,Xenos",
+  "{jobs}"
+ ],
+ "metrics": "runs/lab-171-fedround-161-offon/on/results.json",
+ "seeds": [
+  "e362-20388@factions=Bescods,Itars,BalTaks,Xenos"
+ ],
+ "timeout_hours": 4
+}
