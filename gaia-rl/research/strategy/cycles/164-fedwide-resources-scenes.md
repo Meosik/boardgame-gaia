@@ -73,4 +73,4 @@ No code or deployment change. The lab queue is empty; the theory phase stays.
 - (ㄷ) Back to what brings resources directly: `fill_short` as narrowed in E570 — when ore or credits are short and the power action that pays
   them is already open, give it one comparison; not forced, no burning, no new threshold, off by default. One bot turn, no game.
 
-Bot recommendation: (ㄱ) and (ㄷ). **정정(사용자 「넓은 큐를 왜 끄자고 하지? 판단할때 도움되라고 하는건데?」)**: 164는 넓은 큐를 **강제로** 두었고, 스위치를 켜면 큐는 비교 1개(`fed_queue_slot`, 좁은 큐 자리)를 받고 롤아웃이 고름 → 164로는 켤지 끌지 못 정함, (ㄱ) 「꺼 둠」 추천 철회. 켰을 때의 대가 = 좁은 큐 비교가 빠지고 계산이 한 번에 최대 5.6초(E578). 다음 후보: 같은 10장면을 「교사 + 좁은 큐」와 「교사 + 넓은 큐(켬)」로 5R까지 두고, 탐색이 넓은 큐를 고른 횟수와 받은 자원을 셈(lab 약 1시간, 관찰) — 사용자 답 대기.
+Bot recommendation: (ㄱ) and (ㄷ). **정정(사용자 「넓은 큐를 왜 끄자고 하지? 판단할때 도움되라고 하는건데?」)**: 164는 넓은 큐를 **강제로** 두었고, 스위치를 켜면 큐는 비교 1개(`fed_queue_slot`, 좁은 큐 자리)를 받고 롤아웃이 고름 → 164로는 켤지 끌지 못 정함, (ㄱ) 「꺼 둠」 추천 철회. 켰을 때의 대가 = 좁은 큐 비교가 빠지고 계산이 한 번에 최대 5.6초(E578). 다음 후보: 같은 10장면을 「교사 + 좁은 큐」와 「교사 + 넓은 큐(켬)」로 5R까지 두고, 탐색이 넓은 큐를 고른 횟수를 셈(lab 약 1시간, 관찰; 토론 1/1 코덱스 지적 수용: 받은 자원은 지금 스크립트가 수마다 순증가만 세므로 이 실험의 판단 근거로 쓰지 않음, 실제 지급량을 따로 재려면 스크립트 수정이 먼저) — 사용자 답 대기.
