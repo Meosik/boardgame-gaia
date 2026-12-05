@@ -1,0 +1,6217 @@
+{
+ "name": "167-fedwide-search-picks-repeat",
+ "kind": "command",
+ "status": "done",
+ "note": "사용자(2026-12-05 「돌려」, E585 토론 1/1 코덱스 지적 ② 잡음 기준; HANDOFF E586): 165와 똑같은 설정(fed_round_keep 꺼짐, narrow · wide 두 팔, 장면 10곳, …_qicore, 비교 4, 60초, 5R 시작까지)을 한 번 더 = 잡음 기준. 166 다음. 읽는 법: 165 대 167 = 같은 설정 반복의 차이(60초 예산 · 병렬 흔들림), 166 대 167(둘 다 seat_moves 기록) = fed_round_keep + 잡음. 팔마다 장면별로 seat_moves의 첫 갈림 결정 · 라운드 · 첫 연방 선언 앞/뒤, 갈린 장면 수를 셈. 단 165가 seat_moves 없이 돌았으면(토론 1/1 코덱스 지적 수용) 두 비교(165 대 167, 166 대 167) 모두 세 실행에 공통인 기록 · 구간(queue_turns, moves_of_the_round, first_federation)으로만 셈 — 166 대 167의 seat_moves 전체 비교는 따로 관찰로 적고 잡음과 견주지 않음. 같은 기록으로 센 166 대 167의 갈린 장면 수가 167 대 165의 그것보다 뚜렷이 크지 않으면 fed_round_keep 효과는 「잡음과 구분 안 됨」. 반복 한 번이라 잡음 크기도 대략일 뿐 — 관찰, 채택 판정 아님. 함께: charges_to_r4, 첫 연방 라운드 · 건물 · 광산 · 위성, 연방 수, 60초 초과. 받은 자원은 근거로 안 씀(E580 토론). 예상 1–1.5시간, 제한 6시간.",
+ "host": "agentmaco",
+ "commit": "c1461f3b",
+ "started_at": "2026-12-05T17:05:46+09:00",
+ "finished_at": "2026-12-05T18:03:47+09:00",
+ "command": [
+  "/home/sohegi/projects/gaia-lab/gaia-rl/.venv/bin/python",
+  "lab/scratch_fedwide_play.py",
+  "--free",
+  "--jobs",
+  "4",
+  "--out",
+  "runs/lab-167-fedwide-search-picks-repeat/metrics.json"
+ ],
+ "exit_code": 0,
+ "metrics": {
+  "errors": 0,
+  "rows": [
+   {
+    "game": "161",
+    "row": 82,
+    "round": 2,
+    "faction": "Bescods",
+    "arm": "narrow",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 22,
+     "credits": 11,
+     "qic": 7,
+     "knowledge": 9,
+     "charged": 20
+    },
+    "received_in_power": 161,
+    "spent": {
+     "ore": 20,
+     "credits": 19,
+     "qic": 4,
+     "knowledge": 8
+    },
+    "spent_in_power": 127,
+    "charges_to_r4": 100.1,
+    "charges_gained": 133.9,
+    "left": {
+     "ore": 9,
+     "credits": 5,
+     "qic": 2,
+     "knowledge": 4,
+     "power": {
+      "bowl1": 0,
+      "bowl2": 4,
+      "bowl3": 3,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 10,
+    "federations": 2,
+    "first_federation": {
+     "round": 2,
+     "buildings": 4,
+     "mines": 4,
+     "satellites": 3,
+     "decision": 94
+    },
+    "vp": 29,
+    "end_round": 5,
+    "decisions": 116,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "Upgrade PlanetaryInstitute -10,1",
+     "Build -5,-4",
+     "FormFederation",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "Upgrade PlanetaryInstitute -10,1",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "Build -5,-4",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ],
+    "seat_moves": [
+     {
+      "round": 2,
+      "decision": 82,
+      "move": "Upgrade PlanetaryInstitute -10,1",
+      "queue_before": 0,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 88,
+      "move": "Build -5,-4",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 94,
+      "move": "FormFederation",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 99,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 106,
+      "move": "Build -6,0",
+      "queue_before": 0,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 113,
+      "move": "BescodsLowestResearchAdvance",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 119,
+      "move": "EclipseResearchBoost",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 124,
+      "move": "Build -7,-3",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 128,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 155,
+      "move": "BescodsLowestResearchAdvance",
+      "queue_before": 0,
+      "queue_after": 8,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 161,
+      "move": "Build -8,-1",
+      "queue_before": 8,
+      "queue_after": 7,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 166,
+      "move": "Upgrade TradingStation -6,0",
+      "queue_before": 7,
+      "queue_after": 6,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 171,
+      "move": "EclipseResearchBoost",
+      "queue_before": 6,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 177,
+      "move": "PowerToCredit",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 178,
+      "move": "ResearchAdvance",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 182,
+      "move": "QicToOre",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 183,
+      "move": "Build -4,-5",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 189,
+      "move": "FormFederation",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 194,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     }
+    ]
+   },
+   {
+    "game": "161",
+    "row": 82,
+    "round": 2,
+    "faction": "Bescods",
+    "arm": "wide",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 24,
+     "credits": 11,
+     "qic": 6,
+     "knowledge": 7,
+     "charged": 25
+    },
+    "received_in_power": 160,
+    "spent": {
+     "ore": 20,
+     "credits": 19,
+     "qic": 6,
+     "knowledge": 4
+    },
+    "spent_in_power": 119,
+    "charges_to_r4": 98.1,
+    "charges_gained": 120.2,
+    "left": {
+     "ore": 8,
+     "credits": 5,
+     "qic": 1,
+     "knowledge": 6,
+     "power": {
+      "bowl1": 0,
+      "bowl2": 5,
+      "bowl3": 2,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 10,
+    "federations": 2,
+    "first_federation": {
+     "round": 2,
+     "buildings": 4,
+     "mines": 4,
+     "satellites": 3,
+     "decision": 94
+    },
+    "vp": 24,
+    "end_round": 5,
+    "decisions": 122,
+    "over_60s": 1,
+    "moves_of_the_round": [
+     "Build -5,-4",
+     "Upgrade PlanetaryInstitute -10,1",
+     "FormFederation",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "Build -5,-4",
+      "steps": null,
+      "differs": true
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "Upgrade PlanetaryInstitute -10,1",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ],
+    "seat_moves": [
+     {
+      "round": 2,
+      "decision": 82,
+      "move": "Build -5,-4",
+      "queue_before": 0,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 86,
+      "move": "Upgrade PlanetaryInstitute -10,1",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 94,
+      "move": "FormFederation",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 99,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 106,
+      "move": "Build -6,0",
+      "queue_before": 0,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 113,
+      "move": "BescodsLowestResearchAdvance",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 119,
+      "move": "EclipseResearchBoost",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 124,
+      "move": "Build -7,-3",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 128,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 158,
+      "move": "Upgrade TradingStation -6,0",
+      "queue_before": 0,
+      "queue_after": 8,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 166,
+      "move": "PowerAction 3",
+      "queue_before": 8,
+      "queue_after": 7,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 170,
+      "move": "EclipseResearchBoost",
+      "queue_before": 7,
+      "queue_after": 6,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 174,
+      "move": "BescodsLowestResearchAdvance",
+      "queue_before": 6,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 179,
+      "move": "Build -8,-1",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 185,
+      "move": "FormFederation",
+      "queue_before": 0,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 194,
+      "move": "ExploreSpaceship",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 197,
+      "move": "OreToCredit",
+      "queue_before": 0,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 198,
+      "move": "PowerToCredit",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 199,
+      "move": "Build -4,-5",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 201,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     }
+    ]
+   },
+   {
+    "game": "161",
+    "row": 90,
+    "round": 2,
+    "faction": "BalTaks",
+    "arm": "narrow",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 15,
+     "credits": 34,
+     "qic": 9,
+     "knowledge": 18,
+     "charged": 18
+    },
+    "received_in_power": 205,
+    "spent": {
+     "ore": 12,
+     "credits": 17,
+     "qic": 12,
+     "knowledge": 14
+    },
+    "spent_in_power": 157,
+    "charges_to_r4": 119.4,
+    "charges_gained": 157.0,
+    "left": {
+     "ore": 7,
+     "credits": 28,
+     "qic": 4,
+     "knowledge": 6,
+     "power": {
+      "bowl1": 0,
+      "bowl2": 7,
+      "bowl3": 1,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 6,
+    "federations": 1,
+    "first_federation": {
+     "round": 2,
+     "buildings": 4,
+     "mines": 2,
+     "satellites": 3,
+     "decision": 108
+    },
+    "vp": 23,
+    "end_round": 5,
+    "decisions": 109,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "Build -5,-2",
+     "GaiaformerToQic",
+     "RebellionGainTechTile",
+     "RebellionFreeTradingStation -6,1",
+     "FormFederation",
+     "AcademyQicAction",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": null,
+      "move": "Build -5,-2",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "GaiaformerToQic",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "RebellionGainTechTile",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": true,
+      "won": false,
+      "rescan": true,
+      "move": "RebellionFreeTradingStation -6,1",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ],
+    "seat_moves": [
+     {
+      "round": 2,
+      "decision": 90,
+      "move": "Build -5,-2",
+      "queue_before": 0,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 96,
+      "move": "GaiaformerToQic",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 97,
+      "move": "RebellionGainTechTile",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 102,
+      "move": "RebellionFreeTradingStation -6,1",
+      "queue_before": 0,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 108,
+      "move": "FormFederation",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 111,
+      "move": "AcademyQicAction",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 113,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 119,
+      "move": "Upgrade ResearchLab -6,1",
+      "queue_before": 0,
+      "queue_after": 12,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 125,
+      "move": "ResearchAdvance",
+      "queue_before": 12,
+      "queue_after": 11,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 129,
+      "move": "PowerAction 5",
+      "queue_before": 11,
+      "queue_after": 10,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 134,
+      "move": "GaiaformerToQic",
+      "queue_before": 10,
+      "queue_after": 9,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 135,
+      "move": "RebellionGainTechTile",
+      "queue_before": 9,
+      "queue_after": 8,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 139,
+      "move": "ResearchAdvance",
+      "queue_before": 8,
+      "queue_after": 7,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 142,
+      "move": "AcademyQicAction",
+      "queue_before": 7,
+      "queue_after": 6,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 145,
+      "move": "GaiaformerToQic",
+      "queue_before": 6,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 146,
+      "move": "GaiaformerToQic",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 147,
+      "move": "QicToOre",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 148,
+      "move": "Upgrade {'Academy': 'Science'} -6,1",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 153,
+      "move": "ExploreSpaceship",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 155,
+      "move": "PowerAction 7",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 157,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 162,
+      "move": "RebellionCreditsAndQic",
+      "queue_before": 0,
+      "queue_after": 6,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 167,
+      "move": "ResearchAdvance",
+      "queue_before": 6,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 174,
+      "move": "GaiaformerToQic",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 175,
+      "move": "RebellionGainTechTile",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 181,
+      "move": "AcademyQicAction",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 187,
+      "move": "GaiaformerToQic",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 188,
+      "move": "GaiaformerToQic",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 189,
+      "move": "RoundBoosterTerraformBuild 2,-2",
+      "queue_before": 0,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 193,
+      "move": "Build 1,-2",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 197,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     }
+    ]
+   },
+   {
+    "game": "161",
+    "row": 90,
+    "round": 2,
+    "faction": "BalTaks",
+    "arm": "wide",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 16,
+     "credits": 23,
+     "qic": 6,
+     "knowledge": 21,
+     "charged": 18
+    },
+    "received_in_power": 197,
+    "spent": {
+     "ore": 13,
+     "credits": 21,
+     "qic": 12,
+     "knowledge": 16
+    },
+    "spent_in_power": 172,
+    "charges_to_r4": 84.8,
+    "charges_gained": 136.0,
+    "left": {
+     "ore": 7,
+     "credits": 13,
+     "qic": 0,
+     "knowledge": 7,
+     "power": {
+      "bowl1": 1,
+      "bowl2": 7,
+      "bowl3": 0,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 7,
+    "federations": 1,
+    "first_federation": {
+     "round": 3,
+     "buildings": 3,
+     "mines": 0,
+     "satellites": 1,
+     "decision": 125
+    },
+    "vp": 30,
+    "end_round": 5,
+    "decisions": 109,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "RebellionGainTechTile",
+     "AcademyQicAction",
+     "GaiaformerToQic",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "RebellionGainTechTile",
+      "steps": null,
+      "differs": true
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "AcademyQicAction",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": true,
+      "won": false,
+      "rescan": true,
+      "move": "GaiaformerToQic",
+      "steps": null,
+      "differs": true
+     },
+     {
+      "round": 2,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "Pass",
+      "steps": null,
+      "differs": true
+     },
+     {
+      "round": 3,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "RebellionFreeTradingStation -6,1",
+      "steps": null,
+      "differs": false
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "RoundBoosterTerraformBuild -4,0",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "Upgrade TradingStation -8,1",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ],
+    "seat_moves": [
+     {
+      "round": 2,
+      "decision": 90,
+      "move": "RebellionGainTechTile",
+      "queue_before": 0,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 95,
+      "move": "AcademyQicAction",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 100,
+      "move": "GaiaformerToQic",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 101,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 108,
+      "move": "RebellionFreeTradingStation -6,1",
+      "queue_before": 0,
+      "queue_after": 12,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 114,
+      "move": "RoundBoosterTerraformBuild -4,0",
+      "queue_before": 12,
+      "queue_after": 11,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 120,
+      "move": "Upgrade TradingStation -8,1",
+      "queue_before": 11,
+      "queue_after": 10,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 125,
+      "move": "FormFederation",
+      "queue_before": 10,
+      "queue_after": 9,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 129,
+      "move": "GaiaformerToQic",
+      "queue_before": 0,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 130,
+      "move": "RebellionGainTechTile",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 134,
+      "move": "ResearchAdvance",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 137,
+      "move": "Upgrade ResearchLab -6,1",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 142,
+      "move": "QicToOre",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 143,
+      "move": "Upgrade ResearchLab -8,1",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 150,
+      "move": "QicToOre",
+      "queue_before": 0,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 151,
+      "move": "Build -5,-2",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 153,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 160,
+      "move": "ResearchAdvance",
+      "queue_before": 0,
+      "queue_after": 8,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 165,
+      "move": "PowerAction 2 -1,0",
+      "queue_before": 8,
+      "queue_after": 7,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 170,
+      "move": "PowerAction 6 1,1",
+      "queue_before": 7,
+      "queue_after": 6,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 177,
+      "move": "GaiaformerToQic",
+      "queue_before": 6,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 178,
+      "move": "GaiaformerToQic",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 179,
+      "move": "RebellionGainTechTile",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 184,
+      "move": "AcademyQicAction",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 190,
+      "move": "ResearchAdvance",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 194,
+      "move": "ResearchAdvance",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 197,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     }
+    ]
+   },
+   {
+    "game": "161",
+    "row": 97,
+    "round": 2,
+    "faction": "Xenos",
+    "arm": "narrow",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 20,
+     "credits": 34,
+     "qic": 1,
+     "knowledge": 11,
+     "charged": 28
+    },
+    "received_in_power": 170,
+    "spent": {
+     "ore": 12,
+     "credits": 27,
+     "qic": 2,
+     "knowledge": 8
+    },
+    "spent_in_power": 103,
+    "charges_to_r4": 60.0,
+    "charges_gained": 84.5,
+    "left": {
+     "ore": 8,
+     "credits": 10,
+     "qic": 0,
+     "knowledge": 4,
+     "power": {
+      "bowl1": 2,
+      "bowl2": 3,
+      "bowl3": 0,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 11,
+    "federations": 1,
+    "first_federation": {
+     "round": 2,
+     "buildings": 4,
+     "mines": 1,
+     "satellites": 6,
+     "decision": 112
+    },
+    "vp": 19,
+    "end_round": 5,
+    "decisions": 103,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "PowerAction 3",
+     "Upgrade TradingStation -10,8",
+     "FormFederation",
+     "ExploreSpaceship",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": null,
+      "move": "PowerAction 3",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "Upgrade TradingStation -10,8",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ],
+    "seat_moves": [
+     {
+      "round": 2,
+      "decision": 97,
+      "move": "PowerAction 3",
+      "queue_before": 0,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 103,
+      "move": "Upgrade TradingStation -10,8",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 112,
+      "move": "FormFederation",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 116,
+      "move": "ExploreSpaceship",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 118,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 124,
+      "move": "TechTileSpecialAction",
+      "queue_before": 0,
+      "queue_after": 6,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 131,
+      "move": "PowerAction 7",
+      "queue_before": 6,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 137,
+      "move": "Upgrade ResearchLab -5,2",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 144,
+      "move": "EclipseAsteroidMine 7,-5",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 148,
+      "move": "ResearchAdvance",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 151,
+      "move": "Build 6,-1",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 157,
+      "move": "PowerAction 4",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 160,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 165,
+      "move": "TechTileSpecialAction",
+      "queue_before": 0,
+      "queue_after": 6,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 170,
+      "move": "SpaceshipCreditTerraform 6,-6",
+      "queue_before": 6,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 174,
+      "move": "ResearchAdvance",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 178,
+      "move": "Build 4,0",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 184,
+      "move": "PowerAction 3",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 187,
+      "move": "Build 3,-3",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 191,
+      "move": "Build 1,1",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 194,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     }
+    ]
+   },
+   {
+    "game": "161",
+    "row": 97,
+    "round": 2,
+    "faction": "Xenos",
+    "arm": "wide",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 20,
+     "credits": 34,
+     "qic": 1,
+     "knowledge": 11,
+     "charged": 28
+    },
+    "received_in_power": 170,
+    "spent": {
+     "ore": 12,
+     "credits": 27,
+     "qic": 2,
+     "knowledge": 8
+    },
+    "spent_in_power": 103,
+    "charges_to_r4": 60.0,
+    "charges_gained": 84.5,
+    "left": {
+     "ore": 8,
+     "credits": 10,
+     "qic": 0,
+     "knowledge": 4,
+     "power": {
+      "bowl1": 2,
+      "bowl2": 3,
+      "bowl3": 0,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 11,
+    "federations": 1,
+    "first_federation": {
+     "round": 2,
+     "buildings": 4,
+     "mines": 1,
+     "satellites": 6,
+     "decision": 112
+    },
+    "vp": 19,
+    "end_round": 5,
+    "decisions": 103,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "PowerAction 3",
+     "Upgrade TradingStation -10,8",
+     "FormFederation",
+     "ExploreSpaceship",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": true,
+      "won": true,
+      "rescan": null,
+      "move": "PowerAction 3",
+      "steps": [
+       "power@3",
+       "station@-10,8",
+       "declare"
+      ],
+      "differs": true
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": null,
+      "move": "Upgrade TradingStation -10,8",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": null,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ],
+    "seat_moves": [
+     {
+      "round": 2,
+      "decision": 97,
+      "move": "PowerAction 3",
+      "queue_before": 0,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 103,
+      "move": "Upgrade TradingStation -10,8",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 112,
+      "move": "FormFederation",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 116,
+      "move": "ExploreSpaceship",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 118,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 124,
+      "move": "TechTileSpecialAction",
+      "queue_before": 0,
+      "queue_after": 6,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 131,
+      "move": "PowerAction 7",
+      "queue_before": 6,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 137,
+      "move": "Upgrade ResearchLab -5,2",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 144,
+      "move": "EclipseAsteroidMine 7,-5",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 148,
+      "move": "ResearchAdvance",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 151,
+      "move": "Build 6,-1",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 157,
+      "move": "PowerAction 4",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 160,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 165,
+      "move": "TechTileSpecialAction",
+      "queue_before": 0,
+      "queue_after": 6,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 170,
+      "move": "SpaceshipCreditTerraform 6,-6",
+      "queue_before": 6,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 174,
+      "move": "ResearchAdvance",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 178,
+      "move": "Build 4,0",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 184,
+      "move": "PowerAction 3",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 187,
+      "move": "Build 3,-3",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 191,
+      "move": "Build 1,1",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 194,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     }
+    ]
+   },
+   {
+    "game": "162",
+    "row": 70,
+    "round": 2,
+    "faction": "Nevlas",
+    "arm": "narrow",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 17,
+     "credits": 17,
+     "qic": 2,
+     "knowledge": 11,
+     "charged": 22
+    },
+    "received_in_power": 142,
+    "spent": {
+     "ore": 14,
+     "credits": 17,
+     "qic": 2,
+     "knowledge": 12
+    },
+    "spent_in_power": 115,
+    "charges_to_r4": 77.4,
+    "charges_gained": 84.2,
+    "left": {
+     "ore": 8,
+     "credits": 12,
+     "qic": 0,
+     "knowledge": 4,
+     "power": {
+      "bowl1": 0,
+      "bowl2": 0,
+      "bowl3": 3,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 8,
+    "federations": 1,
+    "first_federation": {
+     "round": 2,
+     "buildings": 5,
+     "mines": 3,
+     "satellites": 4,
+     "decision": 79
+    },
+    "vp": 37,
+    "end_round": 5,
+    "decisions": 134,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "Upgrade TradingStation -7,0",
+     "FormFederation",
+     "Upgrade ResearchLab -7,0",
+     "PowerToGaiaKnowledge",
+     "ResearchAdvance",
+     "TechTileSpecialAction",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": true,
+      "won": true,
+      "rescan": null,
+      "move": "Upgrade TradingStation -7,0",
+      "steps": [
+       "station@-7,0",
+       "declare"
+      ]
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": null,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ],
+    "seat_moves": [
+     {
+      "round": 2,
+      "decision": 70,
+      "move": "Upgrade TradingStation -7,0",
+      "queue_before": 0,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 79,
+      "move": "FormFederation",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 83,
+      "move": "Upgrade ResearchLab -7,0",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 90,
+      "move": "PowerToGaiaKnowledge",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 91,
+      "move": "ResearchAdvance",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 96,
+      "move": "TechTileSpecialAction",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 100,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 116,
+      "move": "PowerToGaiaKnowledge",
+      "queue_before": 0,
+      "queue_after": 7,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 117,
+      "move": "ResearchAdvance",
+      "queue_before": 7,
+      "queue_after": 6,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 122,
+      "move": "SpaceshipCreditTerraform -10,1",
+      "queue_before": 6,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 127,
+      "move": "PowerToCredit",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 128,
+      "move": "Build -8,-1",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 133,
+      "move": "TechTileSpecialAction",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 142,
+      "move": "PowerToCredit",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 143,
+      "move": "PowerToCredit",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 144,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 159,
+      "move": "ResearchAdvance",
+      "queue_before": 0,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 165,
+      "move": "TechTileSpecialAction",
+      "queue_before": 0,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 169,
+      "move": "PowerAction 6 -4,-2",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 179,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     }
+    ]
+   },
+   {
+    "game": "162",
+    "row": 70,
+    "round": 2,
+    "faction": "Nevlas",
+    "arm": "wide",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 17,
+     "credits": 13,
+     "qic": 2,
+     "knowledge": 12,
+     "charged": 20
+    },
+    "received_in_power": 140,
+    "spent": {
+     "ore": 14,
+     "credits": 20,
+     "qic": 2,
+     "knowledge": 12
+    },
+    "spent_in_power": 118,
+    "charges_to_r4": 72.1,
+    "charges_gained": 95.1,
+    "left": {
+     "ore": 8,
+     "credits": 7,
+     "qic": 0,
+     "knowledge": 6,
+     "power": {
+      "bowl1": 1,
+      "bowl2": 0,
+      "bowl3": 2,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 8,
+    "federations": 1,
+    "first_federation": {
+     "round": 2,
+     "buildings": 5,
+     "mines": 3,
+     "satellites": 4,
+     "decision": 86
+    },
+    "vp": 42,
+    "end_round": 5,
+    "decisions": 130,
+    "over_60s": 1,
+    "moves_of_the_round": [
+     "Upgrade TradingStation -7,0",
+     "Upgrade ResearchLab -7,0",
+     "FormFederation",
+     "PowerToGaiaKnowledge",
+     "ResearchAdvance",
+     "TechTileSpecialAction",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "Upgrade TradingStation -7,0",
+      "steps": null,
+      "differs": true
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "Upgrade ResearchLab -7,0",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ],
+    "seat_moves": [
+     {
+      "round": 2,
+      "decision": 70,
+      "move": "Upgrade TradingStation -7,0",
+      "queue_before": 0,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 79,
+      "move": "Upgrade ResearchLab -7,0",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 86,
+      "move": "FormFederation",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 91,
+      "move": "PowerToGaiaKnowledge",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 92,
+      "move": "ResearchAdvance",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 98,
+      "move": "TechTileSpecialAction",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 103,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 116,
+      "move": "PowerToGaiaKnowledge",
+      "queue_before": 0,
+      "queue_after": 7,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 117,
+      "move": "ResearchAdvance",
+      "queue_before": 7,
+      "queue_after": 6,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 123,
+      "move": "SpaceshipCreditTerraform -10,1",
+      "queue_before": 6,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 128,
+      "move": "PowerToCredit",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 129,
+      "move": "Build -8,-1",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 133,
+      "move": "TechTileSpecialAction",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 138,
+      "move": "PowerToCredit",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 139,
+      "move": "PowerToCredit",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 140,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 158,
+      "move": "PowerToCredit",
+      "queue_before": 0,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 159,
+      "move": "ResearchAdvance",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 166,
+      "move": "TechTileSpecialAction",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 170,
+      "move": "PowerToGaiaKnowledge",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 171,
+      "move": "SpaceshipCreditTerraform -4,-2",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 178,
+      "move": "PowerToCredit",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 179,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     }
+    ]
+   },
+   {
+    "game": "162",
+    "row": 72,
+    "round": 2,
+    "faction": "BalTaks",
+    "arm": "narrow",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 19,
+     "credits": 30,
+     "qic": 3,
+     "knowledge": 13,
+     "charged": 24
+    },
+    "received_in_power": 175,
+    "spent": {
+     "ore": 16,
+     "credits": 30,
+     "qic": 6,
+     "knowledge": 9
+    },
+    "spent_in_power": 138,
+    "charges_to_r4": 79.5,
+    "charges_gained": 85.5,
+    "left": {
+     "ore": 10,
+     "credits": 15,
+     "qic": 0,
+     "knowledge": 6,
+     "power": {
+      "bowl1": 5,
+      "bowl2": 0,
+      "bowl3": 2,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 9,
+    "federations": 1,
+    "first_federation": {
+     "round": 2,
+     "buildings": 4,
+     "mines": 2,
+     "satellites": 6,
+     "decision": 92
+    },
+    "vp": 7,
+    "end_round": 5,
+    "decisions": 129,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "QicToOre",
+     "GaiaformerToQic",
+     "Build 2,-4",
+     "RoundBoosterTerraformBuild 3,-6",
+     "Upgrade TradingStation 1,-2",
+     "FormFederation",
+     "AcademyQicAction",
+     "GaiaformerToQic",
+     "QicToOre",
+     "ExploreSpaceship",
+     "EclipseAsteroidMine 2,-6",
+     "PowerAction 6 2,-2",
+     "ExploreSpaceship",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "QicToOre",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": true,
+      "won": false,
+      "rescan": true,
+      "move": "GaiaformerToQic",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "Build 2,-4",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "RoundBoosterTerraformBuild 3,-6",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "Upgrade TradingStation 1,-2",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ],
+    "seat_moves": [
+     {
+      "round": 2,
+      "decision": 72,
+      "move": "QicToOre",
+      "queue_before": 0,
+      "queue_after": 11,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 73,
+      "move": "GaiaformerToQic",
+      "queue_before": 0,
+      "queue_after": 11,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 74,
+      "move": "Build 2,-4",
+      "queue_before": 11,
+      "queue_after": 10,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 81,
+      "move": "RoundBoosterTerraformBuild 3,-6",
+      "queue_before": 10,
+      "queue_after": 9,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 85,
+      "move": "Upgrade TradingStation 1,-2",
+      "queue_before": 9,
+      "queue_after": 8,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 92,
+      "move": "FormFederation",
+      "queue_before": 8,
+      "queue_after": 7,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 97,
+      "move": "AcademyQicAction",
+      "queue_before": 7,
+      "queue_after": 6,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 100,
+      "move": "GaiaformerToQic",
+      "queue_before": 6,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 101,
+      "move": "QicToOre",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 102,
+      "move": "ExploreSpaceship",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 105,
+      "move": "EclipseAsteroidMine 2,-6",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 108,
+      "move": "PowerAction 6 2,-2",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 111,
+      "move": "ExploreSpaceship",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 113,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 118,
+      "move": "Upgrade ResearchLab 1,-2",
+      "queue_before": 0,
+      "queue_after": 6,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 124,
+      "move": "ResearchAdvance",
+      "queue_before": 6,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 129,
+      "move": "AcademyQicAction",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 137,
+      "move": "GaiaformerToQic",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 138,
+      "move": "QicToOre",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 139,
+      "move": "Upgrade {'Academy': 'Science'} 1,-2",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 144,
+      "move": "PowerAction 7",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 147,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 157,
+      "move": "TwilightRangeBuild 6,-6",
+      "queue_before": 0,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 165,
+      "move": "ResearchAdvance",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 173,
+      "move": "AcademyQicAction",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 177,
+      "move": "GaiaformerToQic",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 178,
+      "move": "GaiaformerToQic",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 179,
+      "move": "TwilightReplayFederationToken",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 183,
+      "move": "Build -6,1",
+      "queue_before": 0,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 189,
+      "move": "ExploreSpaceship",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 193,
+      "move": "PowerAction 7",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 197,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     }
+    ]
+   },
+   {
+    "game": "162",
+    "row": 72,
+    "round": 2,
+    "faction": "BalTaks",
+    "arm": "wide",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 23,
+     "credits": 27,
+     "qic": 2,
+     "knowledge": 11,
+     "charged": 24
+    },
+    "received_in_power": 172,
+    "spent": {
+     "ore": 19,
+     "credits": 36,
+     "qic": 4,
+     "knowledge": 5
+    },
+    "spent_in_power": 129,
+    "charges_to_r4": 78.9,
+    "charges_gained": 104.5,
+    "left": {
+     "ore": 10,
+     "credits": 8,
+     "qic": 4,
+     "knowledge": 8,
+     "power": {
+      "bowl1": 0,
+      "bowl2": 1,
+      "bowl3": 2,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 10,
+    "federations": 1,
+    "first_federation": {
+     "round": 2,
+     "buildings": 5,
+     "mines": 4,
+     "satellites": 6,
+     "decision": 87
+    },
+    "vp": 13,
+    "end_round": 5,
+    "decisions": 128,
+    "over_60s": 1,
+    "moves_of_the_round": [
+     "QicToOre",
+     "Build 2,-2",
+     "PowerToOre",
+     "Build 2,-4",
+     "FormFederation",
+     "GaiaformerToQic",
+     "ExploreSpaceship",
+     "PowerToOre",
+     "RoundBoosterTerraformBuild 3,-6",
+     "ExploreSpaceship",
+     "AcademyQicAction",
+     "EclipseAsteroidMine 2,-6",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "QicToOre",
+      "steps": null,
+      "differs": true
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "Build 2,-2",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "PowerToOre",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "Build 2,-4",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ],
+    "seat_moves": [
+     {
+      "round": 2,
+      "decision": 72,
+      "move": "QicToOre",
+      "queue_before": 0,
+      "queue_after": 11,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 73,
+      "move": "Build 2,-2",
+      "queue_before": 11,
+      "queue_after": 10,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 81,
+      "move": "PowerToOre",
+      "queue_before": 10,
+      "queue_after": 9,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 82,
+      "move": "Build 2,-4",
+      "queue_before": 9,
+      "queue_after": 8,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 87,
+      "move": "FormFederation",
+      "queue_before": 8,
+      "queue_after": 7,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 93,
+      "move": "GaiaformerToQic",
+      "queue_before": 7,
+      "queue_after": 6,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 94,
+      "move": "ExploreSpaceship",
+      "queue_before": 6,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 99,
+      "move": "PowerToOre",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 100,
+      "move": "RoundBoosterTerraformBuild 3,-6",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 104,
+      "move": "ExploreSpaceship",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 107,
+      "move": "AcademyQicAction",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 110,
+      "move": "EclipseAsteroidMine 2,-6",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 113,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 120,
+      "move": "Upgrade TradingStation 2,-6",
+      "queue_before": 0,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 125,
+      "move": "Upgrade ResearchLab 2,-6",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 131,
+      "move": "ResearchAdvance",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 136,
+      "move": "AcademyQicAction",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 142,
+      "move": "GaiaformerToQic",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 143,
+      "move": "GaiaformerToQic",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 144,
+      "move": "PowerAction 6 -1,-6",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 147,
+      "move": "EclipseAsteroidMine -3,-6",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 153,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 163,
+      "move": "TwilightRangeBuild 6,-6",
+      "queue_before": 0,
+      "queue_after": 6,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 168,
+      "move": "AcademyQicAction",
+      "queue_before": 6,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 175,
+      "move": "Upgrade {'Academy': 'Science'} 2,-6",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 183,
+      "move": "GaiaformerToQic",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 184,
+      "move": "GaiaformerToQic",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 185,
+      "move": "PowerToCredit",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 186,
+      "move": "PowerToCredit",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 187,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     }
+    ]
+   },
+   {
+    "game": "162",
+    "row": 77,
+    "round": 2,
+    "faction": "Nevlas",
+    "arm": "narrow",
+    "why": [
+     "price"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 17,
+     "credits": 27,
+     "qic": 2,
+     "knowledge": 13,
+     "charged": 10
+    },
+    "received_in_power": 148,
+    "spent": {
+     "ore": 12,
+     "credits": 17,
+     "qic": 2,
+     "knowledge": 12
+    },
+    "spent_in_power": 109,
+    "charges_to_r4": 89.7,
+    "charges_gained": 102.6,
+    "left": {
+     "ore": 8,
+     "credits": 16,
+     "qic": 0,
+     "knowledge": 7,
+     "power": {
+      "bowl1": 1,
+      "bowl2": 0,
+      "bowl3": 2,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 8,
+    "federations": 1,
+    "first_federation": {
+     "round": 2,
+     "buildings": 5,
+     "mines": 3,
+     "satellites": 4,
+     "decision": 83
+    },
+    "vp": 37,
+    "end_round": 5,
+    "decisions": 109,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "Upgrade ResearchLab -7,0",
+     "FormFederation",
+     "PowerToGaiaKnowledge",
+     "ResearchAdvance",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": null,
+      "move": "Upgrade ResearchLab -7,0",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ],
+    "seat_moves": [
+     {
+      "round": 2,
+      "decision": 77,
+      "move": "Upgrade ResearchLab -7,0",
+      "queue_before": 0,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 83,
+      "move": "FormFederation",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 88,
+      "move": "PowerToGaiaKnowledge",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 89,
+      "move": "ResearchAdvance",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 94,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 109,
+      "move": "SpaceshipCreditTerraform -10,1",
+      "queue_before": 0,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 114,
+      "move": "ResearchAdvance",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 118,
+      "move": "Build -8,-1",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 124,
+      "move": "PowerToGaiaKnowledge",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 125,
+      "move": "PowerToCredit",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 126,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 145,
+      "move": "ResearchAdvance",
+      "queue_before": 0,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 150,
+      "move": "SpaceshipCreditTerraform -4,-2",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 158,
+      "move": "PowerToGaiaKnowledge",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 159,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     }
+    ]
+   },
+   {
+    "game": "162",
+    "row": 77,
+    "round": 2,
+    "faction": "Nevlas",
+    "arm": "wide",
+    "why": [
+     "price"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 17,
+     "credits": 15,
+     "qic": 2,
+     "knowledge": 12,
+     "charged": 16
+    },
+    "received_in_power": 138,
+    "spent": {
+     "ore": 12,
+     "credits": 17,
+     "qic": 2,
+     "knowledge": 12
+    },
+    "spent_in_power": 109,
+    "charges_to_r4": 83.6,
+    "charges_gained": 93.1,
+    "left": {
+     "ore": 8,
+     "credits": 7,
+     "qic": 0,
+     "knowledge": 6,
+     "power": {
+      "bowl1": 1,
+      "bowl2": 0,
+      "bowl3": 2,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 8,
+    "federations": 1,
+    "first_federation": {
+     "round": 2,
+     "buildings": 5,
+     "mines": 3,
+     "satellites": 4,
+     "decision": 77
+    },
+    "vp": 36,
+    "end_round": 5,
+    "decisions": 112,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "FormFederation",
+     "Upgrade ResearchLab -7,0",
+     "PowerToGaiaKnowledge",
+     "ResearchAdvance",
+     "TechTileSpecialAction",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "FormFederation",
+      "steps": null,
+      "differs": true
+     }
+    ],
+    "seat_moves": [
+     {
+      "round": 2,
+      "decision": 77,
+      "move": "FormFederation",
+      "queue_before": 0,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 82,
+      "move": "Upgrade ResearchLab -7,0",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 89,
+      "move": "PowerToGaiaKnowledge",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 90,
+      "move": "ResearchAdvance",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 94,
+      "move": "TechTileSpecialAction",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 98,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 110,
+      "move": "PowerToGaiaKnowledge",
+      "queue_before": 0,
+      "queue_after": 7,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 111,
+      "move": "ResearchAdvance",
+      "queue_before": 7,
+      "queue_after": 6,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 116,
+      "move": "SpaceshipCreditTerraform -10,1",
+      "queue_before": 6,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 120,
+      "move": "PowerToCredit",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 121,
+      "move": "Build -8,-1",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 127,
+      "move": "TechTileSpecialAction",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 133,
+      "move": "PowerToCredit",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 134,
+      "move": "PowerToCredit",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 135,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 148,
+      "move": "ResearchAdvance",
+      "queue_before": 0,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 153,
+      "move": "SpaceshipCreditTerraform -4,-2",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 161,
+      "move": "TechTileSpecialAction",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 165,
+      "move": "PowerToGaiaKnowledge",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 166,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     }
+    ]
+   },
+   {
+    "game": "162",
+    "row": 116,
+    "round": 3,
+    "faction": "Xenos",
+    "arm": "narrow",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 16,
+     "credits": 12,
+     "qic": 0,
+     "knowledge": 12,
+     "charged": 21
+    },
+    "received_in_power": 129,
+    "spent": {
+     "ore": 9,
+     "credits": 19,
+     "qic": 0,
+     "knowledge": 9
+    },
+    "spent_in_power": 82,
+    "charges_to_r4": 48.3,
+    "charges_gained": 59.9,
+    "left": {
+     "ore": 9,
+     "credits": 5,
+     "qic": 0,
+     "knowledge": 7,
+     "power": {
+      "bowl1": 2,
+      "bowl2": 4,
+      "bowl3": 0,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 8,
+    "federations": 1,
+    "first_federation": {
+     "round": 3,
+     "buildings": 3,
+     "mines": 0,
+     "satellites": 4,
+     "decision": 135
+    },
+    "vp": 18,
+    "end_round": 5,
+    "decisions": 83,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "PowerAction 3",
+     "TechTileSpecialAction",
+     "Upgrade TradingStation 6,-1",
+     "TwilightFreeResearchLab 7,-3",
+     "FormFederation",
+     "Upgrade ResearchLab 6,-1",
+     "ResearchAdvance",
+     "ExploreSpaceship",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 3,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "PowerAction 3",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "TechTileSpecialAction",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": true,
+      "won": false,
+      "rescan": false,
+      "move": "Upgrade TradingStation 6,-1",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "TwilightFreeResearchLab 7,-3",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ],
+    "seat_moves": [
+     {
+      "round": 3,
+      "decision": 116,
+      "move": "PowerAction 3",
+      "queue_before": 0,
+      "queue_after": 8,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 120,
+      "move": "TechTileSpecialAction",
+      "queue_before": 8,
+      "queue_after": 7,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 124,
+      "move": "Upgrade TradingStation 6,-1",
+      "queue_before": 0,
+      "queue_after": 6,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 131,
+      "move": "TwilightFreeResearchLab 7,-3",
+      "queue_before": 6,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 135,
+      "move": "FormFederation",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 141,
+      "move": "Upgrade ResearchLab 6,-1",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 148,
+      "move": "ResearchAdvance",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 151,
+      "move": "ExploreSpaceship",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 152,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 158,
+      "move": "PowerAction 3",
+      "queue_before": 0,
+      "queue_after": 7,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 162,
+      "move": "TechTileSpecialAction",
+      "queue_before": 7,
+      "queue_after": 6,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 168,
+      "move": "EclipseAsteroidMine -3,2",
+      "queue_before": 6,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 176,
+      "move": "PowerAction 7",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 181,
+      "move": "OreToCredit",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 182,
+      "move": "TwilightRangeBuild -9,2",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 189,
+      "move": "ResearchAdvance",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 191,
+      "move": "Build -10,-1",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 195,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     }
+    ]
+   },
+   {
+    "game": "162",
+    "row": 116,
+    "round": 3,
+    "faction": "Xenos",
+    "arm": "wide",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 16,
+     "credits": 12,
+     "qic": 0,
+     "knowledge": 12,
+     "charged": 21
+    },
+    "received_in_power": 129,
+    "spent": {
+     "ore": 9,
+     "credits": 19,
+     "qic": 0,
+     "knowledge": 9
+    },
+    "spent_in_power": 82,
+    "charges_to_r4": 48.3,
+    "charges_gained": 59.9,
+    "left": {
+     "ore": 9,
+     "credits": 5,
+     "qic": 0,
+     "knowledge": 7,
+     "power": {
+      "bowl1": 2,
+      "bowl2": 4,
+      "bowl3": 0,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 8,
+    "federations": 1,
+    "first_federation": {
+     "round": 3,
+     "buildings": 3,
+     "mines": 0,
+     "satellites": 4,
+     "decision": 135
+    },
+    "vp": 18,
+    "end_round": 5,
+    "decisions": 83,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "PowerAction 3",
+     "TechTileSpecialAction",
+     "Upgrade TradingStation 6,-1",
+     "TwilightFreeResearchLab 7,-3",
+     "FormFederation",
+     "Upgrade ResearchLab 6,-1",
+     "ResearchAdvance",
+     "ExploreSpaceship",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 3,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "PowerAction 3",
+      "steps": null,
+      "differs": true
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "TechTileSpecialAction",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": true,
+      "won": false,
+      "rescan": false,
+      "move": "Upgrade TradingStation 6,-1",
+      "steps": null,
+      "differs": false
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "TwilightFreeResearchLab 7,-3",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ],
+    "seat_moves": [
+     {
+      "round": 3,
+      "decision": 116,
+      "move": "PowerAction 3",
+      "queue_before": 0,
+      "queue_after": 8,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 120,
+      "move": "TechTileSpecialAction",
+      "queue_before": 8,
+      "queue_after": 7,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 124,
+      "move": "Upgrade TradingStation 6,-1",
+      "queue_before": 0,
+      "queue_after": 6,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 131,
+      "move": "TwilightFreeResearchLab 7,-3",
+      "queue_before": 6,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 135,
+      "move": "FormFederation",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 141,
+      "move": "Upgrade ResearchLab 6,-1",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 148,
+      "move": "ResearchAdvance",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 151,
+      "move": "ExploreSpaceship",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 152,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 158,
+      "move": "PowerAction 3",
+      "queue_before": 0,
+      "queue_after": 7,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 162,
+      "move": "TechTileSpecialAction",
+      "queue_before": 7,
+      "queue_after": 6,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 168,
+      "move": "EclipseAsteroidMine -3,2",
+      "queue_before": 6,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 176,
+      "move": "PowerAction 7",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 181,
+      "move": "OreToCredit",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 182,
+      "move": "TwilightRangeBuild -9,2",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 189,
+      "move": "ResearchAdvance",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 191,
+      "move": "Build -10,-1",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 195,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     }
+    ]
+   },
+   {
+    "game": "163",
+    "row": 66,
+    "round": 2,
+    "faction": "Nevlas",
+    "arm": "narrow",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 18,
+     "credits": 24,
+     "qic": 4,
+     "knowledge": 20,
+     "charged": 39
+    },
+    "received_in_power": 213,
+    "spent": {
+     "ore": 15,
+     "credits": 27,
+     "qic": 2,
+     "knowledge": 22
+    },
+    "spent_in_power": 168,
+    "charges_to_r4": 95.8,
+    "charges_gained": 155.2,
+    "left": {
+     "ore": 7,
+     "credits": 13,
+     "qic": 2,
+     "knowledge": 3,
+     "power": {
+      "bowl1": 0,
+      "bowl2": 0,
+      "bowl3": 6,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 6,
+    "federations": 1,
+    "first_federation": {
+     "round": 2,
+     "buildings": 3,
+     "mines": 0,
+     "satellites": 2,
+     "decision": 78
+    },
+    "vp": 19,
+    "end_round": 5,
+    "decisions": 114,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "RebellionFreeTradingStation -12,4",
+     "Upgrade TradingStation -11,3",
+     "FormFederation",
+     "TechTileSpecialAction",
+     "PowerAction 3",
+     "QicToOre",
+     "Upgrade ResearchLab -12,4",
+     "ResearchAdvance",
+     "ExploreSpaceship",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": null,
+      "move": "RebellionFreeTradingStation -12,4",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": true,
+      "won": true,
+      "rescan": true,
+      "move": "Upgrade TradingStation -11,3",
+      "steps": [
+       "station@-11,3",
+       "declare"
+      ]
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": null,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ],
+    "seat_moves": [
+     {
+      "round": 2,
+      "decision": 66,
+      "move": "RebellionFreeTradingStation -12,4",
+      "queue_before": 0,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 72,
+      "move": "Upgrade TradingStation -11,3",
+      "queue_before": 0,
+      "queue_after": 7,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 78,
+      "move": "FormFederation",
+      "queue_before": 7,
+      "queue_after": 6,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 82,
+      "move": "TechTileSpecialAction",
+      "queue_before": 6,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 86,
+      "move": "PowerAction 3",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 91,
+      "move": "QicToOre",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 92,
+      "move": "Upgrade ResearchLab -12,4",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 95,
+      "move": "ResearchAdvance",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 97,
+      "move": "ExploreSpaceship",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 99,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 105,
+      "move": "PowerAction 3",
+      "queue_before": 0,
+      "queue_after": 7,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 110,
+      "move": "ResearchAdvance",
+      "queue_before": 7,
+      "queue_after": 6,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 116,
+      "move": "PowerToQic",
+      "queue_before": 6,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 117,
+      "move": "Upgrade ResearchLab -11,3",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 124,
+      "move": "Build -10,6",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 128,
+      "move": "TechTileSpecialAction",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 132,
+      "move": "RebellionCreditsAndQic",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 136,
+      "move": "PowerAction 2 -7,5",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 140,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 148,
+      "move": "PowerToCredit",
+      "queue_before": 0,
+      "queue_after": 6,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 149,
+      "move": "RebellionFreeTradingStation -10,6",
+      "queue_before": 6,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 154,
+      "move": "PowerAction 3",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 158,
+      "move": "ResearchAdvance",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 162,
+      "move": "Upgrade ResearchLab -10,6",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 168,
+      "move": "ResearchAdvance",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 173,
+      "move": "ResearchAdvance",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 175,
+      "move": "SpaceshipCreditTerraform -5,3",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 177,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     }
+    ]
+   },
+   {
+    "game": "163",
+    "row": 66,
+    "round": 2,
+    "faction": "Nevlas",
+    "arm": "wide",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 13,
+     "credits": 23,
+     "qic": 3,
+     "knowledge": 17,
+     "charged": 42
+    },
+    "received_in_power": 184,
+    "spent": {
+     "ore": 16,
+     "credits": 21,
+     "qic": 3,
+     "knowledge": 18
+    },
+    "spent_in_power": 153,
+    "charges_to_r4": 93.9,
+    "charges_gained": 135.2,
+    "left": {
+     "ore": 3,
+     "credits": 17,
+     "qic": 0,
+     "knowledge": 7,
+     "power": {
+      "bowl1": 2,
+      "bowl2": 1,
+      "bowl3": 6,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 4,
+    "federations": 1,
+    "first_federation": {
+     "round": 3,
+     "buildings": 3,
+     "mines": 0,
+     "satellites": 2,
+     "decision": 112
+    },
+    "vp": 15,
+    "end_round": 5,
+    "decisions": 112,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "RebellionFreeTradingStation -12,4",
+     "RebellionCreditsAndQic",
+     "QicToOre",
+     "Upgrade ResearchLab -12,4",
+     "TechTileSpecialAction",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "RebellionFreeTradingStation -12,4",
+      "steps": null,
+      "differs": true
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "RebellionCreditsAndQic",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "QicToOre",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "Upgrade ResearchLab -12,4",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "TechTileSpecialAction",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": null,
+      "move": "Pass",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "PowerAction 3",
+      "steps": null,
+      "differs": false
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "PowerToQic",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "RebellionGainTechTile",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "Upgrade TradingStation -11,3",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ],
+    "seat_moves": [
+     {
+      "round": 2,
+      "decision": 66,
+      "move": "RebellionFreeTradingStation -12,4",
+      "queue_before": 0,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 72,
+      "move": "RebellionCreditsAndQic",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 76,
+      "move": "QicToOre",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 77,
+      "move": "Upgrade ResearchLab -12,4",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 81,
+      "move": "TechTileSpecialAction",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 85,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 95,
+      "move": "PowerAction 3",
+      "queue_before": 0,
+      "queue_after": 11,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 100,
+      "move": "PowerToQic",
+      "queue_before": 11,
+      "queue_after": 10,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 101,
+      "move": "RebellionGainTechTile",
+      "queue_before": 10,
+      "queue_after": 9,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 106,
+      "move": "Upgrade TradingStation -11,3",
+      "queue_before": 9,
+      "queue_after": 8,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 112,
+      "move": "FormFederation",
+      "queue_before": 8,
+      "queue_after": 7,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 116,
+      "move": "ResearchAdvance",
+      "queue_before": 7,
+      "queue_after": 6,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 121,
+      "move": "PowerToGaiaKnowledge",
+      "queue_before": 6,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 122,
+      "move": "QicToOre",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 123,
+      "move": "Upgrade {'Academy': 'Science'} -12,4",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 126,
+      "move": "ResearchAdvance",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 131,
+      "move": "TechTileSpecialAction",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 135,
+      "move": "PowerAction 7",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 137,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 143,
+      "move": "PowerToGaiaKnowledge",
+      "queue_before": 0,
+      "queue_after": 6,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 144,
+      "move": "ResearchAdvance",
+      "queue_before": 6,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 148,
+      "move": "ResearchAdvance",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 153,
+      "move": "PowerAction 3",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 160,
+      "move": "TechTileSpecialAction",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 163,
+      "move": "PowerToQic",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 164,
+      "move": "Build -10,6",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 167,
+      "move": "Upgrade ResearchLab -11,3",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 172,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     }
+    ]
+   },
+   {
+    "game": "163",
+    "row": 67,
+    "round": 2,
+    "faction": "BalTaks",
+    "arm": "narrow",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 16,
+     "credits": 30,
+     "qic": 6,
+     "knowledge": 20,
+     "charged": 14
+    },
+    "received_in_power": 196,
+    "spent": {
+     "ore": 15,
+     "credits": 25,
+     "qic": 9,
+     "knowledge": 16
+    },
+    "spent_in_power": 170,
+    "charges_to_r4": 73.2,
+    "charges_gained": 102.8,
+    "left": {
+     "ore": 6,
+     "credits": 13,
+     "qic": 0,
+     "knowledge": 6,
+     "power": {
+      "bowl1": 0,
+      "bowl2": 4,
+      "bowl3": 2,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 7,
+    "federations": 1,
+    "first_federation": {
+     "round": 2,
+     "buildings": 4,
+     "mines": 2,
+     "satellites": 3,
+     "decision": 93
+    },
+    "vp": 22,
+    "end_round": 5,
+    "decisions": 113,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "Upgrade TradingStation -6,1",
+     "PowerAction 5",
+     "GaiaFormation -8,1",
+     "ResearchAdvance",
+     "RoundBoosterTerraformBuild -4,0",
+     "FormFederation",
+     "ExploreSpaceship",
+     "AcademyQicAction",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": null,
+      "move": "Upgrade TradingStation -6,1",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "PowerAction 5",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "GaiaFormation -8,1",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "ResearchAdvance",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "RoundBoosterTerraformBuild -4,0",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ],
+    "seat_moves": [
+     {
+      "round": 2,
+      "decision": 67,
+      "move": "Upgrade TradingStation -6,1",
+      "queue_before": 0,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 75,
+      "move": "PowerAction 5",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 79,
+      "move": "GaiaFormation -8,1",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 83,
+      "move": "ResearchAdvance",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 87,
+      "move": "RoundBoosterTerraformBuild -4,0",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 93,
+      "move": "FormFederation",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 96,
+      "move": "ExploreSpaceship",
+      "queue_before": 0,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 98,
+      "move": "AcademyQicAction",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 100,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 106,
+      "move": "Build -8,1",
+      "queue_before": 0,
+      "queue_after": 7,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 111,
+      "move": "PowerToOre",
+      "queue_before": 7,
+      "queue_after": 6,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 112,
+      "move": "Upgrade ResearchLab -6,1",
+      "queue_before": 6,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 120,
+      "move": "GaiaformerToQic",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 121,
+      "move": "RebellionGainTechTile",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 125,
+      "move": "ResearchAdvance",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 129,
+      "move": "AcademyQicAction",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 133,
+      "move": "Build -5,-2",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 138,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 146,
+      "move": "Build -7,-3",
+      "queue_before": 0,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 152,
+      "move": "GaiaformerToQic",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 153,
+      "move": "RebellionGainTechTile",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 157,
+      "move": "ResearchAdvance",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 161,
+      "move": "ResearchAdvance",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 167,
+      "move": "AcademyQicAction",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 170,
+      "move": "GaiaformerToQic",
+      "queue_before": 0,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 171,
+      "move": "QicToOre",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 172,
+      "move": "Upgrade {'Academy': 'Science'} -6,1",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 174,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     }
+    ]
+   },
+   {
+    "game": "163",
+    "row": 67,
+    "round": 2,
+    "faction": "BalTaks",
+    "arm": "wide",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 16,
+     "credits": 30,
+     "qic": 6,
+     "knowledge": 20,
+     "charged": 14
+    },
+    "received_in_power": 196,
+    "spent": {
+     "ore": 15,
+     "credits": 25,
+     "qic": 9,
+     "knowledge": 16
+    },
+    "spent_in_power": 170,
+    "charges_to_r4": 73.2,
+    "charges_gained": 102.8,
+    "left": {
+     "ore": 6,
+     "credits": 13,
+     "qic": 0,
+     "knowledge": 6,
+     "power": {
+      "bowl1": 0,
+      "bowl2": 4,
+      "bowl3": 2,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 7,
+    "federations": 1,
+    "first_federation": {
+     "round": 2,
+     "buildings": 4,
+     "mines": 2,
+     "satellites": 3,
+     "decision": 93
+    },
+    "vp": 22,
+    "end_round": 5,
+    "decisions": 113,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "Upgrade TradingStation -6,1",
+     "PowerAction 5",
+     "GaiaFormation -8,1",
+     "ResearchAdvance",
+     "RoundBoosterTerraformBuild -4,0",
+     "FormFederation",
+     "ExploreSpaceship",
+     "AcademyQicAction",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 2,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "Upgrade TradingStation -6,1",
+      "steps": null,
+      "differs": true
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "PowerAction 5",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "GaiaFormation -8,1",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "ResearchAdvance",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "RoundBoosterTerraformBuild -4,0",
+      "steps": null
+     },
+     {
+      "round": 2,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ],
+    "seat_moves": [
+     {
+      "round": 2,
+      "decision": 67,
+      "move": "Upgrade TradingStation -6,1",
+      "queue_before": 0,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 75,
+      "move": "PowerAction 5",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 79,
+      "move": "GaiaFormation -8,1",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 83,
+      "move": "ResearchAdvance",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 87,
+      "move": "RoundBoosterTerraformBuild -4,0",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 93,
+      "move": "FormFederation",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 96,
+      "move": "ExploreSpaceship",
+      "queue_before": 0,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 98,
+      "move": "AcademyQicAction",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 2,
+      "decision": 100,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 106,
+      "move": "Build -8,1",
+      "queue_before": 0,
+      "queue_after": 7,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 111,
+      "move": "PowerToOre",
+      "queue_before": 7,
+      "queue_after": 6,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 112,
+      "move": "Upgrade ResearchLab -6,1",
+      "queue_before": 6,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 120,
+      "move": "GaiaformerToQic",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 121,
+      "move": "RebellionGainTechTile",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 125,
+      "move": "ResearchAdvance",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 129,
+      "move": "AcademyQicAction",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 133,
+      "move": "Build -5,-2",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 138,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 146,
+      "move": "Build -7,-3",
+      "queue_before": 0,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 152,
+      "move": "GaiaformerToQic",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 153,
+      "move": "RebellionGainTechTile",
+      "queue_before": 4,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 157,
+      "move": "ResearchAdvance",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 161,
+      "move": "ResearchAdvance",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 167,
+      "move": "AcademyQicAction",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 170,
+      "move": "GaiaformerToQic",
+      "queue_before": 0,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 171,
+      "move": "QicToOre",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 172,
+      "move": "Upgrade {'Academy': 'Science'} -6,1",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 174,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     }
+    ]
+   },
+   {
+    "game": "163",
+    "row": 114,
+    "round": 3,
+    "faction": "Xenos",
+    "arm": "narrow",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 14,
+     "credits": 14,
+     "qic": 0,
+     "knowledge": 7,
+     "charged": 6
+    },
+    "received_in_power": 90,
+    "spent": {
+     "ore": 8,
+     "credits": 8,
+     "qic": 2,
+     "knowledge": 9
+    },
+    "spent_in_power": 76,
+    "charges_to_r4": 20.3,
+    "charges_gained": 26.8,
+    "left": {
+     "ore": 8,
+     "credits": 7,
+     "qic": 0,
+     "knowledge": 4,
+     "power": {
+      "bowl1": 1,
+      "bowl2": 4,
+      "bowl3": 0,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 10,
+    "federations": 1,
+    "first_federation": {
+     "round": 3,
+     "buildings": 5,
+     "mines": 3,
+     "satellites": 5,
+     "decision": 126
+    },
+    "vp": 14,
+    "end_round": 5,
+    "decisions": 61,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "PowerAction 4",
+     "TwilightRangeBuild 7,-3",
+     "Build 1,3",
+     "FormFederation",
+     "Build 6,-1",
+     "ResearchAdvance",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": null,
+      "move": "PowerAction 4",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": true,
+      "won": false,
+      "rescan": true,
+      "move": "TwilightRangeBuild 7,-3",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": true,
+      "won": false,
+      "rescan": true,
+      "move": "Build 1,3",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ],
+    "seat_moves": [
+     {
+      "round": 3,
+      "decision": 114,
+      "move": "PowerAction 4",
+      "queue_before": 0,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 118,
+      "move": "TwilightRangeBuild 7,-3",
+      "queue_before": 0,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 123,
+      "move": "Build 1,3",
+      "queue_before": 0,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 126,
+      "move": "FormFederation",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 130,
+      "move": "Build 6,-1",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 133,
+      "move": "ResearchAdvance",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 137,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 142,
+      "move": "Build 4,0",
+      "queue_before": 0,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 146,
+      "move": "TechTileSpecialAction",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 152,
+      "move": "ResearchAdvance",
+      "queue_before": 0,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 158,
+      "move": "OreToPowerBowl3",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 159,
+      "move": "RebellionFreeTradingStation 4,0",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 164,
+      "move": "ExploreSpaceship",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 169,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     }
+    ]
+   },
+   {
+    "game": "163",
+    "row": 114,
+    "round": 3,
+    "faction": "Xenos",
+    "arm": "wide",
+    "why": [
+     "wide"
+    ],
+    "queue": "none",
+    "received": {
+     "ore": 14,
+     "credits": 14,
+     "qic": 0,
+     "knowledge": 7,
+     "charged": 6
+    },
+    "received_in_power": 90,
+    "spent": {
+     "ore": 8,
+     "credits": 8,
+     "qic": 2,
+     "knowledge": 9
+    },
+    "spent_in_power": 76,
+    "charges_to_r4": 20.3,
+    "charges_gained": 26.8,
+    "left": {
+     "ore": 8,
+     "credits": 7,
+     "qic": 0,
+     "knowledge": 4,
+     "power": {
+      "bowl1": 1,
+      "bowl2": 4,
+      "bowl3": 0,
+      "gaia_bowl": 0,
+      "gaia_forming": 0,
+      "brainstone": null
+     }
+    },
+    "buildings": 10,
+    "federations": 1,
+    "first_federation": {
+     "round": 3,
+     "buildings": 5,
+     "mines": 3,
+     "satellites": 5,
+     "decision": 126
+    },
+    "vp": 14,
+    "end_round": 5,
+    "decisions": 61,
+    "over_60s": 0,
+    "moves_of_the_round": [
+     "PowerAction 4",
+     "TwilightRangeBuild 7,-3",
+     "Build 1,3",
+     "FormFederation",
+     "Build 6,-1",
+     "ResearchAdvance",
+     "Pass"
+    ],
+    "queue_turns": [
+     {
+      "round": 3,
+      "compared": true,
+      "won": false,
+      "rescan": null,
+      "move": "PowerAction 4",
+      "steps": null,
+      "differs": true
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "TwilightRangeBuild 7,-3",
+      "steps": null
+     },
+     {
+      "round": 3,
+      "compared": true,
+      "won": false,
+      "rescan": true,
+      "move": "Build 1,3",
+      "steps": null,
+      "differs": false
+     },
+     {
+      "round": 3,
+      "compared": false,
+      "won": false,
+      "rescan": false,
+      "move": "FormFederation",
+      "steps": null
+     }
+    ],
+    "seat_moves": [
+     {
+      "round": 3,
+      "decision": 114,
+      "move": "PowerAction 4",
+      "queue_before": 0,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 118,
+      "move": "TwilightRangeBuild 7,-3",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 123,
+      "move": "Build 1,3",
+      "queue_before": 0,
+      "queue_after": 3,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 126,
+      "move": "FormFederation",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 130,
+      "move": "Build 6,-1",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 133,
+      "move": "ResearchAdvance",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 3,
+      "decision": 137,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 142,
+      "move": "Build 4,0",
+      "queue_before": 0,
+      "queue_after": 5,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 146,
+      "move": "TechTileSpecialAction",
+      "queue_before": 5,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 152,
+      "move": "ResearchAdvance",
+      "queue_before": 0,
+      "queue_after": 4,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 158,
+      "move": "OreToPowerBowl3",
+      "queue_before": 3,
+      "queue_after": 2,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 159,
+      "move": "RebellionFreeTradingStation 4,0",
+      "queue_before": 2,
+      "queue_after": 1,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 164,
+      "move": "ExploreSpaceship",
+      "queue_before": 1,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     },
+     {
+      "round": 4,
+      "decision": 169,
+      "move": "Pass",
+      "queue_before": 0,
+      "queue_after": 0,
+      "forced": false,
+      "broken": false
+     }
+    ]
+   }
+  ]
+ }
+}
