@@ -181,6 +181,21 @@ fn repeated_initialization_with_the_same_room_seed_is_identical() {
     }
 }
 
+/// E600: the JSON text (not just its value) must not depend on HashMap order — Python iterates
+/// `board.hexes` in text order, and each HashMap gets its own random hasher keys.
+#[test]
+fn board_json_text_has_the_same_key_order_every_time() {
+    for seed in 0..SEEDS {
+        let seed_str = format!("lf-deterministic-{seed}");
+        let setup = setup(&seed_str);
+        let first = MapEngine::init_game_state("same-room", &seed_str, &four_players(), &setup);
+        let second = MapEngine::init_game_state("same-room", &seed_str, &four_players(), &setup);
+        let first_text = serde_json::to_string(&first.board).expect("first board should serialize");
+        let second_text = serde_json::to_string(&second.board).expect("second board should serialize");
+        assert_eq!(first_text, second_text, "seed {seed}: board JSON key order differs");
+    }
+}
+
 #[test]
 fn spaceship_setup_randomizes_four_artifacts_four_federations_and_three_tech_piles() {
     let seed = "lf-shared-board-components";

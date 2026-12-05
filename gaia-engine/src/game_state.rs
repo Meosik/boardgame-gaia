@@ -14,7 +14,7 @@ pub struct RoomCode(pub String);
 
 // ── HexCoord (Axial) ──────────────────────────────────────────────────────────
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct HexCoord {
     pub q: i32,
     pub r: i32,
@@ -42,6 +42,18 @@ impl<'de> serde::Deserialize<'de> for HexCoord {
             .map_err(serde::de::Error::custom)?;
         Ok(HexCoord { q, r })
     }
+}
+
+/// Serialize a HashMap with its keys in sorted order: the default order is random per process (E600).
+pub fn sorted_map<S, K, V>(map: &HashMap<K, V>, serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: serde::Serializer,
+    K: Serialize + Ord,
+    V: Serialize,
+{
+    let mut entries: Vec<(&K, &V)> = map.iter().collect();
+    entries.sort_by(|a, b| a.0.cmp(b.0));
+    serializer.collect_map(entries)
 }
 
 impl HexCoord {
@@ -131,7 +143,7 @@ impl PlanetType {
 /// One of the 4 physical Lost Fleet spaceship boards (expansion rulebook, "Lost Fleet
 /// Spaceships"). Distinct from the map hex a spaceship tile sits on — see
 /// `BoardState::spaceship_tiles`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum SpaceshipId {
     Twilight,
     Rebellion,
@@ -209,7 +221,7 @@ pub enum SpaceTileKind {
     Outer,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum ResearchTrack {
     Terraforming,
     Navigation,
@@ -731,12 +743,14 @@ pub struct AllianceTile {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BoardState {
     pub sectors: Vec<Sector>,
+    #[serde(serialize_with = "sorted_map")]
     pub hexes: HashMap<HexCoord, Hex>,
     pub lost_planet: Option<HexCoord>,
     /// Where each of the 4 Lost Fleet spaceship tiles sits on the map, placed among the 10
     /// Interspace tile holes per the 4-player variable setup (rulebook p.4-5) — see
     /// `MapEngine::place_interspace_tiles`.
     #[serde(default)]
+    #[serde(serialize_with = "sorted_map")]
     pub spaceship_tiles: HashMap<SpaceshipId, HexCoord>,
 }
 
@@ -779,6 +793,7 @@ pub struct PlacedStructure {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ResearchBoard {
+    #[serde(serialize_with = "sorted_map")]
     pub tracks: HashMap<ResearchTrack, TrackState>,
     pub tech_tiles: Vec<TechTile>,
     /// The nine physical Standard Tech pile positions on the Research Board: six beneath the
@@ -846,6 +861,7 @@ impl Default for ResearchBoard {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TrackState {
+    #[serde(serialize_with = "sorted_map")]
     pub player_levels: HashMap<PlayerId, u8>,
     pub alliance_taken: [Option<PlayerId>; 3],
 }
