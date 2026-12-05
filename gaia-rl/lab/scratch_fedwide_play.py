@@ -6,6 +6,9 @@ played on to the start of round 5 by the same teacher (…_qicore, 4 comparisons
   moves      the seat first plays the wide queue of MOVE 1000
   resources  the seat first plays the wide queue of MOVE 0
 The queue is dropped when its next step cannot be played any more.  Each game runs with its own engine copy.  One run an arm: observation.
+--free (E582, user 「넓은 큐를 왜 끄자고 하지? 판단할때 도움되라고 하는건데?」): arms narrow · wide = the teacher chooses everything, fed_queue_wide
+off · on for every seat; at the seat's turns before its first federation it counts whether the queue was compared and won (and, wide, whether
+the queue differed from the narrow one).  Received resources stay net sums of each step, not gross income: not the question of this run.
   scratch_fedwide_play.py --jobs 4 --out runs/x/metrics.json      (--scenes: only list the scenes)"""
 import argparse
 import gzip
@@ -24,6 +27,7 @@ GAMES = {'161': ('lab-161-queue-order-fixed-one-game', 'lab-162-nevlas-institute
 END_ROUND = int(os.environ.get('FEDWIDE_END', 5))        # a shorter one only for a smoke run
 PRICE = {'ore': 3, 'credits': 1, 'qic': 4, 'knowledge': 4, 'charged': 1}        # in power, what the free actions ask (rulebook p.16)
 MOVES = {'moves': 1000, 'resources': 0}
+FREE = ('narrow', 'wide')
 
 
 def setup(game):
@@ -125,6 +129,9 @@ def play(scene, arm):
     from four_factions.preparation import goal_from_dict
     from gaia_rl import Environment
     env, seat = Environment(result['seed'], 2000), scene['seat']
+    free = arm in FREE
+    tp._guide['fed_queue_wide'] = arm == 'wide'
+    turns = []          # the seat's turns before its first federation (free arms)
     teacher.bind(env)
     snap = json.loads(env.snapshot_json())
 
@@ -139,7 +146,7 @@ def play(scene, arm):
         step(row['decision_id'], row['index'])
     assert snap['player'] == seat and snap['state']['round'] == scene['round']
     goal = None
-    if arm != 'teacher':
+    if arm not in ('teacher', *FREE):
         goal = goal_from_dict({'name': fed_queue.NAME, 'family': 'root', 'level': scene['round'], 'steps': scene['arms'][arm]})
     start, got, log, queue, slow, first_fed, count = charge_rounds.charges(snap['state'], seat), dict.fromkeys(PRICE, 0), [], 'none' if goal is None else 'open', 0, None, 0
     spent, to_r4 = dict.fromkeys(('ore', 'credits', 'qic', 'knowledge'), 0), None
@@ -161,6 +168,20 @@ def play(scene, arm):
             tick = time.monotonic()
             decision, index = teacher.choose(snap)
             slow += time.monotonic()-tick > 60
+            if free and snap['player'] == seat and fed_queue.action_phase(snap) and not snap['state']['players'][seat].get('federated_hexes'):
+                audit = getattr(teacher, 'last_audit', None) or {}
+                plan = next((p for p in audit.get('plans') or () if p.get('goal') == fed_queue.NAME), None) \
+                    if audit.get('decision_id') == snap['decision_id'] else None
+                won = fed_queue.won(audit, snap, index)
+                turn = {'round': snap['state']['round'], 'compared': plan is not None, 'won': won is not None,
+                        'steps': [s.name for s in (won.steps if won is not None else ())] or None}
+                if plan is not None and arm == 'wide':
+                    tp._guide['fed_queue_wide'] = False
+                    narrow = fed_queue.find(snap, {i for i, s in enumerate(scores_of(env, snap)) if not blocked(s)}, tp._fed_queue_allowed)
+                    tp._guide['fed_queue_wide'] = True
+                    spec = plan.get('goal_spec') or {}
+                    turn['differs'] = [s.name for s in narrow or ()] != [s.get('name') for s in spec.get('steps') or ()]
+                turns.append(turn)
         else:
             decision = snap['decision_id']
         actor, action = snap['player'], snap['candidates'][index]['action']
@@ -188,7 +209,7 @@ def play(scene, arm):
             'spent_in_power': sum(PRICE[k]*v for k, v in spent.items()), 'charges_to_r4': to_r4, 'charges_gained': round(charge_rounds.charges(snap['state'], seat)-start, 1),
             'left': {k: player['resources'][k] for k in ('ore', 'credits', 'qic', 'knowledge', 'power')}, 'buildings': len(player['structures']),
             'federations': tp._federations_formed(player), 'first_federation': first_fed, 'vp': player['vp'], 'end_round': snap['state']['round'],
-            'decisions': count, 'over_60s': slow, 'moves_of_the_round': log}
+            'decisions': count, 'over_60s': slow, 'moves_of_the_round': log, 'queue_turns': turns}
 
 
 def child(*args):
@@ -197,6 +218,26 @@ def child(*args):
     if done.returncode:
         return {'error': done.stderr[-1500:]}
     return json.loads(done.stdout.splitlines()[-1])
+
+
+def free_table(rows):
+    print('turns of the seat before its first federation: queue compared / won / (wide) compared queue differs from the narrow one / won and differs')
+    for r in rows:
+        if 'error' in r:
+            print(r['game'], r['row'], r['faction'], r['arm'], 'ERROR', r['error'][-300:])
+            continue
+        t, f = r['queue_turns'], r['first_federation']
+        won = [x for x in t if x['won']]
+        print(r['game'], r['row'], f"R{r['round']}", r['faction'], '|', r['arm'], '| turns', len(t), 'compared', sum(x['compared'] for x in t), 'won', len(won),
+              '| differs', sum(bool(x.get('differs')) for x in t), 'won+differs', sum(bool(x.get('differs')) and x['won'] for x in t),
+              '| first won', won[0]['steps'] if won else None, '| charges to R4', r['charges_to_r4'], '| federations', r['federations'],
+              f and f"(R{f['round']}: {f['buildings']} buildings, {f['mines']} mines, {f['satellites']} satellites)", '| over 60 s', r['over_60s'])
+    for arm in FREE:
+        mine = [r for r in rows if r['arm'] == arm and 'error' not in r]
+        t = [x for r in mine for x in r['queue_turns']]
+        print(arm, len(mine), 'scenes:', 'turns', len(t), 'compared', sum(x['compared'] for x in t), 'won', sum(x['won'] for x in t),
+              'scenes where it won', sum(any(x['won'] for x in r['queue_turns']) for r in mine),
+              'differs', sum(bool(x.get('differs')) for x in t), 'won+differs', sum(bool(x.get('differs')) and x['won'] for x in t))
 
 
 def table(rows):
@@ -230,6 +271,7 @@ def main():
     parser.add_argument('--find')
     parser.add_argument('--play')
     parser.add_argument('--arm')
+    parser.add_argument('--free', action='store_true', help='arms narrow and wide, the teacher chooses (E582)')
     args = parser.parse_args()
     if args.end:
         os.environ['FEDWIDE_END'] = args.end        # read by the child processes
@@ -249,7 +291,7 @@ def main():
         print(s['game'], s['row'], f"R{s['round']}", s['faction'], s['why'], 'narrow', s['narrow'], {a: [x['name'] for x in q] for a, q in s['arms'].items()})
     if args.scenes:
         return
-    tasks = [(s, a) for s in scenes for a in ('teacher', *s['arms'])]
+    tasks = [(s, a) for s in scenes for a in (FREE if args.free else ('teacher', *s['arms']))]
 
     def run(task):
         scene, arm = task
@@ -259,7 +301,7 @@ def main():
         return r
     with ThreadPoolExecutor(max(1, args.jobs//2)) as pool:         # two processes a game
         rows = list(pool.map(run, tasks))
-    table(rows)
+    (free_table if args.free else table)(rows)
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps({'errors': sum('error' in r for r in rows), 'rows': rows}, indent=1))
