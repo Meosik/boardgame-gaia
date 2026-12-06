@@ -1,0 +1,14 @@
+{
+ "kind": "command",
+ "note": "검수 모델 비교(사용자 2026-12-07 「6.2 sol. 나중에 버전 올려야할텐데」): 같은 검수 입력 6건(review-000 · review-001 · review-code-d60b9b0 코드 검수, 102 결과 판정 검수, 103 · 106 설계 검수)을 gpt-6-astra와 gpt-6.2-sol로 지금 저장소에서 한 번씩 돌린다. 옛 astra 답(## 검수 절)은 프롬프트에서 뺌; 다만 검수자가 저장소의 옛 검수 파일을 직접 읽을 수는 있음(두 모델에 같은 조건). 판정 수치 없음: 정리 턴에서 Claude가 지적을 하나씩 맞음/틀림으로 가려 모델별 맞는 지적 수 · astra만 찾은 것 · sol만 찾은 것 · 걸린 시간 · 실패를 표로 내고 사용자가 고른다. 모델 이름은 --models 인자라 다음 버전 비교는 큐 파일만 바꾸면 됨. 예상 1–2시간(12회, 회당 제한 20분), 제한 5시간.",
+ "run": [
+  "{python}",
+  "tools/review_model_compare.py",
+  "--models",
+  "gpt-6-astra,gpt-6.2-sol",
+  "--output",
+  "runs/lab-173-review-model-astra-vs-sol"
+ ],
+ "metrics": "runs/lab-173-review-model-astra-vs-sol/results.json",
+ "timeout_hours": 5
+}
