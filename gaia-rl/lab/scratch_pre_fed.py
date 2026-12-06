@@ -66,6 +66,8 @@ PLANS['wait'] = rec[:5]+rec[6:11]+[TS('-4,0'), 'FED']+rec[11:21]          # no f
 PLANS['wait_late'] = rec[:5]+rec[6:14]+[TS('-4,0'), 'FED']+rec[14:21]     # the same, just before the lab with the advanced tile
 PLANS['wait2'] = rec[:5]+rec[7:11]+[TS('-4,0'), 'FED', rec[6]]+rec[11:21]   # Eclipse needs the federation reward: explored in R3 after it
 PLANS['played_pre_lab'] = rec[:14]     # as played, up to the R3 lab with the advanced tile (for comparison with wait2)
+PLANS['wait2_fed'] = rec[:5]+rec[7:11]+[TS('-4,0'), 'FED']      # wait2 up to its federation (state dumped for scratch_second_fed.py)
+PLANS['played_fed'] = rec[:6]                                       # as played, up to the R2 federation
 plan = list(PLANS[sys.argv[2]])
 notes = []
 
@@ -152,5 +154,7 @@ for step in range(2000):
     env.step(snap['decision_id'], k)
     snap = json.loads(env.snapshot_json())
 show(f'plan {sys.argv[2]} done')
+if len(sys.argv) > 4:     # <booster> <dump path>: the state at the end, for scratch_second_fed.py
+    Path(sys.argv[4]).write_text(json.dumps(snap['state']))
 print('  notes:', sorted(set(notes)))
 
