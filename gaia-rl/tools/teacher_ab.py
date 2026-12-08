@@ -296,6 +296,9 @@ def worker(args):
                 reply({'error': 'worker native state diverged from runner'})
                 return
             tick = time.monotonic()
+            patches = sys.modules.get('teacher_patches')     # switch hits (E606): logging only
+            if patches is not None and hasattr(patches, 'SWITCH_HITS'):
+                patches.SWITCH_HITS.clear()
             try:
                 decision, index = teacher.choose(snapshot)
             except TimeoutError as error:
@@ -312,6 +315,8 @@ def worker(args):
                    'compared': compared_plans(audit), 'menu': menu_slots(), 'menu_pool': menu_slots('_menu_pool'),
                    'menu_dropped': menu_slots('_menu_dropped'), 'menu_forgot': audit.get('menu_forgot'),
                    'menu_tie': audit.get('menu_tie'),
+                   'switch_hits': (patches.root_switch_hits(snapshot)
+                                   if patches is not None and hasattr(patches, 'root_switch_hits') else []),
                    'blocked_reasons': _blocked_reasons(audit.get('scores'))})
         elif command['op'] == 'step':
             before = snapshot
@@ -591,6 +596,7 @@ def play(output, seed, teachers, a_seats, clock, stop_round=None, state=None, ma
                                             'menu_dropped': reply.get('menu_dropped', []),
                                             'menu_forgot': reply.get('menu_forgot'),
                                             'menu_tie': reply.get('menu_tie'),
+                                            'switch_hits': reply.get('switch_hits', []),
                                             'blocked_reasons': reply.get('blocked_reasons'),
                                             'candidates': len(snapshot['candidates']),
                                             'prune_blocked': _prune_blocked(snapshot)})+'\n')

@@ -1,0 +1,15 @@
+{
+ "description": "teacher_patches:teacher_current (E606) + switches pi_now (E571) and fill_short (E581) = the 172 teacher (..._qicore_pinow_fillshort). Lab measurement budget: 4 comparisons, 60 s cap, comparisons in 2 processes.",
+ "source": "gaia-rl/baseline-teacher-20260917",
+ "factory": "teacher_patches:teacher_current",
+ "kwargs": {
+  "bgg_openings": true,
+  "shared_factions": true,
+  "switches": ["pi_now", "fill_short"]
+ },
+ "comparisons": 4,
+ "horizon_incomes": 1,
+ "frozen": true,
+ "max_seconds": 60,
+ "parallel": 2
+}

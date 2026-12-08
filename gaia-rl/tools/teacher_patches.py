@@ -5984,6 +5984,8 @@ def install_task_dedup():
                 elif power_first == fill.first:
                     power_first = None
             fill_twin = [] if fill is None else [p.Goal(f'root-{fill.first}', 'root', first=fill.first)]
+            if fill is not None:
+                switch_hit('fill_short', snapshot)
             if fill is not None and snapshot['state']['round'] <= 1 and _credit_root[0] is None and _big_root[0] is None:
                 _big_root[0], fill = fill, None     # the opening plan pushes the pairs' place out of the four in round 1
             if power_first is not None and _credit_root[0] is None and _big_root[0] is None:
@@ -9226,6 +9228,7 @@ def big_first_hold(env, snapshot, scores, memory):
     live = [i for i, s in enumerate(scores) if not blocked(s)]
     now = big_first.institute_now(snapshot, live) if _guide.get('pi_now') else ()
     if now:
+        switch_hit('pi_now', snapshot)
         return _block_out(scores, set(range(len(scores)))-now, PI_NOW_WHY)
     return _block_out(scores, big_first.breaking(env, snapshot, live, targets), BIG_FIRST_WHY)
 
@@ -9802,5 +9805,52 @@ def install_eclipse_colony():
     predicate_for._eclipse_colony = True
     predicate_for.__wrapped__ = original
     preparation.predicate_for = predicate_for
+
+
+# ── Switches (user 2026-12-07 「스위치를 통합하고 앞으로 만드는 스위치도 잘 통합시키려면?」, E606) ─────────────────────────────────
+# One table for the parts tried on top of the current base (current_base, the ..._nevlastracks_qicore factory). A switch is a _guide flag
+# that is off in the base; teacher_current(seed, switches=[...]) turns the listed ones on, so a spec says only what differs from the base
+# ("factory": "teacher_patches:teacher_current", "kwargs": {"switches": [...]}). The long-named factories stay so old specs and runs replay.
+# Adding a switch: one row here (status 'trial', off in the base); gate the code on _guide[flag]; call switch_hit(name, snapshot) where the
+# switch changes the search or the choice (teacher_ab logs the root decision's hits as `switch_hits`; hits=False = not wired yet); a test
+# that the factory with the switch equals the old factory, and that the base without it is unchanged. A switch goes into the base only
+# by an A/B verdict or the owner; once settled as always-on, its code path loses the flag and the row is removed (as fed_round_keep, E601).
+SWITCHES = {
+    'pi_now': {'flag': 'pi_now', 'status': 'trial', 'entry': 'E571', 'hits': True,
+               'what': 'Nevlas build the institute at once while the 2-ore power action is open'},
+    'fill_short': {'flag': 'fill_short', 'status': 'trial', 'entry': 'E581', 'hits': True,
+                   'what': 'the open power action that gives the short ore or credits gets one comparison'},
+    'fed_queue_wide': {'flag': 'fed_queue_wide', 'status': 'trial', 'entry': 'E578', 'hits': False,
+                       'what': "the first federation's queue also looks for resource actions, booster and power-action builds"},
+}
+SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
+
+
+def switch_hit(name, snapshot):
+    """Record that switch `name` acted on `snapshot` (pure logging: never changes a decision)."""
+    SWITCH_HITS.append((name, (snapshot or {}).get('steps')))
+
+
+def root_switch_hits(snapshot):
+    """Sorted switch names that acted on the decision of `snapshot` itself (hits inside rollouts have other step counts)."""
+    steps = (snapshot or {}).get('steps')
+    return sorted({name for name, at in SWITCH_HITS if at == steps})
+
+
+def current_base(seed, **kwargs):
+    """The base the switches sit on (E606): today the ..._nevlastracks_qicore factory."""
+    return guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens_creditpaths_fednext_passalt_tsonward_labtwo_tsspare_pilab_fedpower_fedqueue_roundqueue_bigfirst_order_idlecredit_keeptoken_nevlastracks_qicore(seed, **kwargs)
+
+
+def teacher_current(seed, switches=(), **kwargs):
+    """Teacher factory: current_base plus the named switches of SWITCHES (E606). Unknown names stop the start."""
+    switches = list(switches or ())
+    unknown = [name for name in switches if name not in SWITCHES]
+    if unknown:
+        raise ValueError(f'unknown switches {unknown}; known: {sorted(SWITCHES)}')
+    teacher = current_base(seed, **kwargs)
+    for name in switches:
+        _guide[SWITCHES[name]['flag']] = True
+    return teacher
 
 

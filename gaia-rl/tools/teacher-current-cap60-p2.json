@@ -1,0 +1,15 @@
+{
+ "description": "teacher_patches:teacher_current (E606) with no switches = the ..._nevlastracks_qicore stack. Add switches in kwargs.switches (names in teacher_patches.SWITCHES). Lab measurement budget: 4 comparisons, 60 s cap, comparisons in 2 processes.",
+ "source": "gaia-rl/baseline-teacher-20260917",
+ "factory": "teacher_patches:teacher_current",
+ "kwargs": {
+  "bgg_openings": true,
+  "shared_factions": true,
+  "switches": []
+ },
+ "comparisons": 4,
+ "horizon_incomes": 1,
+ "frozen": true,
+ "max_seconds": 60,
+ "parallel": 2
+}
