@@ -1,0 +1,1580 @@
+{
+ "name": "176-fedbowls-replay-175",
+ "kind": "command",
+ "status": "done",
+ "note": "E621 (ㄱ)(토론 1/1 뒤 코덱스 이상 없음 → 진행, 사용자 2026-11-13 규칙): 175-current-vs-kindslots-4r 24판을 lab 엔진(gaia-rl/python)으로 재생 — 작업 트리 엔진은 `candidate index 7 is out of bounds`로 재생 실패. 각 FormFederation 직후 그 좌석의 파워 그릇(bowl1+2+3, 브레인스톤 포함)과 연방 토큰 목록을 기록, 팔별 1–3R 결성 수 · 결성 직후 그릇 토큰 <2 건수(사용자 규칙 ≥2) · 결성 직후 연방 토큰 수 분포. 게임 없음, 판정 없음(관찰). 재생 검증(토론 1/1): 매 걸음 재생 후보의 행동을 기록의 chosen.action과 대조하고, 한 번이라도 어긋난 판은 그 판의 연방을 모두 집계에서 빼고 errors에 걸음 · 두 행동을 남김(작업 트리 엔진 시험에서는 24판 중 14판이 어긋나 걸러짐 — 그래서 lab 엔진). 읽는 법: 검증 통과 판 수 먼저(24 아니면 통과 판만으로, 그 수를 함께 보고), 통과 판들의 결성 수가 175 결정 기록의 같은 판 수와 같은지 확인; 그다음 그릇 <2 비율 A 대 B. 봇 턴에서 이미 한 것(이 작업 밖): compared 중복은 8건(A 7 · B 1, 같은 ordered 계획이 한 결정에서 두 번 — 175 검토의 「1건」은 B만 센 것), 상한 도달 결정의 종류별 완료 발표 간격 함선 11.0초 · root 12.6초 · bgg-opening 21.0초(B)는 비교별 실행 시간이 아니고 중단된 비교가 빠져 함선 가설을 판단 못 함 → 상한 원인 미확인(`lab/scratch_175_kindtime.py`). 예상 10–20분, 제한 1시간.",
+ "host": "agentmaco",
+ "commit": "c2a968ae",
+ "started_at": "2026-12-12T03:40:35+09:00",
+ "finished_at": "2026-12-12T03:40:41+09:00",
+ "command": [
+  "/home/sohegi/projects/gaia-lab/gaia-rl/.venv/bin/python",
+  "lab/scratch_176_fedbowls.py",
+  "--jobs",
+  "4",
+  "--out",
+  "runs/lab-176-fedbowls-replay-175/metrics.json"
+ ],
+ "exit_code": 0,
+ "metrics": {
+  "games_replayed": 24,
+  "errors": [],
+  "summary": {
+   "A": {
+    "formed_r1_3": 36,
+    "bowl_tokens_after": [
+     5,
+     4,
+     7,
+     3,
+     7,
+     4,
+     4,
+     6,
+     4,
+     5,
+     6,
+     4,
+     3,
+     5,
+     3,
+     3,
+     5,
+     4,
+     7,
+     3,
+     7,
+     6,
+     5,
+     6,
+     7,
+     12,
+     4,
+     6,
+     4,
+     3,
+     5,
+     5,
+     5,
+     3,
+     6,
+     7
+    ],
+    "under2": 0,
+    "n_tokens_after": {
+     "1": 36
+    }
+   },
+   "B": {
+    "formed_r1_3": 37,
+    "bowl_tokens_after": [
+     3,
+     7,
+     3,
+     9,
+     4,
+     6,
+     5,
+     9,
+     6,
+     6,
+     4,
+     5,
+     4,
+     4,
+     4,
+     3,
+     3,
+     3,
+     4,
+     6,
+     5,
+     7,
+     8,
+     4,
+     5,
+     9,
+     4,
+     4,
+     4,
+     5,
+     4,
+     5,
+     5,
+     3,
+     7,
+     3,
+     4
+    ],
+    "under2": 0,
+    "n_tokens_after": {
+     "1": 36,
+     "2": 1
+    }
+   }
+  },
+  "federations": [
+   {
+    "game": "pair-000/game-0-A02",
+    "step": 120,
+    "round": 3,
+    "seat": 1,
+    "faction": "Firaks",
+    "arm": "B",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 2,
+     "bowl3": 1,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     8
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-000/game-1-A13",
+    "step": 100,
+    "round": 3,
+    "seat": 0,
+    "faction": "Ivits",
+    "arm": "B",
+    "power": {
+     "bowl1": 4,
+     "bowl2": 0,
+     "bowl3": 3,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     11
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-000/game-1-A13",
+    "step": 128,
+    "round": 3,
+    "seat": 2,
+    "faction": "Nevlas",
+    "arm": "B",
+    "power": {
+     "bowl1": 2,
+     "bowl2": 1,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 2,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     3
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-000/game-1-A13",
+    "step": 130,
+    "round": 3,
+    "seat": 1,
+    "faction": "Firaks",
+    "arm": "A",
+    "power": {
+     "bowl1": 3,
+     "bowl2": 2,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     12
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-000/game-1-A13",
+    "step": 140,
+    "round": 3,
+    "seat": 3,
+    "faction": "Lantids",
+    "arm": "A",
+    "power": {
+     "bowl1": 2,
+     "bowl2": 1,
+     "bowl3": 1,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     3
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-001/game-0-A23",
+    "step": 118,
+    "round": 3,
+    "seat": 3,
+    "faction": "Ivits",
+    "arm": "A",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 4,
+     "bowl3": 3,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     10
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-001/game-0-A23",
+    "step": 145,
+    "round": 3,
+    "seat": 1,
+    "faction": "Firaks",
+    "arm": "B",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 7,
+     "bowl3": 2,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     13
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-001/game-0-A23",
+    "step": 147,
+    "round": 3,
+    "seat": 0,
+    "faction": "Lantids",
+    "arm": "B",
+    "power": {
+     "bowl1": 2,
+     "bowl2": 2,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     3
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-001/game-1-A01",
+    "step": 89,
+    "round": 2,
+    "seat": 3,
+    "faction": "Ivits",
+    "arm": "B",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 4,
+     "bowl3": 2,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     5
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-001/game-1-A01",
+    "step": 90,
+    "round": 2,
+    "seat": 1,
+    "faction": "Firaks",
+    "arm": "A",
+    "power": {
+     "bowl1": 1,
+     "bowl2": 2,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     2
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-001/game-1-A01",
+    "step": 130,
+    "round": 3,
+    "seat": 0,
+    "faction": "Lantids",
+    "arm": "A",
+    "power": {
+     "bowl1": 4,
+     "bowl2": 2,
+     "bowl3": 1,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     2
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-002/game-0-A03",
+    "step": 86,
+    "round": 2,
+    "seat": 2,
+    "faction": "Itars",
+    "arm": "B",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 0,
+     "bowl3": 5,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     2
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-002/game-0-A03",
+    "step": 107,
+    "round": 2,
+    "seat": 1,
+    "faction": "Bescods",
+    "arm": "B",
+    "power": {
+     "bowl1": 3,
+     "bowl2": 2,
+     "bowl3": 4,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     13
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-002/game-0-A03",
+    "step": 140,
+    "round": 3,
+    "seat": 1,
+    "faction": "Bescods",
+    "arm": "B",
+    "power": {
+     "bowl1": 1,
+     "bowl2": 5,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     13,
+     8
+    ],
+    "n_tokens": 2
+   },
+   {
+    "game": "pair-002/game-1-A12",
+    "step": 89,
+    "round": 2,
+    "seat": 1,
+    "faction": "Bescods",
+    "arm": "A",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 1,
+     "bowl3": 3,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     2
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-002/game-1-A12",
+    "step": 143,
+    "round": 3,
+    "seat": 3,
+    "faction": "BalTaks",
+    "arm": "B",
+    "power": {
+     "bowl1": 3,
+     "bowl2": 1,
+     "bowl3": 2,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     13
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-003/game-0-A13",
+    "step": 96,
+    "round": 2,
+    "seat": 0,
+    "faction": "Gleens",
+    "arm": "B",
+    "power": {
+     "bowl1": 3,
+     "bowl2": 1,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     12
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-003/game-0-A13",
+    "step": 106,
+    "round": 2,
+    "seat": 3,
+    "faction": "BalTaks",
+    "arm": "A",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 4,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     2
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-003/game-0-A13",
+    "step": 114,
+    "round": 2,
+    "seat": 2,
+    "faction": "Bescods",
+    "arm": "B",
+    "power": {
+     "bowl1": 2,
+     "bowl2": 1,
+     "bowl3": 2,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     10
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-003/game-0-A13",
+    "step": 147,
+    "round": 3,
+    "seat": 1,
+    "faction": "Itars",
+    "arm": "A",
+    "power": {
+     "bowl1": 4,
+     "bowl2": 0,
+     "bowl3": 2,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     3
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-003/game-1-A02",
+    "step": 107,
+    "round": 2,
+    "seat": 2,
+    "faction": "Bescods",
+    "arm": "A",
+    "power": {
+     "bowl1": 2,
+     "bowl2": 2,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     3
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-003/game-1-A02",
+    "step": 109,
+    "round": 2,
+    "seat": 3,
+    "faction": "BalTaks",
+    "arm": "B",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 4,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     10
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-003/game-1-A02",
+    "step": 148,
+    "round": 3,
+    "seat": 0,
+    "faction": "Gleens",
+    "arm": "A",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 2,
+     "bowl3": 3,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     12
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-003/game-1-A02",
+    "step": 149,
+    "round": 3,
+    "seat": 1,
+    "faction": "Itars",
+    "arm": "B",
+    "power": {
+     "bowl1": 2,
+     "bowl2": 2,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     3
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-004/game-0-A01",
+    "step": 90,
+    "round": 2,
+    "seat": 3,
+    "faction": "HadschHallas",
+    "arm": "B",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 4,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     5
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-004/game-0-A01",
+    "step": 93,
+    "round": 2,
+    "seat": 1,
+    "faction": "Terrans",
+    "arm": "A",
+    "power": {
+     "bowl1": 2,
+     "bowl2": 0,
+     "bowl3": 4,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     3
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-004/game-0-A01",
+    "step": 146,
+    "round": 3,
+    "seat": 0,
+    "faction": "Xenos",
+    "arm": "A",
+    "power": {
+     "bowl1": 2,
+     "bowl2": 0,
+     "bowl3": 2,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     3
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-004/game-0-A01",
+    "step": 155,
+    "round": 3,
+    "seat": 2,
+    "faction": "Ambas",
+    "arm": "B",
+    "power": {
+     "bowl1": 1,
+     "bowl2": 2,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     10
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-004/game-1-A23",
+    "step": 137,
+    "round": 3,
+    "seat": 3,
+    "faction": "HadschHallas",
+    "arm": "A",
+    "power": {
+     "bowl1": 2,
+     "bowl2": 0,
+     "bowl3": 1,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     3
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-004/game-1-A23",
+    "step": 151,
+    "round": 3,
+    "seat": 2,
+    "faction": "Ambas",
+    "arm": "A",
+    "power": {
+     "bowl1": 1,
+     "bowl2": 4,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     10
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-005/game-0-A12",
+    "step": 107,
+    "round": 2,
+    "seat": 0,
+    "faction": "Ambas",
+    "arm": "B",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 0,
+     "bowl3": 3,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     13
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-005/game-0-A12",
+    "step": 154,
+    "round": 3,
+    "seat": 1,
+    "faction": "HadschHallas",
+    "arm": "A",
+    "power": {
+     "bowl1": 2,
+     "bowl2": 1,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     3
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-005/game-0-A12",
+    "step": 157,
+    "round": 3,
+    "seat": 2,
+    "faction": "Xenos",
+    "arm": "A",
+    "power": {
+     "bowl1": 2,
+     "bowl2": 0,
+     "bowl3": 1,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     3
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-005/game-0-A12",
+    "step": 164,
+    "round": 3,
+    "seat": 3,
+    "faction": "Terrans",
+    "arm": "B",
+    "power": {
+     "bowl1": 2,
+     "bowl2": 1,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 4,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     3
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-005/game-1-A03",
+    "step": 95,
+    "round": 2,
+    "seat": 0,
+    "faction": "Ambas",
+    "arm": "A",
+    "power": {
+     "bowl1": 2,
+     "bowl2": 3,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     11
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-005/game-1-A03",
+    "step": 130,
+    "round": 3,
+    "seat": 3,
+    "faction": "Terrans",
+    "arm": "A",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 3,
+     "bowl3": 1,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     8
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-005/game-1-A03",
+    "step": 149,
+    "round": 3,
+    "seat": 2,
+    "faction": "Xenos",
+    "arm": "B",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 0,
+     "bowl3": 4,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     13
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-006/game-0-A02",
+    "step": 58,
+    "round": 2,
+    "seat": 0,
+    "faction": "Tinkeroids",
+    "arm": "A",
+    "power": {
+     "bowl1": 2,
+     "bowl2": 3,
+     "bowl3": 2,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     11
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-006/game-0-A02",
+    "step": 73,
+    "round": 3,
+    "seat": 2,
+    "faction": "Moweyds",
+    "arm": "A",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 0,
+     "bowl3": 3,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     12
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-006/game-1-A13",
+    "step": 48,
+    "round": 2,
+    "seat": 0,
+    "faction": "Tinkeroids",
+    "arm": "B",
+    "power": {
+     "bowl1": 2,
+     "bowl2": 4,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     10
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-006/game-1-A13",
+    "step": 56,
+    "round": 2,
+    "seat": 2,
+    "faction": "Moweyds",
+    "arm": "B",
+    "power": {
+     "bowl1": 1,
+     "bowl2": 4,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     12
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-007/game-0-A23",
+    "step": 53,
+    "round": 1,
+    "seat": 0,
+    "faction": "Tinkeroids",
+    "arm": "B",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 2,
+     "bowl3": 5,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     2
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-007/game-0-A23",
+    "step": 114,
+    "round": 3,
+    "seat": 3,
+    "faction": "Taklons",
+    "arm": "A",
+    "power": {
+     "bowl1": 1,
+     "bowl2": 5,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": "Area1"
+    },
+    "fed_tokens": [
+     11
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-007/game-0-A23",
+    "step": 115,
+    "round": 3,
+    "seat": 2,
+    "faction": "Geodens",
+    "arm": "A",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 5,
+     "bowl3": 1,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     2
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-007/game-1-A01",
+    "step": 83,
+    "round": 2,
+    "seat": 0,
+    "faction": "Tinkeroids",
+    "arm": "A",
+    "power": {
+     "bowl1": 4,
+     "bowl2": 1,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     11
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-007/game-1-A01",
+    "step": 123,
+    "round": 3,
+    "seat": 1,
+    "faction": "Moweyds",
+    "arm": "A",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 5,
+     "bowl3": 1,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     5
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-007/game-1-A01",
+    "step": 132,
+    "round": 3,
+    "seat": 2,
+    "faction": "Geodens",
+    "arm": "B",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 7,
+     "bowl3": 1,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     2
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-008/game-0-A03",
+    "step": 96,
+    "round": 2,
+    "seat": 3,
+    "faction": "SpaceGiants",
+    "arm": "A",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 0,
+     "bowl3": 7,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     11
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-008/game-0-A03",
+    "step": 103,
+    "round": 2,
+    "seat": 2,
+    "faction": "Xenos",
+    "arm": "B",
+    "power": {
+     "bowl1": 2,
+     "bowl2": 2,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     3
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-008/game-0-A03",
+    "step": 134,
+    "round": 3,
+    "seat": 0,
+    "faction": "Terrans",
+    "arm": "A",
+    "power": {
+     "bowl1": 5,
+     "bowl2": 7,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     2
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-008/game-0-A03",
+    "step": 148,
+    "round": 3,
+    "seat": 1,
+    "faction": "Darkanians",
+    "arm": "B",
+    "power": {
+     "bowl1": 4,
+     "bowl2": 1,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     10
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-008/game-1-A12",
+    "step": 111,
+    "round": 2,
+    "seat": 2,
+    "faction": "Xenos",
+    "arm": "A",
+    "power": {
+     "bowl1": 2,
+     "bowl2": 2,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     3
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-008/game-1-A12",
+    "step": 124,
+    "round": 3,
+    "seat": 1,
+    "faction": "Darkanians",
+    "arm": "A",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 3,
+     "bowl3": 3,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     2
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-008/game-1-A12",
+    "step": 146,
+    "round": 3,
+    "seat": 0,
+    "faction": "Terrans",
+    "arm": "B",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 9,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     2
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-008/game-1-A12",
+    "step": 147,
+    "round": 3,
+    "seat": 3,
+    "faction": "SpaceGiants",
+    "arm": "B",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 4,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     10
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-009/game-0-A13",
+    "step": 75,
+    "round": 1,
+    "seat": 3,
+    "faction": "SpaceGiants",
+    "arm": "A",
+    "power": {
+     "bowl1": 2,
+     "bowl2": 1,
+     "bowl3": 1,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     3
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-009/game-0-A13",
+    "step": 104,
+    "round": 2,
+    "seat": 2,
+    "faction": "Xenos",
+    "arm": "B",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 4,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     8
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-009/game-0-A13",
+    "step": 134,
+    "round": 3,
+    "seat": 0,
+    "faction": "Darkanians",
+    "arm": "B",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 2,
+     "bowl3": 2,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     2
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-009/game-1-A02",
+    "step": 101,
+    "round": 2,
+    "seat": 2,
+    "faction": "Xenos",
+    "arm": "A",
+    "power": {
+     "bowl1": 2,
+     "bowl2": 1,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     3
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-009/game-1-A02",
+    "step": 145,
+    "round": 3,
+    "seat": 3,
+    "faction": "SpaceGiants",
+    "arm": "B",
+    "power": {
+     "bowl1": 2,
+     "bowl2": 3,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     2
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-010/game-0-A01",
+    "step": 71,
+    "round": 1,
+    "seat": 0,
+    "faction": "Geodens",
+    "arm": "A",
+    "power": {
+     "bowl1": 3,
+     "bowl2": 2,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     12
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-010/game-0-A01",
+    "step": 125,
+    "round": 2,
+    "seat": 1,
+    "faction": "Xenos",
+    "arm": "A",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 0,
+     "bowl3": 5,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     13
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-010/game-0-A01",
+    "step": 132,
+    "round": 2,
+    "seat": 3,
+    "faction": "Taklons",
+    "arm": "B",
+    "power": {
+     "bowl1": 3,
+     "bowl2": 0,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": "Area1"
+    },
+    "fed_tokens": [
+     2
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-010/game-1-A23",
+    "step": 66,
+    "round": 1,
+    "seat": 0,
+    "faction": "Geodens",
+    "arm": "B",
+    "power": {
+     "bowl1": 3,
+     "bowl2": 1,
+     "bowl3": 1,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     12
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-010/game-1-A23",
+    "step": 109,
+    "round": 2,
+    "seat": 1,
+    "faction": "Xenos",
+    "arm": "B",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 5,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     5
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-010/game-1-A23",
+    "step": 175,
+    "round": 3,
+    "seat": 1,
+    "faction": "Xenos",
+    "arm": "B",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 0,
+     "bowl3": 3,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     13
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-010/game-1-A23",
+    "step": 188,
+    "round": 3,
+    "seat": 3,
+    "faction": "Taklons",
+    "arm": "A",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 2,
+     "bowl3": 2,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": "Area1"
+    },
+    "fed_tokens": [
+     2
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-011/game-0-A12",
+    "step": 96,
+    "round": 2,
+    "seat": 2,
+    "faction": "Geodens",
+    "arm": "A",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 1,
+     "bowl3": 2,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     13
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-011/game-0-A12",
+    "step": 127,
+    "round": 3,
+    "seat": 3,
+    "faction": "Terrans",
+    "arm": "B",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 6,
+     "bowl3": 1,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     12
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-011/game-0-A12",
+    "step": 130,
+    "round": 3,
+    "seat": 0,
+    "faction": "Xenos",
+    "arm": "B",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 3,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     5
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-011/game-1-A03",
+    "step": 88,
+    "round": 2,
+    "seat": 0,
+    "faction": "Xenos",
+    "arm": "A",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 4,
+     "bowl3": 2,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     13
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-011/game-1-A03",
+    "step": 98,
+    "round": 2,
+    "seat": 3,
+    "faction": "Terrans",
+    "arm": "A",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 4,
+     "bowl3": 3,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": null
+    },
+    "fed_tokens": [
+     12
+    ],
+    "n_tokens": 1
+   },
+   {
+    "game": "pair-011/game-1-A03",
+    "step": 102,
+    "round": 2,
+    "seat": 1,
+    "faction": "Taklons",
+    "arm": "B",
+    "power": {
+     "bowl1": 0,
+     "bowl2": 3,
+     "bowl3": 0,
+     "gaia_bowl": 0,
+     "gaia_forming": 0,
+     "brainstone": "Area1"
+    },
+    "fed_tokens": [
+     6
+    ],
+    "n_tokens": 1
+   }
+  ]
+ }
+}
