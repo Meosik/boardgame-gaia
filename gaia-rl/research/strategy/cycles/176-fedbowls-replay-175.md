@@ -29,8 +29,9 @@ Not a part test. The rule "≥2 tokens after forming" held in all 73 federations
 
 ## Reading (HANDOFF 1 order)
 
-- The bowl question from E621 is answered: neither arm forms by emptying the bowls in rounds 1–3 (0/36 · 0/37); B's
-  slightly higher ≤3 count (9 vs 7) is noise-sized (counts of 7–9, no CI). kind_slots does not change bowl safety.
+- In these 24 games (175, budget invalid) no federation in rounds 1–3 left <2 bowl tokens in either arm (0/36 · 0/37);
+  B's ≤3 count (9 vs 7) is too small to read (no CI). This is an observation under this condition only — it does not
+  show that kind_slots has no effect on bowl safety (debate 1/1).
 - Federation tokens: 71 of 73 are a seat's first federation, so "1 token held" there says nothing about spending.
   Only two seats formed twice in R1–3: pair-010/game-1-A23 seat 1 (R2 token 5 spent before the R3 forming → holds 1)
   and the B Bescods seat above (R2 token 13 still unspent at the R3 forming → holds 2). Too few second formings to
@@ -44,7 +45,7 @@ No code or deployment change. Lab queue empty.
 ## Proposal (user decision, nothing queued)
 
 - (ㄱ) E621 (ㄷ): keep kind_slots off by default, implement "federation step unification" (E620) first — bot turn, design
-  from E614. Bowl safety is not a reason against kind_slots, but 175 gives no gain either.
+  from E614. No bowl violation was seen in 175 under kind_slots, and 175 shows no gain either.
 - (ㄴ) E621 (ㄴ): re-run 175 with a cap or comparison-only budget so the run is valid — the cap number is the user's (≈7 h).
 - (ㄷ) Log per-comparison start/end/abort times so the cap-hit cause can be read (Sonnet, small) before (ㄴ).
 Bot recommendation: (ㄷ) → (ㄴ) once the user sets the cap; (ㄱ) in parallel.
