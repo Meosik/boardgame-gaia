@@ -2649,6 +2649,60 @@ class OpeningBudgetTests(unittest.TestCase):
         self.assertEqual(p.interleave_families(roots, None), roots)                  # consumed: next call untouched
         self.assertEqual(p.interleave_families([3, 1], None), [3, 1])
 
+    def _kind_search(self, on, phase='ActionPhase'):
+        """goals_for -> scoring_pairs -> roots interleave as search calls them, kind_slots on or off; (goals, paired, roots)."""
+        import four_factions.preparation as p
+        from four_factions.preparation import Goal
+        for name in ('goals_for', 'interleave_families', 'scoring_pairs'):
+            self.addCleanup(setattr, p, name, getattr(p, name))
+        self.addCleanup(tp._guide.pop, 'kind_slots', None)
+        tp._guide['kind_slots'] = on
+        actions = [{'type': 'Build', 'coord': '0,0'}, {'type': 'Build', 'coord': '1,0'},
+                   {'type': 'Upgrade', 'coord': '2,0', 'to': 'TradingStation'}, {'type': 'ResearchAdvance', 'track': 'Economy'},
+                   {'type': 'Pass'}, {'type': 'PowerAction', 'id': 1, 'coord': '3,0'}]
+        snapshot = {'state': {'phase': {phase: {}}, 'players': {0: {'faction': 'Terrans'}}}, 'player': 0, 'steps': 7,
+                    'candidates': [{'action': a} for a in actions]}
+        scores = [(10, ''), (9, ''), (8, ''), (7, ''), (1, ''), (6, '')]
+        research = Goal('Economy-2', 'research', target='Economy', level=2)
+        seed = Goal('fed-seed@1,0', 'root', first=1)
+        p.goals_for = lambda snapshot, **kwargs: [research]
+        p.interleave_families = lambda items, family: list(items)
+        p.scoring_pairs = lambda snapshot, scores, goals: [seed]
+        tp.install_task_dedup()
+        goals = p.interleave_families(p.goals_for(snapshot), None)
+        paired = p.scoring_pairs(snapshot, scores, goals)
+        roots = [Goal(f'root-{i}', 'root', first=i) for i in (1, 2, 3, 5, 4)]
+        return goals, paired, p.interleave_families(roots, None)
+
+    def test_kind_slots_reorders_search_lists_by_kind(self):
+        """E617–E619: control (mine, 10) first; then the federation seed (mine + federation), the upgrade, the research
+        plan (no first move: the best research root's 7, ahead of root-3 by order), the power-action mine (costly), pass;
+        then the kinds in turn: mine's root-1, research's root-3. Pairs and roots end empty: search's merge = that order."""
+        goals, paired, roots = self._kind_search(True)
+        self.assertEqual([g.name for g in goals],
+                         ['fed-seed@1,0', 'root-2', 'Economy-2', 'root-5', 'root-4', 'root-1', 'root-3'])
+        self.assertEqual((paired, roots), ([], []))
+
+    def test_kind_slots_off_or_outside_action_phase_unchanged(self):
+        for on, phase in ((False, 'ActionPhase'), (True, 'Setup')):
+            goals, paired, roots = self._kind_search(on, phase)
+            self.assertEqual([g.name for g in goals], ['Economy-2'])
+            self.assertEqual([g.name for g in paired], ['fed-seed@1,0'])
+            self.assertEqual([g.name for g in roots], ['root-1', 'root-2', 'root-3', 'root-5', 'root-4'])
+
+    def test_kind_slots_goal_kinds(self):
+        from four_factions.preparation import Goal
+        snapshot = {'state': {'players': {0: {'faction': 'Terrans'}}}, 'player': 0,
+                    'candidates': [{'action': {'type': 'PowerAction', 'id': 1, 'coord': '3,0'}}]}
+        kinds = lambda goal: set(tp._goal_kinds(snapshot, goal))
+        self.assertEqual(kinds(Goal('root-0', 'root', first=0)), {'costly', 'mine'})
+        self.assertEqual(kinds(Goal('fed-refill', 'root', first=0)), {'costly', 'mine', 'federation'})
+        self.assertEqual(kinds(Goal('colony@2,0', 'colony', '2,0')), {'mine'})
+        self.assertEqual(kinds(Goal('x', 'faction-action', target='GaiaFormation')), {'gaia'})
+        self.assertEqual(kinds(Goal('x', 'ship', target='Rebellion', payoff='RebellionGainTechTile')), {'costly', 'research'})
+        self.assertEqual(kinds(Goal('x', 'ship', target='Rebellion')), {'explore'})
+        self.assertEqual(kinds(Goal('x', 'weird')), {'other:weird'})
+
     def _exec_dedup(self, mj01, goals_in, pairs_out=()):
         """goals_for -> insert nothing -> scoring_pairs, with the mj01 gate on or off; returns (goals, paired)."""
         import four_factions.preparation as p

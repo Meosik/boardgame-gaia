@@ -5920,6 +5920,103 @@ def _wrapper_flags(wrapper, inner, flag):
     wrapper.__wrapped__ = inner
 
 
+# ── kind_slots (user 2026-12-11 E617–E619, design research/strategy/fed-round-plan-design-20261211.md §7–9) ─────────────
+# All comparison slots by action kind: the whole task order (control, goals, roots, pairs as search merges them) is
+# reordered by faction_teachers.kind_slots.fill_slots — one best-scored task per kind first, a task covering every kind
+# it belongs to, then the kinds in turn. A task's kinds are those of its first move (root goals carry it); a plan
+# without a first move takes the kinds of its next pending step and, as its score, the best open root of those kinds
+# (an approximation: the plan stands for its kind, the rollout judges). Federation plans (federation-*, fed-seed@,
+# fed-queue, fed-refill, federation-race) are one kind 'federation' besides their move's kinds. search's own lists are
+# rewritten in place (goals = the new order, pairs and roots empty) so tasks = control + that order.
+_kind_refs = []     # (snapshot, scores, goals, paired) of the search being built; the roots interleave consumes it
+FED_KIND_PREFIXES = ('federation-', 'fed-seed@', 'fed-queue', 'fed-refill')
+_FAMILY_KINDS = {'colony': 'mine', 'expansion': 'mine', 'upgrade': 'upgrade', 'research': 'research',
+                 'technology': 'research', 'federation-race': 'federation'}
+
+
+def _kind_slots_module():
+    """experiments/faction_teachers/kind_slots.py by path: the teacher runs on a frozen tree whose faction_teachers
+    package has no kind_slots, and putting experiments/ on sys.path would shadow that frozen package."""
+    import sys
+    module = sys.modules.get('gaia_kind_slots')
+    if module is None:
+        import importlib.util
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            'experiments', 'faction_teachers', 'kind_slots.py')
+        spec = importlib.util.spec_from_file_location('gaia_kind_slots', path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        sys.modules['gaia_kind_slots'] = module
+    return module
+
+
+def _goal_kinds(snapshot, goal, depth=0):
+    action_kinds = _kind_slots_module().action_kinds
+    candidates = snapshot['candidates']
+    first = getattr(goal, 'first', None)
+    if isinstance(first, int) and 0 <= first < len(candidates):
+        kinds = set(action_kinds(candidates[first]['action']))
+    elif goal.family in _FAMILY_KINDS:
+        kinds = {_FAMILY_KINDS[goal.family]}
+    elif goal.family in ('ordered', 'sequence') and depth < 4:
+        from four_factions.preparation import achieved
+        pending = [s for s in goal.steps if not achieved(snapshot, snapshot['player'], s)]
+        kinds = set(_goal_kinds(snapshot, pending[0], depth+1)) if pending else {'other:done'}
+    elif goal.family == 'faction-action' and goal.target:
+        kinds = set(action_kinds({'type': goal.target.partition(':')[0], 'coord': goal.coord}))
+    elif goal.family == 'ship':
+        kinds = set(action_kinds({'type': goal.payoff})) if goal.payoff else {'explore'}
+    else:
+        kinds = {f'other:{goal.family}'}
+    if str(goal.name).startswith(FED_KIND_PREFIXES):
+        kinds.add('federation')
+    return frozenset(kinds)
+
+
+def _goal_score(snapshot, scores, goal, kinds):
+    """The root ranking value of the goal's first move; without one, the best open root sharing a kind (-inf if none)."""
+    action_kinds = _kind_slots_module().action_kinds
+    from four_factions.preparation import blocked
+    first = getattr(goal, 'first', None)
+    if isinstance(first, int) and 0 <= first < len(scores):
+        return scores[first][0]
+    values = [scores[i][0] for i, c in enumerate(snapshot['candidates'])
+              if i < len(scores) and not blocked(scores[i]) and kinds & action_kinds(c['action'])]
+    return max(values) if values else float('-inf')
+
+
+def kind_slot_order(snapshot, scores, tasks):
+    """`tasks` (control first, then search's merged order) reordered by kind; the control stays first."""
+    fill_slots = _kind_slots_module().fill_slots
+    items = []
+    for i, goal in enumerate(tasks):
+        kinds = _goal_kinds(snapshot, goal)
+        items.append((i, kinds, _goal_score(snapshot, scores, goal, kinds)))
+    order = fill_slots(items, limit=len(items)) if items else []
+    if order and order[0] != 0:         # the control is the ranking's best; keep search's first place for it
+        order = [0] + [i for i in order if i != 0]
+    return [tasks[i] for i in order]
+
+
+def kind_slot_lists(snapshot, scores, goals, roots, paired):
+    """search's goals / roots / pairs rewritten so that its merge yields control + kind_slot_order (in place for goals and
+    pairs; the roots list is returned). Outside the action phase the lists pass through."""
+    from four_factions.preparation import Goal, best_index
+    phase = snapshot['state'].get('phase')
+    if not isinstance(phase, dict) or 'ActionPhase' not in phase:
+        return roots
+    control_first = best_index(scores, range(len(scores)))
+    merged = []
+    for i in range(max(len(goals), len(roots), len(paired))):
+        merged += [lst[i] for lst in (goals, roots, paired) if i < len(lst)]
+    ordered = kind_slot_order(snapshot, scores, [Goal('current-choice', first=control_first), *merged])[1:]
+    if ordered != merged:
+        switch_hit('kind_slots', snapshot)
+    goals[:] = ordered
+    paired[:] = []
+    return []
+
+
 def install_task_dedup():
     """Each plan once in the comparison order (lab 103, E90). search builds control, goals[0], roots[0], paired[0],
     goals[1], … and a remembered plan inserted at goals[0] can be proposed again — by goals_for itself (A arm, 15% of
@@ -5939,6 +6036,7 @@ def install_task_dedup():
             if p.goals_for is not goals_for:    # an inner layer left by an earlier install must not consume _task_seen
                 return inner_goals(snapshot, **kwargs)
             _task_seen.clear()
+            _kind_refs.clear()
             try:
                 player = snapshot['state']['players'][snapshot['player']]
                 _task_exec_key[0] = bool(_part(player, 'mj01'))
@@ -6009,6 +6107,7 @@ def install_task_dedup():
                     paired.append(goal)
             _task_seen[:] = kept + paired + fill_twin       # the same move is not compared again as a root
             _pass_alt[0] = (snapshot, scores, kept, paired) if _guide.get('pass_alt') and not setup else None
+            _kind_refs[:] = [(snapshot, scores, goals, paired)] if _guide.get('kind_slots') and not setup else []
             return paired
         _wrapper_flags(scoring_pairs, inner_pairs, '_task_dedup')
         scoring_pairs._task_dedup_outer = True
@@ -6037,6 +6136,9 @@ def install_task_dedup():
                 result = pass_alt_roots(result, *search)
             if roots and _big_root[0] is not None:          # big_first: the second building takes the first root's comparison
                 result, _big_root[0] = [_big_root[0], *result], None
+            if roots and _kind_refs:                        # kind_slots (E617–E619): last, over the whole order
+                snapshot, scores, goals, paired = _kind_refs.pop()
+                result = kind_slot_lists(snapshot, scores, goals, result, paired)
             return result
         _wrapper_flags(interleave_families, inner_interleave, '_task_dedup')
         interleave_families._task_dedup_outer = True
@@ -9727,6 +9829,8 @@ SWITCHES = {
                    'what': 'the open power action that gives the short ore or credits gets one comparison'},
     'fed_queue_wide': {'flag': 'fed_queue_wide', 'status': 'trial', 'entry': 'E578', 'hits': False,
                        'what': "the first federation's queue also looks for resource actions, booster and power-action builds"},
+    'kind_slots': {'flag': 'kind_slots', 'status': 'trial', 'entry': 'E617-E619', 'hits': True,
+                   'what': 'all comparison slots by action kind: one best task per kind first, then the kinds in turn'},
 }
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 
