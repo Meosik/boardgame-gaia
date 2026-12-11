@@ -362,7 +362,8 @@ def decision_timing(audit, decision, tick):
     no fallback flag). 'choose' is the worker's whole teacher.choose; 'search' is budget_teacher._choose inside it
     (the rest is wrappers around choose); 'stages' are budget_teacher.stages ({} when the decision returned before
     any stage was recorded, e.g. the booster-tier immediate return); 'published_at' the seconds at which results
-    were published (first = root ranking). 'audit_fresh' false = this decision did not go through budget_teacher
+    were published (first = root ranking). 'comparisons' = per-comparison submitted/started/ended seconds and status
+    (done, error, aborted, sequential…), from parallel_search. 'audit_fresh' false = this decision did not go through budget_teacher
     (an immediate return), so the other fields are absent."""
     timing = {'choose': round(time.monotonic()-tick, 3), 'audit_fresh': audit.get('decision_id') == decision}
     if timing['audit_fresh']:
@@ -370,6 +371,7 @@ def decision_timing(audit, decision, tick):
         seconds = inner.get('seconds')
         timing.update({'search': None if seconds is None else round(seconds, 3), 'cap': inner.get('cap'),
                        'published_at': inner.get('published_at'), 'stages': inner.get('stages') or {},
+                       'comparisons': inner.get('comparisons') or [],
                        'time_capped': audit.get('time_capped'), 'budget_stopped': audit.get('budget_stopped'),
                        'expired_before_search': audit.get('expired_before_search')})
     return timing

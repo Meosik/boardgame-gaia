@@ -36,6 +36,7 @@ def count_distinct_firsts(enabled):
 
 
 stages = {}            # seconds per stage of the current decision (115e): _choose and parallel_search add to it
+comparisons = []       # per-comparison timing of the current decision (parallel_search fills it; timing only, never read by the search); times are absolute time.monotonic() values
 
 
 def add_stage(name, seconds):
@@ -88,6 +89,7 @@ def _choose(self, snapshot):
     from four_factions.preparation import SearchExpired, search
     started = time.monotonic()
     stages.clear()
+    comparisons.clear()
     if self.env is None or json.loads(self.env.snapshot_json()) != snapshot:
         raise ValueError('Budget teacher must be bound to the current native snapshot')
     if snapshot['steps'] != len(self.prefix):
@@ -164,7 +166,11 @@ def _choose(self, snapshot):
                        'timing': {'seconds': elapsed, 'quick_fallback_used': False,
                                   'cap': cap if cap is None or math.isfinite(cap) else None,
                                   'published_at': published,
-                                  'stages': {name: round(seconds, 3) for name, seconds in stages.items()}}}
+                                  'stages': {name: round(seconds, 3) for name, seconds in stages.items()},
+                                  'comparisons': [
+                                      {**c, **{k: None if c.get(k) is None else round(c[k]-started, 3)
+                                               for k in ('submitted', 'started', 'ended')}}
+                                      for c in comparisons]}}
     return snapshot['decision_id'], index
 
 

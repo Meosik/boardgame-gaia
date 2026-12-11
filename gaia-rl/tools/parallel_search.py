@@ -22,7 +22,7 @@ import multiprocessing
 import os
 import time
 
-_state = {'pool': None, 'processes': 0, 'prefetch': None, 'root': None, 'horizon': 1}
+_state = {'pool': None, 'processes': 0, 'prefetch': None, 'submitted': None, 'root': None, 'horizon': 1}
 
 
 def _key(snapshot):
@@ -37,7 +37,9 @@ def _memory_key(memory):
 
 def _compute(job):
     """In a worker: rebuild the position, choose the route's first move, roll it out."""
+    t0 = time.monotonic()    # CLOCK_MONOTONIC is system-wide on Linux: worker and parent times are comparable
     import budget_teacher
+    budget_teacher.comparisons.clear()   # the worker's own rollout wrapper appends here; nobody reads it, keep it small
     from gaia_rl import Environment
     import four_factions.preparation as preparation
     from four_factions.preparation import Policies, PolicyCache, goal_from_dict
@@ -62,7 +64,8 @@ def _compute(job):
             import rollout_dump
             rollout_dump.dump_no_continuation(exc, directory)
         raise
-    return first, result
+    t1 = time.monotonic()
+    return first, result, t0, t1
 
 
 # ── parent side ───────────────────────────────────────────────────────────────────────
@@ -159,9 +162,12 @@ def _prefetch(env, snapshot, memory, budget, kwargs):
         horizon = _state['horizon']
     deadline = kwargs.get('hard_deadline', math.inf)
     pending = {}
+    submitted = {}
     for goal in tasks[:budget]:
         job = (state_json, policies.memory, scores, asdict(goal), settings, capture, horizon, deadline)
         pending[goal] = _state['pool'].apply_async(_compute, (job,))
+        submitted[goal] = time.monotonic()
+    _state['submitted'] = submitted
     _state['prefetch'] = (_key(snapshot), memory_after, pending)
 
 
@@ -172,6 +178,31 @@ def _lookup(snapshot, goal, policies):
     if prefetch[1] != _memory_key(policies.memory):
         return None
     return prefetch[2][goal]
+
+
+def _record_prefetch():
+    """Timing only: append each prefetched comparison's submitted/started/ended and status to budget_teacher.comparisons."""
+    try:
+        import budget_teacher
+        prefetch = _state['prefetch']
+        if prefetch is None:
+            return
+        submitted = _state.get('submitted') or {}
+        for goal, future in prefetch[2].items():
+            entry = {'goal': getattr(goal, 'name', str(goal)), 'family': getattr(goal, 'family', None),
+                     'submitted': submitted.get(goal), 'started': None, 'ended': None}
+            if future.ready():
+                if future.successful():
+                    entry['status'] = 'done'
+                    entry['started'], entry['ended'] = future.get(0)[2:4]
+                else:
+                    entry['status'] = 'error'
+            else:
+                entry['status'] = 'aborted'
+                entry['ended'] = time.monotonic()
+            budget_teacher.comparisons.append(entry)
+    except Exception:
+        pass
 
 
 def _drop_unfinished():
@@ -236,12 +267,28 @@ def install(processes):
             if future is not None:
                 wait = None if deadline == math.inf else max(0.0, deadline-time.monotonic())
                 try:
-                    cached_first, result = future.get(wait)
+                    cached_first, result = future.get(wait)[:2]
                 except multiprocessing.TimeoutError:
                     raise p.SearchExpired('parallel comparison passed the deadline')
                 if cached_first == first:
                     return result
-            return inner_rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs)
+            t0 = time.monotonic()
+            status = 'sequential'
+            try:
+                return inner_rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs)
+            except p.SearchExpired:
+                status = 'sequential-expired'
+                raise
+            except Exception:
+                status = 'sequential-error'
+                raise
+            finally:
+                try:
+                    budget_teacher.comparisons.append(
+                        {'goal': getattr(goal, 'name', str(goal)), 'family': getattr(goal, 'family', None),
+                         'submitted': None, 'started': t0, 'ended': time.monotonic(), 'status': status})
+                except Exception:
+                    pass
         # Other patches (e.g. the Geodens look-ahead) unwrap `__wrapped__` to find the tree's
         # rollout, so keep exposing it rather than the wrapper underneath.
         rollout.__wrapped__ = getattr(inner_rollout, '__wrapped__', inner_rollout)
@@ -270,11 +317,13 @@ def install(processes):
                                            **{**kwargs, 'hard_deadline': math.inf})
                 return original_search(env, snapshot, memory, publish, **kwargs)
             finally:
+                _record_prefetch()
                 mark = time.monotonic()
                 _drop_unfinished()
                 budget_teacher.add_stage('drop_unfinished', time.monotonic()-mark)
                 budget_teacher.add_stage('parallel_search', time.monotonic()-entered)   # the whole wrapper
                 _state['prefetch'] = None
+                _state['submitted'] = None
                 _state['root'] = None
         search._parallel = True
         p.search = search
