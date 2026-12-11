@@ -141,8 +141,12 @@ for run in map(Path, sys.argv[1:]):
                 else:
                     if r['start_b3'] is None:
                         r['start_b3'] = b3
+                    if r.get('short_at_start') is None and any(x['type'] == 'Pass' for x in acts):
+                        inc = production(st, p, include_booster=False)
+                        r['short_at_start'] = short(p['resources']['ore']+inc[0], p['resources']['credits']+inc[1]) == k[2]
                     r['reached'] |= b3*each >= 4
                     r['reached_kept'] |= (b3+r['kept'])*each >= 4
+                    r['reached_kept_cur'] = r.get('reached_kept_cur', False) or (b3+r.get('kept_cur', 0))*each >= 4
                 d = after-b3
                 if a['type'] == 'ChargePower':
                     r['declined'] += a.get('accept') is False and ph == 'cur'
@@ -153,6 +157,8 @@ for run in map(Path, sys.argv[1:]):
                     r['spent'][ph][lab] -= d
                     if lab != 'target power action':
                         r['kept'] -= d
+                        if ph == 'cur':
+                            r['kept_cur'] = r.get('kept_cur', 0)-d
                 r['acts'][n] = a
                 if spends_power(a):
                     if r['conv_from'] is None:
@@ -186,7 +192,10 @@ for run in map(Path, sys.argv[1:]):
                 c[f'{ph} conv -> next main action ' + ('legal without it' if ok else 'needed it')] += 1
             for ph in ('prev', 'cur'):
                 spent[r['best'], ph].update(r['spent'][ph])
-            rows.append((run.name[4:7], k, r['best'][:5], 'b3 prev_end', r['prev_end_b3'], 'start', r['start_b3'],
+            c['short (same resource) at first main turn of the round'] += bool(r.get('short_at_start'))
+            c['reached only if cur-round spends kept'] += (not r['reached']) and r.get('reached_kept_cur', False)
+            c['reached only if prev-round spends undone too'] += (not r.get('reached_kept_cur', False)) and r['reached_kept']
+            rows.append((run.name[4:7], k, r['best'][:5], 'short@start', r.get('short_at_start'), 'kept_cur', r.get('reached_kept_cur'), 'b3 prev_end', r['prev_end_b3'], 'start', r['start_b3'],
                          'reached', r['reached'], r['reached_kept'], dict(r['spent']['prev']), dict(r['spent']['cur']), r['checks']))
 for k in KEEP:
     print(k, dict(out[k]))
