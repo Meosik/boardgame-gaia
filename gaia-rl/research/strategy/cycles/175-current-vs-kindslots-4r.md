@@ -44,7 +44,7 @@ off zero; per-pair spread (−21.8 … +14.0) is inside the ±50 same-code drift
   advanced 112 · colony 108 · **federations 83** · upgrade 82 · lost-fleet 36 · research 14 · federation-race 1.
 - Cap-hit decisions (>60 s): A 192 (R1 119 · R2 48 · R3 25), B 239 (R1 126 · R2 75 · R3 38); both complete ≈3.8 of 8 slots.
   Completed families there: A root 257 · current 176 · bgg-opening 137 · ordered 88; **B current 233 · ship 196** · root 152 ·
-  bgg-opening 106 · sequence 67. The extra cap hits are in R2–3 (+40) and B spends its time on ship-kind rollouts.
+  bgg-opening 106 · sequence 67. The extra cap hits are in R2–3 (+40); ship-kind comparisons finish often in them, but per-kind time and which comparison was cut are not recorded here — cause unconfirmed (debate 1/1).
 - Federations (user's question): formed in R1–3 A 36 / 48 seats (0.75 per seat, R1 2 · R2 15 · R3 19), B 37 (0.77, R1 2 · R2 15 · R3 20);
   seats with none by the end of R3 A 12 · B 13; first federation round identical (R1 2 · R2 15 · R3 19/18).
 - **Not measured**: bowl tokens right after forming and federation tokens left — the replay fails in the work-tree engine
@@ -57,8 +57,8 @@ off zero; per-pair spread (−21.8 … +14.0) is inside the ±50 same-code drift
 - ② activation: fired (445 decisions), but with cmp 8 at 60 s only ≈3.8 slots finish in hard decisions, so the kind order
   mostly swaps *which* 3–4 plans finish; the federation kind finished only 83 times in 1755 decisions.
 - ③ scope: the federation stage is still the old layers grouped as one kind (E620) — the user's "연방 제대로" target is not
-  built yet; federation counts are equal (0.75 vs 0.77), so kind_slots alone does not move federations.
-- ④ interaction: ship-kind plans take the freed slots and are slow → more cap hits in B (the budget failure itself).
+  built yet; federation counts are equal (0.75 vs 0.77), i.e. nearly the same under this 60 s budget (36 vs 37 formations, budget invalid) — no claim about kind_slots and federations beyond that.
+- ④ interaction (hypothesis, unconfirmed): ship-kind plans take freed slots and may be slow → more cap hits in B. Needs per-kind rollout time and the cut comparison's kind (part of (ㄱ)).
 - Health: clean games; budget asymmetry by rule (라) is the only failure.
 - Second-model review: the result page has no `## 검수` section (neither a review nor `검수 실패`).
 
@@ -67,8 +67,9 @@ No code or deployment change. Lab queue empty.
 ## Proposal (user decision, nothing queued)
 
 - (ㄱ) Bot-turn / short command job: replay in the lab engine to read bowl tokens after forming and federation tokens left,
-  and locate the one duplicate (≈15 min lab, no games).
+  locate the one duplicate, and check per-kind rollout time / the kind of the cut comparison in cap-hit decisions if the
+  logs hold it (else "원인 미확인") (≈15 min lab, no games).
 - (ㄴ) Re-run 175 so no arm hits the cap differently — the cap (e.g. 120 s) or a comparison-count-only budget is the user's number
   (≈ 2× lab hours at 120 s).
-- (ㄷ) Leave kind_slots off by default; build the federation stage (E620 "아직") before another A/B — federations did not move.
+- (ㄷ) Leave kind_slots off by default; build the federation stage (E620 "아직") before another A/B — on its own design grounds (E614 design, E620 "아직"), not on this held result.
 Bot recommendation: (ㄱ) now, then (ㄷ); (ㄴ) only if the user wants the kind_slots verdict itself.
