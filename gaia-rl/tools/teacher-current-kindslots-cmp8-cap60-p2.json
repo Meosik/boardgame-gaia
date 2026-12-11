@@ -1,0 +1,15 @@
+{
+ "description": "teacher_patches:teacher_current (E606) + switch kind_slots (E617-E620), 8 comparisons (E612 lab 3 B arm). 60 s cap, comparisons in 2 processes.",
+ "source": "gaia-rl/baseline-teacher-20260917",
+ "factory": "teacher_patches:teacher_current",
+ "kwargs": {
+  "bgg_openings": true,
+  "shared_factions": true,
+  "switches": ["kind_slots"]
+ },
+ "comparisons": 8,
+ "horizon_incomes": 1,
+ "frozen": true,
+ "max_seconds": 60,
+ "parallel": 2
+}
