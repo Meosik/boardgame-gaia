@@ -4,6 +4,9 @@ User decisions E617/E618 2026-12-11: all comparison slots are chosen by action
 kind; cost-paying power/QIC actions are kept apart from free ones; spaceship
 actions are grouped together; artifact is separate; a composite move belongs
 to every kind it does.
+E619 2026-12-11: no separate spaceship kind (a ship is artifact + action spaces):
+ship action spaces are cost-paying actions, spaceship entry is its own kind
+'explore'; free-action conversions stay one kind.
 """
 
 from __future__ import annotations
@@ -16,7 +19,7 @@ _SINGLE = {
     "Pass": {"pass"},
     "FreeAction": {"conversion"},
     "ExamineArtifact": {"artifact"},
-    "ExploreSpaceship": {"ship"},
+    "ExploreSpaceship": {"explore"},
     "SpecialAction": {"special"},
     "AmbasSwapPlanetaryInstitute": {"special"},
     "IvitsPlaceSpaceStation": {"special"},
@@ -33,20 +36,20 @@ _SINGLE = {
     "RoundBoosterImmediateGaiaFormation": {"special", "gaia"},
     "RoundBoosterRangeGaiaFormation": {"special", "gaia"},
     "GleensGaiaFormation": {"special", "gaia"},
-    "RoundBoosterRangeExploreSpaceship": {"special", "ship"},
-    "GleensExploreSpaceship": {"special", "ship"},
-    "SpaceshipCreditTerraform": {"ship", "mine"},
-    "TwilightRangeBuild": {"ship", "mine"},
-    "EclipseAsteroidMine": {"ship", "mine"},
-    "RebellionFreeTradingStation": {"ship", "upgrade"},
-    "TwilightRangeGaiaFormation": {"ship", "gaia"},
-    "TFMarsGaiaFormation": {"ship", "gaia"},
-    "RebellionGainTechTile": {"ship", "research"},
-    "EclipseResearchBoost": {"ship", "research"},
-    "TwilightRangeExploreSpaceship": {"ship"},
-    "RebellionCreditsAndQic": {"ship"},
-    "TFMarsTechBonus": {"ship"},
-    "EclipsePlanetTypeBonus": {"ship"},
+    "RoundBoosterRangeExploreSpaceship": {"special", "explore"},
+    "GleensExploreSpaceship": {"special", "explore"},
+    "SpaceshipCreditTerraform": {"costly", "mine"},
+    "TwilightRangeBuild": {"costly", "mine"},
+    "EclipseAsteroidMine": {"costly", "mine"},
+    "RebellionFreeTradingStation": {"costly", "upgrade"},
+    "TwilightRangeGaiaFormation": {"costly", "gaia"},
+    "TFMarsGaiaFormation": {"costly", "gaia"},
+    "RebellionGainTechTile": {"costly", "research"},
+    "EclipseResearchBoost": {"costly", "research"},
+    "TwilightRangeExploreSpaceship": {"costly", "explore"},
+    "RebellionCreditsAndQic": {"costly"},
+    "TFMarsTechBonus": {"costly"},
+    "EclipsePlanetTypeBonus": {"costly"},
 }
 
 # type -> (base kinds, ((field, extra kind), ...)); extra added if field present and not None
@@ -54,12 +57,12 @@ _CONDITIONAL = {
     "Upgrade": ({"upgrade"}, (("tech_tile_choice", "research"),)),
     "PowerAction": ({"costly"}, (("coord", "mine"),)),
     "TinkeroidsUseTile": ({"special"}, (("coord", "mine"),)),
-    "TwilightFreeResearchLab": ({"ship", "upgrade"}, (("tech_tile_choice", "research"),)),
+    "TwilightFreeResearchLab": ({"costly", "upgrade"}, (("tech_tile_choice", "research"),)),
 }
 
 _FED_TYPES = {
     "FormFederation": ({"federation"}, "bonus_build_coord"),
-    "TwilightReplayFederationToken": ({"ship"}, "bonus_build_coord"),
+    "TwilightReplayFederationToken": ({"costly"}, "bonus_build_coord"),
 }
 
 

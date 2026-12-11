@@ -62,9 +62,24 @@ class ActionKindsTests(unittest.TestCase):
         self.assertEqual(action_kinds({"type": "FormFederation", "bonus_build_coord": [0, 0]}), F({"federation", "mine"}))
         self.assertEqual(action_kinds({"type": "FormFederation"}), F({"federation"}))
         self.assertEqual(action_kinds({"type": "ExamineArtifact"}), F({"artifact"}))
-        self.assertEqual(action_kinds({"type": "ExploreSpaceship"}), F({"ship"}))
-        self.assertEqual(action_kinds({"type": "TwilightFreeResearchLab", "tech_tile_choice": 1}), F({"ship", "upgrade", "research"}))
-        self.assertEqual(action_kinds({"type": "TwilightFreeResearchLab"}), F({"ship", "upgrade"}))
+        self.assertEqual(action_kinds({"type": "ExploreSpaceship"}), F({"explore"}))
+        self.assertEqual(action_kinds({"type": "TwilightRangeExploreSpaceship"}), F({"costly", "explore"}))
+        self.assertEqual(action_kinds({"type": "GleensExploreSpaceship"}), F({"special", "explore"}))
+        self.assertEqual(action_kinds({"type": "TwilightFreeResearchLab", "tech_tile_choice": 1}), F({"costly", "upgrade", "research"}))
+        self.assertEqual(action_kinds({"type": "TwilightFreeResearchLab"}), F({"costly", "upgrade"}))
+        self.assertEqual(
+            action_kinds({"type": "TwilightReplayFederationToken", "bonus_build_coord": [0, 0], "bonus_tech_tile": 1}),
+            F({"costly", "mine", "research"}),
+        )
+
+    def test_no_ship_kind(self):
+        from faction_teachers import kind_slots
+
+        types = set(kind_slots._SINGLE) | set(kind_slots._CONDITIONAL) | set(kind_slots._FED_TYPES)
+        for t in types:
+            self.assertNotIn("ship", kind_slots.action_kinds({"type": t}), t)
+            full = {"type": t, "coord": [1, 1], "tech_tile_choice": 1, "bonus_build_coord": [1, 1], "bonus_tech_tile": 1}
+            self.assertNotIn("ship", kind_slots.action_kinds(full), t)
         self.assertEqual(action_kinds({"type": "Zzz"}), F({"other:Zzz"}))
 
 
