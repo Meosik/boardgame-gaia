@@ -169,7 +169,7 @@ def _choose(self, snapshot):
                                   'stages': {name: round(seconds, 3) for name, seconds in stages.items()},
                                   'comparisons': [
                                       {**c, **{k: None if c.get(k) is None else round(c[k]-started, 3)
-                                               for k in ('submitted', 'started', 'ended')}}
+                                               for k in ('submitted', 'started', 'ended', 'stopped') if k in c}}
                                       for c in comparisons]}}
     return snapshot['decision_id'], index
 

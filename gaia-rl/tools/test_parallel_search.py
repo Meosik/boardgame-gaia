@@ -84,23 +84,30 @@ class DeadlineTests(unittest.TestCase):
     def test_record_prefetch_marks_done_error_and_aborted(self):
         from unittest import mock
         import budget_teacher
-        done, failed, running = mock.Mock(), mock.Mock(), mock.Mock()
+        done, failed, running, queued = mock.Mock(), mock.Mock(), mock.Mock(), mock.Mock()
         done.ready.return_value = True
         done.successful.return_value = True
         done.get.return_value = (0, {}, 10.0, 12.5)
         failed.ready.return_value = True
         failed.successful.return_value = False
         running.ready.return_value = False
-        self.ps._state.update(prefetch=('k', 'm', {'a': done, 'b': failed, 'c': running}),
-                              submitted={'a': 9.0, 'b': 9.0, 'c': 9.5})
+        queued.ready.return_value = False
+        self.ps._state.update(prefetch=('k', 'm', {'a': done, 'b': failed, 'c': running, 'd': queued}),
+                              submitted={'a': 9.0, 'b': 9.0, 'c': 9.5, 'd': 9.5},
+                              slots={'a': 0, 'b': 1, 'c': 2, 'd': 3}, started=[10.0, 10.1, 11.0, 0.0])
         budget_teacher.comparisons.clear()
         self.addCleanup(budget_teacher.comparisons.clear)
         self.ps._record_prefetch()
         got = {e['goal']: e for e in budget_teacher.comparisons}
-        self.assertEqual({k: v['status'] for k, v in got.items()}, {'a': 'done', 'b': 'error', 'c': 'aborted'})
+        self.assertEqual({k: v['status'] for k, v in got.items()},
+                         {'a': 'done', 'b': 'error', 'c': 'aborted-running', 'd': 'aborted-queued'})
         self.assertEqual((got['a']['started'], got['a']['ended'], got['a']['submitted']), (10.0, 12.5, 9.0))
-        self.assertIsInstance(got['c']['ended'], float)
-        self.assertIsNone(got['c']['started'])
+        self.assertEqual(got['b']['started'], 10.1)
+        self.assertEqual(got['c']['started'], 11.0)
+        self.assertIsNone(got['c']['ended'])
+        self.assertIsInstance(got['c']['stopped'], float)
+        self.assertIsNone(got['d']['started'])
+        self.assertIsInstance(got['d']['stopped'], float)
 
     def test_select_goal_wrapper_raises_search_expired_at_the_deadline(self):
         import math

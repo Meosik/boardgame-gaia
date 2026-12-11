@@ -22,7 +22,11 @@ import multiprocessing
 import os
 import time
 
-_state = {'pool': None, 'processes': 0, 'prefetch': None, 'submitted': None, 'root': None, 'horizon': 1}
+_state = {'pool': None, 'processes': 0, 'prefetch': None, 'submitted': None, 'slots': None, 'started': None,
+          'root': None, 'horizon': 1}
+# Timing only: a lock-free shared array (created before the pool forks, so every worker inherits it) where a worker
+# writes its job's start time; terminating a worker mid-write cannot deadlock anything, unlike a queue.
+SLOTS = 64
 
 
 def _key(snapshot):
@@ -43,7 +47,10 @@ def _compute(job):
     from gaia_rl import Environment
     import four_factions.preparation as preparation
     from four_factions.preparation import Policies, PolicyCache, goal_from_dict
-    state_json, memory, scores, goal_dict, settings, capture_r1, horizon, deadline = job
+    state_json, memory, scores, goal_dict, settings, capture_r1, horizon, deadline = job[:8]
+    slot = job[8] if len(job) > 8 else None
+    if slot is not None and _state['started'] is not None:
+        _state['started'][slot] = t0     # the parent reads it at search end: queued (0) vs running when aborted
     budget_teacher.set_horizon(horizon)
     env = Environment.from_state_json(state_json, 2000)
     snapshot = json.loads(env.snapshot_json())
@@ -162,12 +169,17 @@ def _prefetch(env, snapshot, memory, budget, kwargs):
         horizon = _state['horizon']
     deadline = kwargs.get('hard_deadline', math.inf)
     pending = {}
-    submitted = {}
-    for goal in tasks[:budget]:
-        job = (state_json, policies.memory, scores, asdict(goal), settings, capture, horizon, deadline)
-        pending[goal] = _state['pool'].apply_async(_compute, (job,))
+    submitted, slots = {}, {}
+    started = _state['started']
+    for n, goal in enumerate(tasks[:budget]):
+        slot = n if started is not None and n < SLOTS else None
+        if slot is not None:
+            started[slot] = 0.0
+        slots[goal] = slot
+        job = (state_json, policies.memory, scores, asdict(goal), settings, capture, horizon, deadline, slot)
         submitted[goal] = time.monotonic()
-    _state['submitted'] = submitted
+        pending[goal] = _state['pool'].apply_async(_compute, (job,))
+    _state['submitted'], _state['slots'] = submitted, slots
     _state['prefetch'] = (_key(snapshot), memory_after, pending)
 
 
@@ -181,16 +193,25 @@ def _lookup(snapshot, goal, policies):
 
 
 def _record_prefetch():
-    """Timing only: append each prefetched comparison's submitted/started/ended and status to budget_teacher.comparisons."""
+    """Timing only: append each prefetched comparison to budget_teacher.comparisons.
+
+    status: done (started/ended = the worker's real times), error, aborted-running (a worker had started it,
+    `started` = its start), aborted-queued (still waiting for a worker, started None). `ended` is only a real end
+    time for done; `stopped` = when the search ended and the unfinished job was recorded."""
     try:
         import budget_teacher
         prefetch = _state['prefetch']
         if prefetch is None:
             return
         submitted = _state.get('submitted') or {}
+        slots = _state.get('slots') or {}
+        shared = _state.get('started')
+        now = time.monotonic()
         for goal, future in prefetch[2].items():
+            slot = slots.get(goal)
+            began = shared[slot] if shared is not None and slot is not None and shared[slot] > 0 else None
             entry = {'goal': getattr(goal, 'name', str(goal)), 'family': getattr(goal, 'family', None),
-                     'submitted': submitted.get(goal), 'started': None, 'ended': None}
+                     'submitted': submitted.get(goal), 'started': began, 'ended': None, 'stopped': None}
             if future.ready():
                 if future.successful():
                     entry['status'] = 'done'
@@ -198,8 +219,8 @@ def _record_prefetch():
                 else:
                     entry['status'] = 'error'
             else:
-                entry['status'] = 'aborted'
-                entry['ended'] = time.monotonic()
+                entry['status'] = 'aborted-running' if began is not None else 'aborted-queued'
+                entry['stopped'] = now
             budget_teacher.comparisons.append(entry)
     except Exception:
         pass
@@ -227,6 +248,8 @@ def install(processes):
     if processes < 2:
         return
     if _state['pool'] is None:
+        if _state['started'] is None:      # before the fork, so the workers share it
+            _state['started'] = multiprocessing.get_context('fork').RawArray('d', SLOTS)
         _state['pool'] = multiprocessing.get_context('fork').Pool(processes)
 
     if not getattr(p.Policies.rank, '_parallel', False):
@@ -324,6 +347,7 @@ def install(processes):
                 budget_teacher.add_stage('parallel_search', time.monotonic()-entered)   # the whole wrapper
                 _state['prefetch'] = None
                 _state['submitted'] = None
+                _state['slots'] = None
                 _state['root'] = None
         search._parallel = True
         p.search = search
