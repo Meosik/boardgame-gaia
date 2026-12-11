@@ -2649,19 +2649,27 @@ class OpeningBudgetTests(unittest.TestCase):
         self.assertEqual(p.interleave_families(roots, None), roots)                  # consumed: next call untouched
         self.assertEqual(p.interleave_families([3, 1], None), [3, 1])
 
-    def _kind_search(self, on, phase='ActionPhase'):
-        """goals_for -> scoring_pairs -> roots interleave as search calls them, kind_slots on or off; (goals, paired, roots)."""
+    def _kind_search(self, on, phase='ActionPhase', openings=None):
+        """[bgg goals ->] goals_for -> scoring_pairs -> roots interleave as search calls them, kind_slots on or off;
+        (goals, paired, roots)."""
         import four_factions.preparation as p
+        import bgg_openings.planning as planning
         from four_factions.preparation import Goal
         for name in ('goals_for', 'interleave_families', 'scoring_pairs'):
             self.addCleanup(setattr, p, name, getattr(p, name))
+        self.addCleanup(setattr, planning, 'goals', planning.goals)
+        self.addCleanup(tp._kind_openings.clear)
         self.addCleanup(tp._guide.pop, 'kind_slots', None)
         tp._guide['kind_slots'] = on
         actions = [{'type': 'Build', 'coord': '0,0'}, {'type': 'Build', 'coord': '1,0'},
                    {'type': 'Upgrade', 'coord': '2,0', 'to': 'TradingStation'}, {'type': 'ResearchAdvance', 'track': 'Economy'},
                    {'type': 'Pass'}, {'type': 'PowerAction', 'id': 1, 'coord': '3,0'}]
         snapshot = {'state': {'phase': {phase: {}}, 'players': {0: {'faction': 'Terrans'}}}, 'player': 0, 'steps': 7,
-                    'candidates': [{'action': a} for a in actions]}
+                    'decision_id': 'd7', 'candidates': [{'action': a} for a in actions]}
+        if openings is not None:
+            planning.goals = lambda snapshot, remembered=None: list(openings)
+            tp.install_kind_slots()
+            self.opening_list = planning.goals(snapshot)        # the object search keeps as opening_goals
         scores = [(10, ''), (9, ''), (8, ''), (7, ''), (1, ''), (6, '')]
         research = Goal('Economy-2', 'research', target='Economy', level=2)
         seed = Goal('fed-seed@1,0', 'root', first=1)
@@ -2682,6 +2690,16 @@ class OpeningBudgetTests(unittest.TestCase):
         self.assertEqual([g.name for g in goals],
                          ['fed-seed@1,0', 'root-2', 'Economy-2', 'root-5', 'root-4', 'root-1', 'root-3'])
         self.assertEqual((paired, roots), ([], []))
+
+    def test_kind_slots_round1_openings_join_the_kind_order(self):
+        """Debate 1/1 (E620): search puts BGG openings first and between the others; with kind_slots their list is emptied
+        in place and they take kind 'opening' at the best root's score — one right after the control, the other in turn."""
+        from four_factions.preparation import Goal
+        openings = [Goal('BGG-R1-a', 'bgg-opening', target='a'), Goal('BGG-R1-b', 'bgg-opening', target='b')]
+        goals, paired, roots = self._kind_search(True, openings=openings)
+        self.assertEqual([g.name for g in goals], ['BGG-R1-a', 'fed-seed@1,0', 'root-2', 'Economy-2', 'root-5', 'root-4',
+                                                   'root-1', 'BGG-R1-b', 'root-3'])
+        self.assertEqual((paired, roots, self.opening_list), ([], [], []))
 
     def test_kind_slots_off_or_outside_action_phase_unchanged(self):
         for on, phase in ((False, 'ActionPhase'), (True, 'Setup')):

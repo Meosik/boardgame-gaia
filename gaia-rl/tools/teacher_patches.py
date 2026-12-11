@@ -5964,6 +5964,8 @@ def _goal_kinds(snapshot, goal, depth=0):
         kinds = set(_goal_kinds(snapshot, pending[0], depth+1)) if pending else {'other:done'}
     elif goal.family == 'faction-action' and goal.target:
         kinds = set(action_kinds({'type': goal.target.partition(':')[0], 'coord': goal.coord}))
+    elif goal.family == 'bgg-opening':
+        kinds = {'opening'}
     elif goal.family == 'ship':
         kinds = set(action_kinds({'type': goal.payoff})) if goal.payoff else {'explore'}
     else:
@@ -5980,6 +5982,8 @@ def _goal_score(snapshot, scores, goal, kinds):
     first = getattr(goal, 'first', None)
     if isinstance(first, int) and 0 <= first < len(scores):
         return scores[first][0]
+    if goal.family == 'bgg-opening':    # a round-1 opening route stands next to the best root (one goes second)
+        return max((s[0] for s in scores if not blocked(s)), default=float('-inf'))
     values = [scores[i][0] for i, c in enumerate(snapshot['candidates'])
               if i < len(scores) and not blocked(scores[i]) and kinds & action_kinds(c['action'])]
     return max(values) if values else float('-inf')
@@ -6006,15 +6010,47 @@ def kind_slot_lists(snapshot, scores, goals, roots, paired):
     if not isinstance(phase, dict) or 'ActionPhase' not in phase:
         return roots
     control_first = best_index(scores, range(len(scores)))
+    # Round-1 BGG openings: search merges them first and between the others; the list it holds (captured by
+    # install_kind_slots) is emptied in place and its routes join the kind order (kind 'opening', E620 debate 1/1).
+    key, captured = _kind_openings[0] if _kind_openings else (None, None)
+    openings = captured if captured is not None and key == _kind_key(snapshot) else []
     merged = []
-    for i in range(max(len(goals), len(roots), len(paired))):
-        merged += [lst[i] for lst in (goals, roots, paired) if i < len(lst)]
+    for i in range(max(len(openings), len(goals), len(roots), len(paired))):
+        merged += [lst[i] for lst in (openings, goals, roots, paired) if i < len(lst)]
     ordered = kind_slot_order(snapshot, scores, [Goal('current-choice', first=control_first), *merged])[1:]
-    if ordered != merged:
+    if ordered != merged or openings:
         switch_hit('kind_slots', snapshot)
     goals[:] = ordered
     paired[:] = []
+    if openings:
+        openings[:] = []        # search: tasks = [control] + goals once opening_goals is empty
     return []
+
+
+_kind_openings = []     # [(snapshot key, the list bgg_openings.planning.goals returned)] of the latest call
+
+
+def _kind_key(snapshot):
+    return (snapshot.get('decision_id'), snapshot.get('steps'))
+
+
+def install_kind_slots():
+    """Outermost wrapper on bgg_openings.planning.goals that remembers the returned list for kind_slot_lists (search and
+    parallel_search._planned_tasks hold that same object). teacher_current calls it after the base factory, so no later
+    installer replaces it."""
+    import bgg_openings.planning as planning
+    inner = planning.goals
+    if getattr(inner, '_kind_slots', False):
+        return
+
+    def goals(snapshot, remembered=None):
+        result = inner(snapshot, remembered)
+        if isinstance(result, list):
+            _kind_openings[:] = [(_kind_key(snapshot), result)]
+        return result
+    goals._kind_slots = True
+    goals.__wrapped__ = inner
+    planning.goals = goals
 
 
 def install_task_dedup():
@@ -9860,6 +9896,8 @@ def teacher_current(seed, switches=(), **kwargs):
     teacher = current_base(seed, **kwargs)
     for name in switches:
         _guide[SWITCHES[name]['flag']] = True
+    if 'kind_slots' in switches:
+        install_kind_slots()
     return teacher
 
 
