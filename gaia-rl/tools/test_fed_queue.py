@@ -56,24 +56,6 @@ class FedQueueTests(unittest.TestCase):
             {'goal': 'current-choice', 'first': 0, 'complete': True, 'value': other},
             {'goal': goal.name, 'first': goal.first, 'complete': True, 'value': value, 'goal_spec': json.loads(json.dumps(asdict(goal)))}]}
 
-    def play(self, env, snap, me):
-        """The kept queue to its declaration; the others take the first of the ranking. Returns (our moves, snapshot)."""
-        from current_actions.conservation import blocked
-        from four_factions.preparation import best_index
-        ours = []
-        for _ in range(40):
-            if not self.teacher.memory.get('_fed_queue'):
-                return ours, snap
-            scores = self.rank(env, snap)
-            index = best_index(scores, range(len(scores)))
-            action = snap['candidates'][index]['action']
-            if snap['player'] == me and fed_queue.action_phase(snap):
-                live = [c['action'] for c, s in zip(snap['candidates'], scores) if not blocked(s)]
-                self.assertEqual({a['type'] for a in live}, {action['type']})       # no conversion, no pass, nothing else
-                ours.append((action['type'], action.get('coord') or (len(action['hexes']), len(action['satellite_hexes']))))
-            snap = self.step(env, snap, index)
-        self.fail('the queue did not end')
-
     def test_bescods_station_then_declaration(self):
         env, snap = self.scene(78)
         goal = self.goal(env, snap)
@@ -81,11 +63,8 @@ class FedQueueTests(unittest.TestCase):
         self.win(snap, goal)
         me = snap['player']
         snap = self.step(env, snap, goal.first)
-        self.assertIn(str(me), self.teacher.memory['_fed_queue'])
-        self.assertNotEqual(snap['player'], me)                                      # kept through the opponents' turns
-        ours, snap = self.play(env, snap, me)
-        self.assertEqual(ours, [('FormFederation', (5, 2))])
-        self.assertIsNone(self.goal(env, snap) if snap['player'] == me else None)
+        self.assertNotIn('_fed_queue', self.teacher.memory)                          # E613: no root memory (round_queue keeps it)
+        self.assertNotEqual(snap['player'], me)
 
     def itars(self):
         env, snap = self.scene(107)
@@ -93,14 +72,6 @@ class FedQueueTests(unittest.TestCase):
         self.assertEqual([s.name for s in goal.steps], ['mine@-6,0', 'mine@-7,0', 'declare'])
         self.win(snap, goal)
         return env, snap, goal, snap['player']
-
-    def test_itars_two_mines_then_declaration(self):
-        env, snap, goal, me = self.itars()
-        snap = self.step(env, snap, goal.first)
-        ours, snap = self.play(env, snap, me)
-        self.assertEqual(ours, [('Build', '-7,0'), ('FormFederation', (5, 3))])
-        player = snap['state']['players'][me]
-        self.assertEqual(sum(s['hex'] not in player['federated_hexes'] for s in player['structures']), 2)
 
     def test_conversions_open_without_the_queue_and_closed_with_it(self):
         from current_actions.conservation import blocked
@@ -113,7 +84,9 @@ class FedQueueTests(unittest.TestCase):
         self.teacher.memory['_fed_queue'] = {str(snap['player']): asdict(goal)}
         self.assertEqual(conversions(), [])
 
-    def test_taken_planet_drops_the_queue_and_opens_the_turn(self):
+    def test_taken_planet_opens_the_turn(self):
+        """A queue whose planet was taken holds nothing (the hold is checked against the open steps; the root memory itself
+        is not kept any more since E613)."""
         from current_actions.conservation import blocked
         env, snap, goal, me = self.itars()
         for taken in ('-7,0', '-6,0'):                                               # the second step, the next step
@@ -133,9 +106,6 @@ class FedQueueTests(unittest.TestCase):
                 self.teacher.memory['_fed_queue'] = {str(me): asdict(goal)}
                 new = self.goal(env2, snap2)                                         # thought over again, without the planet
                 self.assertFalse(new and any(s.coord == taken for s in new.steps))
-                index = next(i for i, c in enumerate(snap2['candidates']) if c['action']['type'] == 'FormFederation' and not blocked(free[i]))
-                self.step(env2, snap2, index)
-                self.assertNotIn('_fed_queue', self.teacher.memory)
 
     def test_the_declaration_keeps_its_satellites(self):
         env, snap, goal, me = self.itars()

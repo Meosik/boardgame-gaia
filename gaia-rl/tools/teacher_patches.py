@@ -712,12 +712,6 @@ def _federation_progress3(state, player, left, capped, weight, federated=frozens
         # fed_next (E492): every federation still to form, one after the other, from the buildings outside (_fed_next).
         held, satellites, limit = _fed_next(state, player, {str(s['hex']): _fed_power(player, s, state) for s in left})
         near = held - satellites/(limit+1) + _formed_excess(state, player, federated, capped, threshold)
-    elif _guide.get('fed_reach') and not federated and left and player['faction'] not in FED_TS_FIRST_EXCEPT:
-        # fed_reach (E473-E475): the next federation's share is the power one federation can hold with the satellites we can
-        # pay; what lies beyond counts only once that federation is possible. On equal power fewer satellites, worth less
-        # than one power in all. The weight's extra share (three federations) still counts every building.
-        power, satellites, limit = _fed_reach(state, player, {str(s['hex']): _fed_power(player, s, state) for s in left})
-        near = (max(total, power) if power >= threshold else power) - satellites/(limit+1)
     open_share = min(near, remaining*threshold)
     goal_share = min(formed*threshold + total, FED_PROGRESS_GOAL*threshold)
     charges = gv.FEDERATION_TOKEN*(open_share + (weight-1)*goal_share)/threshold
@@ -7406,73 +7400,29 @@ def _bad_advanced(state, player, action):
 
 
 def _fed_spread_out(state, player, candidates, pre=frozenset()):
-    """fed_spread (user 2026-11-30 「한번 연방 지으면 최대한 바로 인접한 건물 짓지 말고, 파워가 늘어나는 업그레이드도
-    하지 말아야」; rulebook p.14): a mine next to one of our federations (satellites included) joins it, and upgrading
-    a federated building adds power that is wasted for the next federation. Returns index sets
-    (mine_members, mine_out, up_members, up_out)."""
+    """fed_spread (user 2026-11-30 「한번 연방 지으면 최대한 바로 인접한 건물 짓지 말고」; rulebook p.14): a mine next to
+    one of our federations (satellites included) joins it. Returns index sets (mine_members, mine_out). The upgrade half
+    (power-adding upgrades of federated buildings) was removed in E613: fedup2's _fed_up_out blocks them."""
     federated = {str(h) for h in player.get('federated_hexes') or []}
     if not federated:
-        return set(), set(), set(), set()
+        return set(), set()
     touching = {n for h in federated for n in _hex_neighbors(h)} - federated
     from economy.teacher import BUILD_TYPES
     scores_fed = any(isinstance(t, dict) and t.get('condition') == 'StructuresInFederation'
                      for t in state.get('final_scoring_tiles') or [])
     mine_members, mine_out = set(), set()
-    up_targets = {}
-    for i, c in enumerate(candidates):
-        a = c['action']
-        if not isinstance(a, dict) or not a.get('coord'):
-            continue
-        kind = a.get('type')
-        if kind in BUILD_TYPES or kind == 'PowerAction':
-            mine_members.add(i)
-            if not scores_fed and str(a['coord']) in touching:
-                mine_out.add(i)
-        elif kind == 'Upgrade':
-            to = a.get('to')
-            to = next(iter(to)) if isinstance(to, dict) else to
-            up_targets[i] = to
-        elif kind == 'RebellionFreeTradingStation':
-            up_targets[i] = 'TradingStation'
-        elif kind == 'TwilightFreeResearchLab':
-            up_targets[i] = 'ResearchLab'
-    if mine_out and not any(i not in mine_out and i not in pre and str(candidates[i]['action']['coord']) not in touching
-                            for i in mine_members):
-        mine_out = set()    # no mine outside the federation's reach survives the other filters
-    old_power = {str(s['hex']): _structure_power(s) for s in player.get('structures') or []}
-    up_out = set()
-    for target in set(up_targets.values()):
-        idxs = [i for i, t in up_targets.items() if t == target]
-        inside = {i for i in idxs if str(candidates[i]['action']['coord']) in federated}
-        if inside and any(i not in inside and i not in pre for i in idxs):
-            up_out |= {i for i in inside
-                       if _POWER_VALUE.get(target, 0) > old_power.get(str(candidates[i]['action']['coord']), 0)}
-    return mine_members, mine_out, set(up_targets), up_out
-
-
-def _fed_gather_out(state, player, candidates, reach, pre=frozenset()):
-    """fed_gather (user 2026-11-30 「3으로 한번 해봐. 연방이 3개 만들어 지는지」): once we have a federation, gather the
-    next federation from our buildings outside our federations instead of scattering them (HANDOFF E405: one-federation
-    seats with outside power >= 7 had their outside buildings in 3-6 clusters, distances 2-17). A mine farther than
-    `reach` from every outside building is dropped while a nearer mine not in `pre` (out by other filters) remains. N=3 is an untested hypothesis;
-    satellite/power-token cost ranking is not included. Returns (members, out) index sets."""
-    federated = {str(h) for h in player.get('federated_hexes') or []}
-    if not federated:
-        return set(), set()
-    outside = [s['hex'] for s in player.get('structures') or [] if str(s['hex']) not in federated]
-    if not outside:
-        return set(), set()
-    from economy.teacher import BUILD_TYPES
-    members, near = set(), set()
     for i, c in enumerate(candidates):
         a = c['action']
         if not isinstance(a, dict) or not a.get('coord'):
             continue
         if a.get('type') in BUILD_TYPES or a.get('type') == 'PowerAction':
-            members.add(i)
-            if i not in pre and any(_hex_distance(a['coord'], h) <= reach for h in outside):
-                near.add(i)
-    return members, (members - near if near else set())
+            mine_members.add(i)
+            if not scores_fed and str(a['coord']) in touching:
+                mine_out.add(i)
+    if mine_out and not any(i not in mine_out and i not in pre and str(candidates[i]['action']['coord']) not in touching
+                            for i in mine_members):
+        mine_out = set()    # no mine outside the federation's reach survives the other filters
+    return mine_members, mine_out
 
 
 _fed_up_used = {}    # str(seat) -> federated TradingStation→ResearchLab upgrades so far (fed_up_cap; from the memory)
@@ -7608,21 +7558,13 @@ def prune_indices(snapshot):
                      and candidates[i]['action']['token'].get('kind') == BAD_FED_TOKEN}
         families['cut_fed_token'] = (feds - families['fed'][1], token_out)    # others that F1/F2/F5 leave
     if _guide.get('fed_spread'):
-        # user 2026-11-30: no mine next to our federation, no power-adding upgrade of a federated building;
+        # user 2026-11-30: no mine next to our federation (the upgrade half moved to fedup2's _fed_up_out, E613);
         # the loop below restores a family whose members are all out ("최대한").
         pre = set()
         for members, out in families.values():
             if members - out:
                 pre |= out
-        mm, mo, um, uo = _fed_spread_out(state, player, candidates, pre)
-        families['fed_spread_mine'] = (mm, mo)
-        families['fed_spread_up'] = (um, uo)
-    if _guide.get('fed_gather') and not _guide.get('fed_next'):     # fed_next measures satellites, not distance (fed_site_scores)
-        pre = set()    # near mines must survive the filters above (fed_spread included), else nothing is dropped
-        for members, out in families.values():
-            if members - out:
-                pre |= out
-        families['fed_gather_mine'] = _fed_gather_out(state, player, candidates, _guide['fed_gather'], pre)
+        families['fed_spread_mine'] = _fed_spread_out(state, player, candidates, pre)
     blocked = set()
     for members, out in families.values():
         if members - out:
@@ -9149,11 +9091,10 @@ def fed_queue_hold(env, snapshot, scores, memory):
 
 
 def install_fed_queue():
-    """Policies.rank: fed_queue_hold (root and rollouts). rollout: a queue's own comparison is played as if it were kept.
-    TimedPreparationTeacher.observe: keep the queue that won, drop it when it is done, left or out of its round."""
+    """Policies.rank: fed_queue_hold (inside rollouts only since E613: the root memory '_fed_queue' was never kept with round_queue).
+    rollout: a queue's own comparison is played as if it were kept."""
     import four_factions.preparation as p
-    from dataclasses import asdict, replace
-    from four_factions.timed import TimedPreparationTeacher
+    from dataclasses import asdict
     import fed_queue
     _guide['fed_queue'] = True
     fed_queue._memo.clear()
@@ -9174,40 +9115,12 @@ def install_fed_queue():
         _wrapper_flags(rollout, inner_rollout, '_fed_queue')
         rollout.__wrapped__ = getattr(inner_rollout, '__wrapped__', inner_rollout)
         p.rollout = rollout
-    inner_observe = TimedPreparationTeacher.observe
-    if not getattr(inner_observe, '_fed_queue', False):
-        def observe(self, before, index, after):
-            from four_factions.preparation import goal_from_dict
-            if _guide.get('round_queue'):      # E584/E601: round_queue alone keeps what won
-                self.memory.pop('_fed_queue', None)
-                return inner_observe(self, before, index, after)
-            actor, kept = before.get('player'), self.memory.get('_fed_queue') or {}
-            if actor is not None and fed_queue.action_phase(before):
-                saved = kept.get(str(actor))
-                goal = goal_from_dict(saved) if saved else None
-                if goal is not None:
-                    todo = fed_queue.pending(before['state'], actor, goal)
-                    played = before['candidates'][index]['action']
-                    if not todo or not (fed_queue.matches(todo[0], played) or fed_queue.wide() and fed_queue.conversion(played)):
-                        goal = None
-                goal = goal or fed_queue.won(getattr(self, 'last_audit', None), before, index)
-                kept = {k: v for k, v in kept.items() if k != str(actor)}
-                if goal is not None:
-                    kept[str(actor)] = asdict(replace(goal, first=None))
-            kept = {k: v for k, v in kept.items() if fed_queue.pending(after['state'], int(k), goal_from_dict(v))}
-            if kept:
-                self.memory['_fed_queue'] = kept
-            else:
-                self.memory.pop('_fed_queue', None)
-            return inner_observe(self, before, index, after)
-        _wrapper_flags(observe, inner_observe, '_fed_queue')
-        TimedPreparationTeacher.observe = observe
 
 
 # fed_round_keep switch removed in E601 (user 2026-12-06 「연방 큐 없애고 라운드 큐 안에 편입 안되나?」): with round_queue installed, a won
 # first-federation queue is always kept by round_queue alone.  fed_queue still makes the first-federation candidate and plays its steps to the
 # declaration inside the comparisons (install_fed_queue's rollout), and round_queue's better-federation break still uses fed_queue.find.
-# Without round_queue, fed_queue keeps '_fed_queue' as before.
+# E613: the root-level keep (observe) was removed; '_fed_queue' now lives only inside a fed-queue rollout's cloned memory.
 
 
 # big_first (E540-E541, tools/big_first.py): Itars build the institute or the knowledge academy in round 1 while one can be paid;
@@ -9495,13 +9408,8 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
 
 
 def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3(seed, **kwargs):
-    """Teacher factory: ..._formedmine_fednav_cutbad_fedspread + fed_gather reach 3 (user 2026-11-30 「3으로 한번 해봐.
-    연방이 3개 만들어 지는지」): once we have a federation, a mine farther than 3 hexes from every building of ours
-    outside our federations is dropped while a nearer mine remains (prune_indices). N=3 is a hypothesis; no
-    satellite-cost ranking. Not in the base stack."""
-    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread(seed, **kwargs)
-    _guide['fed_gather'] = 3
-    return teacher
+    """Teacher factory: gather3 removed E613: dead once fed_next is on (kept so existing factory names resolve)."""
+    return guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread(seed, **kwargs)
 
 
 def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2(seed, **kwargs):
@@ -9574,11 +9482,8 @@ def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance
 
 
 def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach(seed, **kwargs):
-    """Teacher factory: ..._tsfirst_fedseed + fed_reach (E475): before the first federation fed_progress3's next-federation share
-    is the power one federation can hold within the satellites we can pay. Not in the base stack."""
-    teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed(seed, **kwargs)
-    _guide['fed_reach'] = True
-    return teacher
+    """Teacher factory: fedreach removed E613 (pass-through; kept so existing factory names resolve)."""
+    return guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed(seed, **kwargs)
 
 
 def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine_formerqic_tsfirst_fedseed_fedreach_formtokens(seed, **kwargs):

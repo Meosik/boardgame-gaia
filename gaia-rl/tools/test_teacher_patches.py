@@ -4079,16 +4079,14 @@ class FedSpreadTests(unittest.TestCase):
         snap['state']['players'][0]['structures'] = [{'hex': h, 'kind': k} for h, k in by_hex.items()]
         return snap
 
-    def test_federated_upgrade_blocked_only_with_outside_alternative(self):
+    def test_federated_upgrade_not_blocked_by_fed_spread_alone(self):
+        # E613: the upgrade half of fed_spread was removed; fedup2's _fed_up_out blocks federated upgrades.
         snap = self.with_structures(self.snap([self.up('0,0', 'PlanetaryInstitute'), self.up('5,5', 'PlanetaryInstitute')]),
-                                    **{'0,0': 'TradingStation', '5,5': 'TradingStation'})
-        self.assertEqual(self.run_indices(snap), {0})
-        snap = self.with_structures(self.snap([self.up('0,0', 'PlanetaryInstitute'), self.up('5,5', 'ResearchLab')]),
                                     **{'0,0': 'TradingStation', '5,5': 'TradingStation'})
         self.assertEqual(self.run_indices(snap), set())
         snap = self.with_structures(self.snap([self.up('0,0', {'TradingStation': {}}), self.up('5,5', 'TradingStation')]),
                                     **{'0,0': 'Mine', '5,5': 'Mine'})
-        self.assertEqual(self.run_indices(snap), {0})
+        self.assertEqual(self.run_indices(snap), set())
 
     def test_non_power_adding_upgrade_not_blocked(self):
         snap = self.with_structures(self.snap([self.up('0,0', 'ResearchLab'), self.up('5,5', 'ResearchLab')]),
@@ -4099,11 +4097,11 @@ class FedSpreadTests(unittest.TestCase):
                                     **{'0,0': 'TradingStation', '5,5': 'TradingStation'})
         self.assertEqual(self.run_indices(snap), set())
 
-    def test_free_upgrades_grouped_by_target(self):
+    def test_free_upgrades_not_blocked_by_fed_spread_alone(self):
         snap = self.with_structures(self.snap([{'type': 'RebellionFreeTradingStation', 'coord': '0,0'},
                                                {'type': 'RebellionFreeTradingStation', 'coord': '5,5'}]),
                                     **{'0,0': 'Mine', '5,5': 'Mine'})
-        self.assertEqual(self.run_indices(snap), {0})
+        self.assertEqual(self.run_indices(snap), set())
 
     def test_adjacent_mine_kept_when_other_filters_block_the_alternative(self):
         snap = self.snap([self.build('1,0'), self.build('9,9'), self.up('5,5', 'ResearchLab')])
@@ -4800,32 +4798,31 @@ class FedSeedTests(unittest.TestCase):
             base.assert_called_once_with('seed', x=1)
             self.assertIs(tp._guide['fed_seed'], True)
 
-    def test_factories_set_fed_reach_and_form_tokens(self):
+    def test_factories_set_form_tokens_and_fedreach_is_pass_through(self):
         sentinel = object()
-        for base, name, key in (('_fedseed', '_fedreach', 'fed_reach'), ('_fedseed_fedreach', '_formtokens', 'form_tokens')):
-            with mock.patch.dict(tp._guide), mock.patch.object(tp, self.BASE + base, return_value=sentinel), \
-                    mock.patch.object(tp, '_wrap_rank') as wrap:
-                tp._guide.pop(key, None)
-                self.assertIs(getattr(tp, self.BASE + base + name)('seed'), sentinel)
-                self.assertIs(tp._guide[key], True)
-                self.assertEqual(wrap.call_count, key == 'form_tokens')
+        with mock.patch.dict(tp._guide), mock.patch.object(tp, self.BASE + '_fedseed', return_value=sentinel):
+            tp._guide.pop('fed_reach', None)
+            self.assertIs(getattr(tp, self.BASE + '_fedseed_fedreach')('seed'), sentinel)     # E613: fedreach removed
+            self.assertNotIn('fed_reach', tp._guide)
+        with mock.patch.dict(tp._guide), mock.patch.object(tp, self.BASE + '_fedseed_fedreach', return_value=sentinel), \
+                mock.patch.object(tp, '_wrap_rank') as wrap:
+            tp._guide.pop('form_tokens', None)
+            self.assertIs(getattr(tp, self.BASE + '_fedseed_fedreach_formtokens')('seed'), sentinel)
+            self.assertIs(tp._guide['form_tokens'], True)
+            self.assertEqual(wrap.call_count, 1)
 
-    def progress(self, mines, tokens, reach=True, **kw):
+    def progress(self, mines, tokens, **kw):
         state = self.snap([], mines=mines, tokens=tokens, **kw)['state']
-        with mock.patch.dict(tp._guide, {'fed_progress3': 1.0, 'fed_reach': reach, 'fed_absorb': False}), \
+        with mock.patch.dict(tp._guide, {'fed_progress3': 1.0, 'fed_absorb': False}), \
                 mock.patch.object(tp, '_part', return_value=False):
             return tp.federation_progress(state, state['players'][0])
 
-    def test_progress_counts_what_one_federation_can_hold(self):
+    def test_progress_ignores_fed_reach_flag(self):
+        # E613: the fed_reach branch of federation_progress was removed (fed_next replaces it).
         one = 18/7/1.5                                                               # one power toward the token, in VP
         touching, apart = ('0,0', '0,1', '0,2'), ('0,0', '0,1', '7,0')
         self.assertAlmostEqual(self.progress(touching, 2), 3*one)
-        self.assertAlmostEqual(self.progress(apart, 2), 2*one)                       # 6 satellites, 2 tokens
-        self.assertAlmostEqual(self.progress(apart, 6), (3-6/7)*one)                 # payable, worth less than touching
-        self.assertAlmostEqual(self.progress(apart, 2, reach=False), 3*one)          # off: the distance does not count
-        # A possible federation lets the buildings beyond it count for the next one.
-        seven = tuple(f'0,{r}' for r in range(-2, 5)) + ('5,0', '7,0')
-        self.assertAlmostEqual(self.progress(seven, 0), 9*one)
+        self.assertAlmostEqual(self.progress(apart, 2), 3*one)                       # the distance does not count
 
     def test_fed_next_plans_every_federation_still_to_form(self):
         # E492 (user 2026-12-03 「둘째 세째 연방 계획도 다 맞춰」).
@@ -5390,41 +5387,14 @@ def ring_step(home, n):
 class FedGatherTests(unittest.TestCase):
     """fed_gather (user 2026-11-30, N=3): a mine far from our buildings outside federations is dropped when a near one remains."""
 
-    @staticmethod
-    def player(federated=('9,9',), outside=('0,0',)):
-        return {'federated_hexes': list(federated),
-                'structures': [{'hex': h} for h in list(federated) + list(outside)]}
-
-    @staticmethod
-    def cands(*coords):
-        return [{'action': {'type': 'Build', 'coord': c}} for c in coords]
-
-    def test_no_federation_nothing_out(self):
-        self.assertEqual(tp._fed_gather_out({}, self.player(federated=()), self.cands('2,0', '5,0'), 3), (set(), set()))
-
-    def test_no_outside_structure_nothing_out(self):
-        self.assertEqual(tp._fed_gather_out({}, self.player(outside=()), self.cands('2,0', '5,0'), 3), (set(), set()))
-
-    def test_far_mine_out_near_mine_kept(self):
-        self.assertEqual(tp._fed_gather_out({}, self.player(), self.cands('2,0', '5,0'), 3), ({0, 1}, {1}))
-
-    def test_all_far_nothing_out(self):
-        self.assertEqual(tp._fed_gather_out({}, self.player(), self.cands('5,0', '0,6'), 3), ({0, 1}, set()))
-
-    def test_distance_three_is_near(self):
-        self.assertEqual(tp._fed_gather_out({}, self.player(), self.cands('3,0', '4,0'), 3), ({0, 1}, {1}))
-
-    def test_only_near_mine_already_out_by_other_filters_keeps_everything(self):
-        self.assertEqual(tp._fed_gather_out({}, self.player(), self.cands('2,0', '5,0'), 3, {0}), ({0, 1}, set()))
-
-    def test_factory_sets_reach(self):
+    def test_gather3_factory_is_pass_through(self):
         name = 'guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread'
         sentinel = object()
         with mock.patch.dict(tp._guide), mock.patch.object(tp, name, return_value=sentinel) as base:
             tp._guide.pop('fed_gather', None)
             self.assertIs(getattr(tp, name + '_gather3')('seed', x=1), sentinel)
             base.assert_called_once_with('seed', x=1)
-            self.assertEqual(tp._guide['fed_gather'], 3)
+            self.assertNotIn('fed_gather', tp._guide)
 
     def test_factory_sets_fed_first_slot(self):
         name = 'guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_fedspread_gather3_fedprog2'
