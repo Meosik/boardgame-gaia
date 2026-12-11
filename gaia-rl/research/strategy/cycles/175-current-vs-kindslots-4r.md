@@ -69,8 +69,9 @@ No code or deployment change. Lab queue empty.
 - Duplicates corrected: **8** decisions compare the same plan twice (A 7 · B 1; the same `ordered` goal, e.g.
   `Ivits-station-then-extend-federation`, `federation-plan-mines`). The earlier "1" counted B only. Pre-existing in A's order.
 - Mean gap between published completions (2 processes, rough) in cap-hit decisions, B: ship 11.0 s (196) · root 12.6 (153) ·
-  bgg-opening 21.0 (105) · sequence 14.2; A: root 12.1 · current 22.7 · ordered 9.3. Ship comparisons are not slower than the
-  others; the cut (unfinished) comparison's kind is not logged → **cap-hit cause unconfirmed**.
+  bgg-opening 21.0 (105) · sequence 14.2; A: root 12.1 · current 22.7 · ordered 9.3. These are gaps between completion
+  publications of parallel work, not per-comparison run times, and cut comparisons are missing → they neither confirm nor
+  reject the ship hypothesis (debate 1/1). Start/end/cut times are not logged → **cap-hit cause unconfirmed**.
 - Bowl tokens and federation tokens after forming: queued `176-fedbowls-replay-175` (lab-engine replay).
 
 ## Proposal (user decision, nothing queued)

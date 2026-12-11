@@ -27,11 +27,15 @@ def main():
             continue
         env = Environment(res['seed'], 2000)
         rows = sorted((json.loads(l) for l in gzip.open(g/'decisions.jsonl.gz', 'rt')), key=lambda r: int(r['step']))
+        mark = len(feds)        # a game whose replay leaves the log keeps none of its federations
         try:
             for row in rows:
                 snap = json.loads(env.snapshot_json())
                 seat = snap.get('player')
                 act = snap['candidates'][row['index']]['action']
+                logged = (row.get('chosen') or {}).get('action')
+                if json.dumps(act, sort_keys=True) != json.dumps(logged, sort_keys=True):
+                    raise RuntimeError(f"step {row['step']}: replayed {json.dumps(act, sort_keys=True)[:80]} != logged {json.dumps(logged, sort_keys=True)[:80]}")
                 env.step(row['decision_id'], row['index'])
                 if act.get('type') != 'FormFederation' or seat is None:
                     continue
@@ -42,6 +46,7 @@ def main():
                              'power': pw, 'fed_tokens': p['federation_tokens'], 'n_tokens': len(p['federation_tokens'])})
             games += 1
         except Exception as e:        # record and go on; a failed game is reported, not hidden
+            del feds[mark:]
             errors.append({'game': str(g.relative_to(args.run)), 'error': repr(e)[:200]})
             print('error', g, e, flush=True)
     summary = {}
