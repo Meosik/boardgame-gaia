@@ -1,0 +1,14 @@
+{
+ "kind": "command",
+ "note": "E621 (ㄱ)(토론 1/1 뒤 코덱스 이상 없음 → 진행, 사용자 2026-11-13 규칙): 175-current-vs-kindslots-4r 24판을 lab 엔진(gaia-rl/python)으로 재생 — 작업 트리 엔진은 `candidate index 7 is out of bounds`로 재생 실패. 각 FormFederation 직후 그 좌석의 파워 그릇(bowl1+2+3, 브레인스톤 포함)과 연방 토큰 목록을 기록, 팔별 1–3R 결성 수 · 결성 직후 그릇 토큰 <2 건수(사용자 규칙 ≥2) · 결성 직후 연방 토큰 수 분포. 게임 없음, 판정 없음(관찰). 읽는 법: 재생 성공 판 수 먼저(24 아니면 오류 판 표시만), 결성 수가 175 결정 기록 집계(A 36 · B 37)와 같아야 재생이 맞음; 그다음 그릇 <2 비율 A 대 B. 봇 턴에서 이미 한 것(이 작업 밖): compared 중복은 8건(A 7 · B 1, 같은 ordered 계획이 한 결정에서 두 번 — 175 검토의 「1건」은 B만 센 것), 상한 도달 결정의 종류별 완료 간격은 함선 11.0초 · root 12.6초 · bgg-opening 21.0초(B)로 함선이 더 느리지 않음, 중단된 비교의 종류는 기록에 없음 → 상한 원인 미확인(`lab/scratch_175_kindtime.py`). 예상 10–20분, 제한 1시간.",
+ "run": [
+  "{python}",
+  "lab/scratch_176_fedbowls.py",
+  "--jobs",
+  "{jobs}",
+  "--out",
+  "runs/lab-176-fedbowls-replay-175/metrics.json"
+ ],
+ "metrics": "runs/lab-176-fedbowls-replay-175/metrics.json",
+ "timeout_hours": 1
+}
