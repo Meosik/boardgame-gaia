@@ -104,8 +104,9 @@ def fill_slots(items, limit: int = 8) -> list:
     for i, (_k, kinds, _s) in enumerate(ordered):
         for kind in kinds:
             best.setdefault(kind, i)  # first in sorted order = best score
-    # kind order: best score desc, ties by first appearance (sorted index is that)
-    kind_order = sorted(best, key=lambda k: best[k])
+    # kind order: best score desc, ties by first appearance (sorted index is that);
+    # kinds sharing one best item tie-break by name so set order never decides.
+    kind_order = sorted(best, key=lambda k: (best[k], k))
     while len(picked) < limit:
         progressed = False
         for kind in kind_order:
