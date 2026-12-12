@@ -1,0 +1,20 @@
+id,상태,대상,이유
+TK-01,X,,저자의 약체 평가와 라운드별 보너스 액션·시작 자원을 서술한 종족 평가라 교사 결정이 아님
+PG12-S20,D,research/strategy/rules/tinkeroids.md §11 R11-1,
+PG25-S19,X,,시작 자원과 의회 수입 수치를 서술한 순수 설명이라 교사 결정이 아님
+PG25-S20,D,research/strategy/rules/tinkeroids.md §3 R3-1,
+PG25-S21,D,research/strategy/rules/tinkeroids.md §5 R5-2,
+SHTK-S01,D,research/strategy/rules/tinkeroids.md §11 R11-2,
+SHTK-S02,X,,라운드별 팅커링 액션 목록을 서술한 순수 능력 설명이라 교사 결정이 아님
+SHTK-S03,D,research/strategy/rules/tinkeroids.md §3 R3-2,
+SHTK-S04,D,research/strategy/rules/tinkeroids.md §9 R9-1,
+SHTK-S06,D,research/strategy/rules/tinkeroids.md §7 R7-1,
+SHTK-S07,D,research/strategy/rules/tinkeroids.md §6 R6-1,
+SHTK-S08,D,research/strategy/rules/tinkeroids.md §7 R7-2,
+SHTK-S09,D,research/strategy/rules/tinkeroids.md §5 R5-1,
+SHTK-S10,D,research/strategy/rules/tinkeroids.md §8 R8-1,
+SHTK-S11,D,research/strategy/rules/tinkeroids.md §4 R4-1,
+SHTK-S12,D,research/strategy/rules/tinkeroids.md §10 R10-1,
+SHTK-S13,D,research/strategy/rules/tinkeroids.md §10 R10-2,
+SHTK-S14,X,,"종족 총평(저점 높고 고점 낮음, 다카니안보다 나음)으로 강약 평가라 교사 결정이 아님"
+SH04-S50,D,research/strategy/rules/tinkeroids.md §3 R3-1,

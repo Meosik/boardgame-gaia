@@ -1,0 +1,27 @@
+id,상태,대상,이유
+DK-01,X,,종족 능력·난이도 평가·비딩 권유의 서술(교사 결정 아님; 운영 부분은 SHDK-S19 등으로 반영)
+DK-02,D,research/strategy/rules/darkanians.md §2 R2-1,
+PG12-S21,D,research/strategy/rules/darkanians.md §10 R10-1,
+PG25-S25,X,,시작 자원 평가의 순수 서술(교사 결정 아님)
+PG25-S26,D,research/strategy/rules/darkanians.md §3 R3-1,
+PG25-S27,D,research/strategy/rules/darkanians.md §4 R4-2,
+SH02-S10,D,research/strategy/rules/darkanians.md §9 R9-1,
+SHDK-S01,X,,종족 특성·함정의 서술(교사 결정 아님)
+SHDK-S02,X,,종족 강점의 서술(교사 결정 아님)
+SHDK-S03,X,,종족 고르기·비딩 조언이라 교사 결정이 아님
+SHDK-S04,D,research/strategy/rules/darkanians.md §2 R2-1,
+SHDK-S05,D,research/strategy/rules/darkanians.md §9 R9-1,
+SHDK-S06,D,research/strategy/rules/darkanians.md §10 R10-2,
+SHDK-S07,D,research/strategy/rules/darkanians.md §5 R5-2,
+SHDK-S09,D,research/strategy/rules/darkanians.md §8 R8-2,
+SHDK-S10,D,research/strategy/rules/darkanians.md §8 R8-1,
+SHDK-S11,D,research/strategy/rules/darkanians.md §3 R3-2,
+SHDK-S12,D,research/strategy/rules/darkanians.md §6 R6-1,
+SHDK-S13,D,research/strategy/rules/darkanians.md §7 R7-1,
+SHDK-S15,D,research/strategy/rules/darkanians.md §5 R5-1,
+SHDK-S16,D,research/strategy/rules/darkanians.md §7 R7-2,
+SHDK-S17,D,research/strategy/rules/darkanians.md §2 R2-1,
+SHDK-S18,D,research/strategy/rules/darkanians.md §11 R11-2,
+SHDK-S19,D,research/strategy/rules/darkanians.md §11 R11-1,
+SHDK-S20,X,,대면 플레이 심리전(약한 척)이라 AI 교사 결정이 아님
+SH04-S52,D,research/strategy/rules/darkanians.md §9 R9-2,

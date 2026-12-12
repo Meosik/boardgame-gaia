@@ -1,0 +1,30 @@
+id,상태,대상,이유
+E03,D,research/strategy/rules/spacegiants.md §8 R8-1,
+SG-01,X,,종족 능력·시작 자원·강점의 순수 서술(교사 결정 아님; 강점 운영은 SHSG-S03)
+SG-02,D,research/strategy/rules/spacegiants.md §3 R3-1,
+SG-04,D,research/strategy/rules/spacegiants.md §9 R9-1,
+PG12-S19,X,,종족 능력의 순수 서술이며 룰북과 다름(원시행성 시작·2테라는 라운드당 1회 특수 액션) — 룰은 PG25-S22/R11-2에 반영
+PG25-S22,D,research/strategy/rules/spacegiants.md §11 R11-2,
+PG25-S23,D,research/strategy/rules/spacegiants.md §4 R4-1,
+PG25-S24,D,research/strategy/rules/spacegiants.md §6 R6-1,
+SHSG-S02,X,,종족 특성·시작 자원의 순수 서술(교사 결정 아님)
+SHSG-S03,D,research/strategy/rules/spacegiants.md §11 R11-3,
+SHSG-S04,D,research/strategy/rules/spacegiants.md §2 R2-1,
+SHSG-S05,D,research/strategy/rules/spacegiants.md §3 R3-2,
+SHSG-S06,D,research/strategy/rules/spacegiants.md §3 R3-1,
+SHSG-S07,X,,종족 고르기 조건(행성유형 기물이 나오면 추천)이라 교사 결정이 아님
+SHSG-S08,D,research/strategy/rules/spacegiants.md §5 R5-1,
+SHSG-S10,D,research/strategy/rules/spacegiants.md §6 R6-2,
+SHSG-S11,D,research/strategy/rules/spacegiants.md §3 R3-3,
+SHSG-S12,D,research/strategy/rules/spacegiants.md §7 R7-1,
+SHSG-S13,D,research/strategy/rules/spacegiants.md §7 R7-2,
+SHSG-S14,D,research/strategy/rules/spacegiants.md §7 R7-3,
+SHSG-S15,D,research/strategy/rules/spacegiants.md §11 R11-1,
+SHSG-S16,D,research/strategy/rules/spacegiants.md §9 R9-2,
+SHSG-S17,D,research/strategy/rules/spacegiants.md §9 R9-1,
+SHSG-S18,D,research/strategy/rules/spacegiants.md §9 R9-3,
+SHSG-S19,D,research/strategy/rules/spacegiants.md §10 R10-1,
+SHSG-S20,D,research/strategy/rules/spacegiants.md §10 R10-2,
+SH04-S48,D,research/strategy/rules/spacegiants.md §3 R3-4,
+SH05-S08,D,research/strategy/rules/spacegiants.md §5 R5-2,
+SH05-S40,D,research/strategy/rules/spacegiants.md §5 R5-1,
