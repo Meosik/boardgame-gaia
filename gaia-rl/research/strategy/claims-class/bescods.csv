@@ -32,7 +32,7 @@ PG01-S23,D,research/strategy/rules/bescods.md §3 R3-6,
 PG03-S01,X,,인원수별 종족 강약 평가
 PG03-S13,X,,종족 선택 기준(회색 확보 가능성)
 PG03-S15,D,research/strategy/rules/bescods.md §3 R3-1,
-PG03-S16,D,research/strategy/rules/bescods.md §1 R1-2,
+PG03-S16,D,research/strategy/rules/bescods.md §1 R1-2,"일부 place_rules(회색 수만, 2거리 가이아 · 항해 2 오프닝 없음)"
 PG03-S17,D,research/strategy/rules/bescods.md §1 R1-3,
 PG03-S22,X,,앰바스 존재 시 종족 선택 재고(경쟁 평가)
 PG05-S18,D,research/strategy/rules/bescods.md §5 R5-10,
@@ -48,11 +48,11 @@ PG13-S05,D,research/strategy/rules/bescods.md §3 R3-2,
 PG13-S06,D,research/strategy/rules/bescods.md §7 R7-1,
 PG13-S07,X,,드래프트 픽 순서(종족 선택) 판단
 PG13-S08,D,research/strategy/rules/bescods.md §3 R3-1,
-PG13-S09,Y(실험),"place_rules(배치 규칙표 placement-rules-20261212 §3, 스위치 E635)",
+PG13-S09,D,research/strategy/placement-rules-20261212.md §3 매드 안드로이드,"일부 place_rules(거리 안 회색 수만, 1R 달성 · 연결 순서 안 봄)"
 PG13-S10,D,research/strategy/rules/bescods.md §1 R1-3,
 PG13-S11,D,research/strategy/rules/bescods.md §6 R6-6,
 PG13-S12,D,research/strategy/rules/bescods.md §10 R10-5,
-PG13-S13,Y(실험),"place_rules(배치 규칙표 placement-rules-20261212 §3, 스위치 E635)",
+PG13-S13,D,research/strategy/placement-rules-20261212.md §3 매드 안드로이드,"일부 place_rules(거리 안 회색 수만, 1R 달성 · 연결 순서 안 봄)"
 PG13-S14,D,research/strategy/rules/bescods.md §10 R10-6,
 PG13-S15,D,research/strategy/rules/bescods.md §10 R10-7,
 PG13-S16,D,research/strategy/rules/bescods.md §10 R10-8,

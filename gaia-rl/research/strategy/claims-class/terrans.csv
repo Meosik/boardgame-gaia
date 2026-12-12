@@ -45,7 +45,7 @@ PG02-S10,X,,최종목표 적합도 평가이며 행동 추천이 아님
 PG02-S11,X,,부스터·라운드점수 조합의 테란 위협도 평가(셋업 평가)임
 PG02-S12,D,research/strategy/rules/terrans.md §4 R4-2,
 PG02-S13,D,research/strategy/rules/terrans.md §4 R4-3,
-PG03-S41,Y(실험),"place_rules(배치 규칙표 placement-rules-20261212 §3, 스위치 E635)",
+PG03-S41,D,research/strategy/placement-rules-20261212.md §3 테란,"일부 place_rules(배치 선호만, 항해 2 · 징검다리 운영 없음)"
 PG03-S42,D,research/strategy/rules/terrans.md §1 R1-2,
 PG03-S43,D,research/strategy/rules/terrans.md §1 R1-1,
 PG03-S52,X,,섹터 회전 등 판 세팅 단계의 견제이며 대국 중 결정이 아님
