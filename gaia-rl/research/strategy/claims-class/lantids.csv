@@ -1,0 +1,137 @@
+id,상태,대상,이유
+L02,D,research/strategy/rules/lantids.md §8 R8-6,
+B16-04,D,research/strategy/rules/lantids.md §7 R7-1,
+B16-05,D,research/strategy/rules/lantids.md §3 R3-12,
+PG16-T17,D,research/strategy/rules/lantids.md §10 R10-2,
+B02-S28,D,research/strategy/rules/lantids.md §3 R3-1,
+B03-S63,D,research/strategy/rules/lantids.md §2 R2-6,
+B16-S01,D,research/strategy/rules/lantids.md §3 R3-10,
+B16-S02,D,research/strategy/rules/lantids.md §3 R3-9,
+B16-S03,D,research/strategy/rules/lantids.md §7 R7-1,
+B16-S04,Y(실험),"place_rules(배치 규칙표 placement-rules-20261212 §3, 스위치 E635)",
+B16-S05,D,research/strategy/rules/lantids.md §4 R4-8,
+B16-S06,D,research/strategy/rules/lantids.md §10 R10-1,
+B16-S07,D,research/strategy/rules/lantids.md §5 R5-3,
+B16-S08,D,research/strategy/rules/lantids.md §8 R8-4,
+B16-S09,Y(실험),"place_rules(배치 규칙표 placement-rules-20261212 §3, 스위치 E635)",
+B16-S11,D,research/strategy/rules/lantids.md §1 R1-4,
+B16-S13,D,research/strategy/rules/lantids.md §8 R8-3,
+B16-S16,D,research/strategy/rules/lantids.md §3 R3-11,
+B16-S17,D,research/strategy/rules/lantids.md §6 R6-1,
+B18-S65,D,research/strategy/rules/lantids.md §4 R4-6,
+B18-S66,D,research/strategy/rules/lantids.md §3 R3-1,
+B19-S11,D,research/strategy/rules/lantids.md §10 R10-5,
+B19-S13,D,research/strategy/rules/lantids.md §7 R7-1,
+B19-S14,D,research/strategy/rules/lantids.md §8 R8-4,
+B20-S41,D,research/strategy/rules/lantids.md §10 R10-1,
+MISC1-S32,D,research/strategy/rules/lantids.md §7 R7-7,
+PG01-S05,X,,종족 약점·순위 평가
+PG01-S06,X,,최종목표별 종족 선택 평가
+PG03-S44,Y(실험),"place_rules(배치 규칙표 placement-rules-20261212 §3, 스위치 E635)",
+PG05-S24,D,research/strategy/rules/lantids.md §5 R5-1,
+PG05-S29,D,research/strategy/rules/lantids.md §5 R5-2,
+PG06-S01,D,research/strategy/rules/lantids.md §8 R8-1,
+PG06-S02,D,research/strategy/rules/lantids.md §2 R2-4,
+PG06-S03,X,,종족 선택(파란색이면 테란) 판단
+PG06-S04,D,research/strategy/rules/lantids.md §4 R4-1,
+PG06-S05,Y(실험),"place_rules(배치 규칙표 placement-rules-20261212 §3, 스위치 E635)",
+PG06-S06,X,,종족 선택 순서 판단
+PG06-S07,D,research/strategy/rules/lantids.md §4 R4-5,
+PG06-S08,X,,최종 점수 타일에 따른 종족 선택 평가
+PG06-S09,D,research/strategy/rules/lantids.md §10 R10-4,
+PG06-S10,D,research/strategy/rules/lantids.md §3 R3-1,
+PG06-S11,D,research/strategy/rules/lantids.md §3 R3-2,
+PG06-S12,D,research/strategy/rules/lantids.md §4 R4-3,
+PG06-S13,D,research/strategy/rules/lantids.md §3 R3-3,
+PG06-S14,D,research/strategy/rules/lantids.md §3 R3-4,
+PG06-S15,D,research/strategy/rules/lantids.md §2 R2-2,
+PG06-S16,D,research/strategy/rules/lantids.md §2 R2-1,
+PG06-S17,D,research/strategy/rules/lantids.md §2 R2-3,
+PG06-S18,D,research/strategy/rules/lantids.md §2 R2-4,
+PG06-S19,D,research/strategy/rules/lantids.md §2 R2-5,
+PG06-S20,D,research/strategy/rules/lantids.md §8 R8-2,
+PG06-S21,D,research/strategy/rules/lantids.md §4 R4-4,
+PG06-S22,D,research/strategy/rules/lantids.md §5 R5-1,
+PG06-S23,D,research/strategy/rules/lantids.md §5 R5-2,
+PG06-S24,X,,고급 타일 위치로 종족 선택 판단
+PG06-S25,D,research/strategy/rules/lantids.md §4 R4-3,
+PG06-S26,D,research/strategy/rules/lantids.md §5 R5-3,
+PG06-S27,D,research/strategy/rules/lantids.md §6 R6-3,
+PG06-S28,D,research/strategy/rules/lantids.md §6 R6-1,
+PG06-S29,D,research/strategy/rules/lantids.md §4 R4-5,
+PG06-S30,D,research/strategy/rules/lantids.md §5 R5-4,
+PG06-S31,D,research/strategy/rules/lantids.md §7 R7-4,
+PG06-S32,D,research/strategy/rules/lantids.md §7 R7-5,
+PG06-S33,D,research/strategy/rules/lantids.md §8 R8-5,
+PG06-S34,D,research/strategy/rules/lantids.md §10 R10-2,
+PG06-S35,D,research/strategy/rules/lantids.md §4 R4-8,
+PG06-S36,D,research/strategy/rules/lantids.md §10 R10-3,
+PG06-S37,D,research/strategy/rules/lantids.md §10 R10-3,
+PG06-S38,D,research/strategy/rules/lantids.md §6 R6-4,
+PG06-S39,D,research/strategy/rules/lantids.md §7 R7-6,
+PG06-S40,X,,섹터 회전 옵션 맵 선택 판단
+PG06-S41,X,,이웃 종족 평가
+PG06-S42,X,,종족 선택 전반 주의
+PG07-S04,X,,입찰 셋업 평가
+PG07-S22,D,research/strategy/rules/lantids.md §5 R5-1,
+PG09-S02,D,research/strategy/rules/lantids.md §7 R7-8,
+PG09-S05,D,research/strategy/rules/lantids.md §3 R3-13,
+PG09-S24,D,research/strategy/rules/lantids.md §3 R3-14,
+PG09-S33,D,research/strategy/rules/lantids.md §3 R3-13,
+PG12-S02,X,,종족 강도 평가와 너프 설명
+PG12-S03,X,,종족 선택 조건 평가
+PG24-S29,X,,인원수별 종족 평가
+PG25-S07,D,research/strategy/rules/lantids.md §4 R4-3,
+PG25-S08,D,research/strategy/rules/lantids.md §8 R8-7,
+PG25-S09,X,,인원수별 의회 효과 설명
+PG26-S28,X,,입찰가 평가
+SH01-S21,X,,입찰값 평가
+SH04-S19,D,research/strategy/rules/lantids.md §3 R3-1,
+SH04-S20,D,research/strategy/rules/lantids.md §7 R7-2,
+SH13-S01,X,,종족 능력 설명
+SH13-S02,X,,종족 난이도 평가
+SH13-S03,X,,종족 가치 평가
+SH13-S04,X,,종족 가치 평가
+SH13-S05,X,,기생 광산 규칙 설명
+SH13-S06,X,,종족 능력 설명
+SH13-S07,X,,시작 자원 설명
+SH13-S09,X,,확장판 수입 설명
+SH13-S10,D,research/strategy/rules/lantids.md §3 R3-1,
+SH13-S13,D,research/strategy/rules/lantids.md §3 R3-5,
+SH13-S14,D,research/strategy/rules/lantids.md §3 R3-6,
+SH13-S15,D,research/strategy/rules/lantids.md §1 R1-3,
+SH13-S16,D,research/strategy/rules/lantids.md §3 R3-8,
+SH13-S17,D,research/strategy/rules/lantids.md §3 R3-7,
+SH13-S20,D,research/strategy/rules/lantids.md §7 R7-2,
+SH13-S21,D,research/strategy/rules/lantids.md §7 R7-2,
+SH13-S22,D,research/strategy/rules/lantids.md §7 R7-2,
+SH13-S23,D,research/strategy/rules/lantids.md §4 R4-2,
+SH13-S24,D,research/strategy/rules/lantids.md §4 R4-2,
+SH13-S25,D,research/strategy/rules/lantids.md §6 R6-1,
+SH13-S26,D,research/strategy/rules/lantids.md §6 R6-1,
+SH13-S27,D,research/strategy/rules/lantids.md §7 R7-2,
+SH13-S28,D,research/strategy/rules/lantids.md §7 R7-3,
+SH13-S29,D,research/strategy/rules/lantids.md §7 R7-3,
+SH13-S30,D,research/strategy/rules/lantids.md §8 R8-4,
+SH13-S31,D,research/strategy/rules/lantids.md §9 R9-6,
+SH13-S32,D,research/strategy/rules/lantids.md §7 R7-5,
+SH13-S33,D,research/strategy/rules/lantids.md §4 R4-7,
+SH13-S34,D,research/strategy/rules/lantids.md §9 R9-2,
+SH13-S35,D,research/strategy/rules/lantids.md §9 R9-3,
+SH13-S36,D,research/strategy/rules/lantids.md §9 R9-4,
+SH13-S37,D,research/strategy/rules/lantids.md §9 R9-5,
+SH13-S38,D,research/strategy/rules/lantids.md §9 R9-1,
+SH13-S39,D,research/strategy/rules/lantids.md §5 R5-5,
+SH13-S40,D,research/strategy/rules/lantids.md §4 R4-6,
+SH13-S41,D,research/strategy/rules/lantids.md §5 R5-5,
+SH13-S42,D,research/strategy/rules/lantids.md §5 R5-3,
+SH13-S43,D,research/strategy/rules/lantids.md §11 R11-1,
+SH13-S44,D,research/strategy/rules/lantids.md §10 R10-2,
+SH13-S45,D,research/strategy/rules/lantids.md §10 R10-1,
+SH13-S46,D,research/strategy/rules/lantids.md §10 R10-1,
+SH13-S47,D,research/strategy/rules/lantids.md §2 R2-7,
+SH13-S48,D,research/strategy/rules/lantids.md §2 R2-8,
+SH13-S49,X,,이웃 종족 상성 평가
+SH13-S50,X,,종족 총평
+SH14-S05,X,,의회 스타트 선호 종족 나열
+SH14-S06,D,research/strategy/rules/lantids.md §3 R3-8,
