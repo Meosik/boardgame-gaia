@@ -2049,6 +2049,33 @@ def guide_r1(seed, **kwargs):
 CHARGE_LAST_ROUND = 3
 CHARGE_ROLLOUT_LIMIT = 720   # three rounds of four seats; the tree's 192 covers about one
 _charge = {'active': False}
+# switch own3 (E628, user "내 바로 앞 3수까지만"): a rounds 1-3 comparison ends after the root seat finished
+# OWN_MOVE_LIMIT of its own turns; leaf = the same charge leaf at that moment; the round-4 horizon still
+# ends it if reached first.
+OWN_MOVE_LIMIT = 3
+_own = {'ctx': None}
+
+
+def _own_turn_ended(prev, state, actor):
+    """True when the actor's action-phase turn handed over between prev and state."""
+    return bool(_action_phase(prev) and prev.get('current_player') == actor
+                and (not _action_phase(state) or state.get('current_player') != actor))
+
+
+def _own_limit_reached(state):
+    """Count the root seat's finished own turns along a rollout; True once OWN_MOVE_LIMIT are done."""
+    ctx = _own['ctx']
+    if ctx is None:
+        return False
+    if _own_turn_ended(ctx['prev'], state, ctx['actor']):
+        ctx['n'] += 1
+    ctx['prev'] = state
+    if ctx['n'] >= OWN_MOVE_LIMIT:
+        if not ctx['hit']:
+            ctx['hit'] = True
+            switch_hit('own3', ctx['root'])
+        return True
+    return False
 
 
 def charge_value(state, actor, *, with_vp=None):
@@ -2079,7 +2106,7 @@ def install_charge_r3():
     raw_horizon = getattr(p.reached_horizon, '__wrapped__', p.reached_horizon)
 
     def to_round4(state, target_round):   # no __wrapped__: geodens_guide keeps it as is
-        return raw_horizon(state, CHARGE_LAST_ROUND+1)
+        return raw_horizon(state, CHARGE_LAST_ROUND+1) or _own_limit_reached(state)
 
     def leaf_value(snapshot, actor, *args, **kwargs):
         if _charge['active']:
@@ -2093,10 +2120,13 @@ def install_charge_r3():
             kwargs.setdefault('limit', CHARGE_ROLLOUT_LIMIT)
         configured = p.reached_horizon
         p.reached_horizon, _charge['active'] = to_round4, True
+        if _guide.get('own3'):
+            _own['ctx'] = {'actor': snapshot['player'], 'prev': snapshot['state'], 'n': 0, 'root': snapshot, 'hit': False}
         try:
             return inner_rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs)
         finally:
             p.reached_horizon, _charge['active'] = configured, False
+            _own['ctx'] = None
     rollout.__wrapped__ = getattr(inner_rollout, '__wrapped__', inner_rollout)
     rollout._charge_r3 = True
     leaf_value.__wrapped__ = getattr(inner_leaf, '__wrapped__', inner_leaf)
@@ -9923,6 +9953,8 @@ SWITCHES = {
                    'what': 'all comparison slots by action kind: one best task per kind first, then the kinds in turn'},
     'reuse_dup': {'flag': 'reuse_dup', 'status': 'trial', 'entry': 'E627', 'hits': True,
                   'what': 'a comparison identical to an earlier one in the same decision reuses its result (same slot, no new rollout)'},
+    'own3': {'flag': 'own3', 'status': 'trial', 'entry': 'E628', 'hits': True,
+             'what': 'rounds 1-3: a comparison ends after the root seat finished 3 of its own turns (charge leaf there), not at the start of round 4'},
 }
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 

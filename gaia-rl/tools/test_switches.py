@@ -152,6 +152,53 @@ class SwitchTest(unittest.TestCase):
         self.assertEqual(n, 5)                                           # off: every task submitted as before
         self.assertEqual([s for _, s in rows], ['done'] * 3)             # the dict still holds one row per goal
 
+    def _own_env(self):
+        sys.path[:0] = [str(ROOT/'python'), str(ROOT/'baseline-teacher-20260917'), str(TOOLS)]
+        import teacher_patches as tp
+        saved = (dict(tp._guide), tp._own['ctx'], list(tp.SWITCH_HITS))
+
+        def restore():
+            tp._guide.clear()
+            tp._guide.update(saved[0])
+            tp._own['ctx'] = saved[1]
+            tp.SWITCH_HITS[:] = saved[2]
+        self.addCleanup(restore)
+        tp.SWITCH_HITS.clear()
+        return tp
+
+    @staticmethod
+    def _st(player, phase='act'):
+        return {'phase': {'ActionPhase': {}} if phase == 'act' else {'Other': {}}, 'current_player': player}
+
+    def test_own_turn_ended(self):
+        tp = self._own_env()
+        st = self._st
+        self.assertTrue(tp._own_turn_ended(st(0), st(1), 0))               # hands over to another player
+        self.assertFalse(tp._own_turn_ended(st(0), st(0), 0))              # free decision, still the actor's turn
+        self.assertTrue(tp._own_turn_ended(st(0), st(0, 'charge'), 0))     # to a charge/placement phase
+        self.assertFalse(tp._own_turn_ended(st(0, 'charge'), st(0), 0))    # coming back does not count again
+        self.assertFalse(tp._own_turn_ended(st(1), st(2), 0))              # another seat's turn
+
+    def test_own_limit_reached(self):
+        tp = self._own_env()
+        st = self._st
+        tp._guide['own3'] = True
+        self.assertFalse(tp._own_limit_reached(st(0)))                     # no ctx: never
+        root = {'steps': 9}
+        tp._own['ctx'] = {'actor': 0, 'prev': st(0), 'n': 0, 'root': root, 'hit': False}
+        seq = [st(1), st(0), st(0, 'charge'), st(0), st(2), st(0), st(1), st(0), st(1)]
+        results = [tp._own_limit_reached(s) for s in seq]
+        # own turns end at index 0 (to seat 1), 2 (to charge phase) and 4 (to seat 2): the third stops it
+        self.assertEqual(results, [False, False, False, False, True, True, True, True, True])
+        self.assertEqual(tp.root_switch_hits(root), ['own3'])
+        self.assertEqual(len([h for h in tp.SWITCH_HITS if h[0] == 'own3']), 1)   # once per rollout
+
+    def test_own3_registered(self):
+        tp = self._own_env()
+        self.assertEqual(tp.OWN_MOVE_LIMIT, 3)
+        self.assertEqual(tp.SWITCHES['own3']['flag'], 'own3')
+        self.assertFalse(tp._guide.get('own3'))
+
     def test_specs_load(self):
         for name in ('teacher-current-cap60-p2.json', 'teacher-current-pinow-fillshort-cap60-p2.json'):
             spec = json.loads((TOOLS/name).read_text())
