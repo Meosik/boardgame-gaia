@@ -1,0 +1,78 @@
+id,상태,대상,이유
+PG19-S05,D,research/strategy/rules/hadschhallas.md §1 R1-1,
+PG03-S34,D,research/strategy/rules/hadschhallas.md §1 R1-1,
+PG19-S06,D,research/strategy/rules/hadschhallas.md §1 R1-2,
+PG19-S09,D,research/strategy/rules/hadschhallas.md §1 R1-3,
+PG03-S35,D,research/strategy/rules/hadschhallas.md §1 R1-4,
+B17-S17,D,research/strategy/rules/hadschhallas.md §1 R1-5,
+PG19-S39,D,research/strategy/rules/hadschhallas.md §2 R2-1,
+PG19-S40,D,research/strategy/rules/hadschhallas.md §2 R2-2,
+H05,D,research/strategy/rules/hadschhallas.md §2 R2-3,
+PG19-S41,D,research/strategy/rules/hadschhallas.md §2 R2-4,
+PG19-S22,D,research/strategy/rules/hadschhallas.md §3 R3-1,
+PG01-S19,D,research/strategy/rules/hadschhallas.md §3 R3-2,
+PG09-S35,D,research/strategy/rules/hadschhallas.md §3 R3-3,
+PG19-S26,D,research/strategy/rules/hadschhallas.md §3 R3-4,
+PG19-S27,D,research/strategy/rules/hadschhallas.md §3 R3-5,
+PG09-S10,D,research/strategy/rules/hadschhallas.md §3 R3-5,
+PG19-S03,D,research/strategy/rules/hadschhallas.md §3 R3-5,
+PG19-S02,D,research/strategy/rules/hadschhallas.md §4 R4-1,
+PG19-S25,D,research/strategy/rules/hadschhallas.md §4 R4-2,
+PG19-S04,D,research/strategy/rules/hadschhallas.md §4 R4-3,충돌
+B17-S08,D,research/strategy/rules/hadschhallas.md §4 R4-3,충돌
+B18-S62,D,research/strategy/rules/hadschhallas.md §4 R4-3,충돌 (의회 늦게 짓기는 R3-5)
+B18-S61,D,research/strategy/rules/hadschhallas.md §4 R4-3,충돌 (티어 평가 부분은 설명)
+B17-S01,D,research/strategy/rules/hadschhallas.md §5 R5-1,충돌
+MISC1-S08,D,research/strategy/rules/hadschhallas.md §5 R5-1,충돌
+PG19-S24,D,research/strategy/rules/hadschhallas.md §5 R5-2,
+PG19-S14,D,research/strategy/rules/hadschhallas.md §5 R5-3,
+B03-S49,D,research/strategy/rules/hadschhallas.md §5 R5-3,
+PG05-S34,D,research/strategy/rules/hadschhallas.md §5 R5-4,
+PG19-S15,D,research/strategy/rules/hadschhallas.md §5 R5-5,
+PG19-S16,D,research/strategy/rules/hadschhallas.md §5 R5-6,
+B03-S34,D,research/strategy/rules/hadschhallas.md §5 R5-6,
+PG05-S19,D,research/strategy/rules/hadschhallas.md §5 R5-7,충돌
+PG19-S19,D,research/strategy/rules/hadschhallas.md §5 R5-7,충돌
+PG19-S18,D,research/strategy/rules/hadschhallas.md §5 R5-8,
+PG19-S20,D,research/strategy/rules/hadschhallas.md §5 R5-9,
+PG19-S21,D,research/strategy/rules/hadschhallas.md §5 R5-10,
+PG19-S23,D,research/strategy/rules/hadschhallas.md §6 R6-1,
+B17-S02,D,research/strategy/rules/hadschhallas.md §6 R6-2,
+B17-S07,D,research/strategy/rules/hadschhallas.md §6 R6-3,
+PG19-S37,D,research/strategy/rules/hadschhallas.md §6 R6-3,
+PG11-T21,D,research/strategy/rules/hadschhallas.md §6 R6-3,
+B02-S32,D,research/strategy/rules/hadschhallas.md §6 R6-4,
+H03,D,research/strategy/rules/hadschhallas.md §7 R7-1,
+B17-S06,D,research/strategy/rules/hadschhallas.md §7 R7-1,
+PG19-S29,D,research/strategy/rules/hadschhallas.md §7 R7-2,
+PG01-S18,D,research/strategy/rules/hadschhallas.md §7 R7-2,
+H04,D,research/strategy/rules/hadschhallas.md §7 R7-2,
+B17-S03,D,research/strategy/rules/hadschhallas.md §7 R7-3,충돌
+PG19-S28,D,research/strategy/rules/hadschhallas.md §7 R7-4,
+PG19-S42,D,research/strategy/rules/hadschhallas.md §7 R7-5,
+PG19-S30,D,research/strategy/rules/hadschhallas.md §8 R8-1,
+B17-S04,D,research/strategy/rules/hadschhallas.md §8 R8-1,
+SH04-S22,D,research/strategy/rules/hadschhallas.md §8 R8-2,
+PG19-S33,D,research/strategy/rules/hadschhallas.md §8 R8-3,
+H06,D,research/strategy/rules/hadschhallas.md §9 R9-1,
+H07,D,research/strategy/rules/hadschhallas.md §9 R9-2,
+H08,D,research/strategy/rules/hadschhallas.md §9 R9-3,
+PG24-S11,D,research/strategy/rules/hadschhallas.md §9 R9-4,
+PG19-S10,D,research/strategy/rules/hadschhallas.md §10 R10-1,
+PG19-S11,D,research/strategy/rules/hadschhallas.md §10 R10-2,
+PG19-S12,D,research/strategy/rules/hadschhallas.md §10 R10-3,
+PG19-S13,D,research/strategy/rules/hadschhallas.md §10 R10-4,
+PG19-S35,D,research/strategy/rules/hadschhallas.md §10 R10-5,
+PG19-S38,D,research/strategy/rules/hadschhallas.md §10 R10-6,
+PG19-S31,D,research/strategy/rules/hadschhallas.md §11 R11-1,
+PG19-S32,D,research/strategy/rules/hadschhallas.md §11 R11-2,
+PG01-S17,X,,종족 티어·강약 평가이며 게임 안 교사 결정이 아님
+PG09-S11,X,,종족 전략 축에 대한 진행자 평가(순수 설명)이며 게임 안 결정이 아님
+PG19-S01,X,,종족 고유 이점의 가치 평가(순수 설명)이며 게임 안 결정이 아님
+PG19-S07,X,,상대 종족 구성에 따른 종족 선택 평가이며 게임 안 결정이 아님
+PG19-S08,X,,종족 선택·경매 입찰 판단(아이비츠와의 관계)이며 게임 안 결정이 아님
+PG19-S17,X,,경제 위 타일을 보고 종족을 고를지에 대한 선택 판단이며 게임 안 결정이 아님
+PG19-S34,X,,경쟁 종족 유무를 보고 종족을 고르는 셋업 평가이며 게임 안 결정이 아님
+PG19-S36,X,,라운드 점수 구성을 보고 종족을 고를지에 대한 선택 판단이며 게임 안 결정이 아님
+PG19-S43,X,,종족 티어·기대 점수 평가이며 게임 안 결정이 아님
+PG26-S06,X,,종족 픽률 설명이며 게임 안 결정이 아님

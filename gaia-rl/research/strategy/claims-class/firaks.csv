@@ -1,0 +1,83 @@
+id,상태,대상,이유
+B9-01,D,research/strategy/rules/firaks.md §6 R6-1,
+B9-04,D,research/strategy/rules/firaks.md §7 R7-1,
+PG11-T19,X,,종족 고르기 평가(교역소 타일 보고 파이락 선택 여부)
+PG16-T16,X,,종족 고르기 평가(파이락 기각 사유)
+B01-S12,D,research/strategy/rules/firaks.md §7 R7-2,
+B03-S28,D,research/strategy/rules/firaks.md §5 R5-6,
+B03-S31,D,research/strategy/rules/firaks.md §5 R5-4,
+B03-S44,D,research/strategy/rules/firaks.md §5 R5-3,
+B09-S05,D,research/strategy/rules/firaks.md §6 R6-4,
+B09-S06,D,research/strategy/rules/firaks.md §5 R5-1,
+B09-S07,D,research/strategy/rules/firaks.md §3 R3-8,
+B09-S11,D,research/strategy/rules/firaks.md §5 R5-10,
+B09-S12,D,research/strategy/rules/firaks.md §4 R4-7,
+B09-S16,D,research/strategy/rules/firaks.md §4 R4-7,
+B09-S20,D,research/strategy/rules/firaks.md §5 R5-9,
+B18-S02,D,research/strategy/rules/firaks.md §7 R7-2,
+B18-S40,D,research/strategy/rules/firaks.md §11 R11-1,티어 평가에 추천 트랙 조언 섞임
+B18-S41,D,research/strategy/rules/firaks.md §7 R7-1,
+PG01-S30,D,research/strategy/rules/firaks.md §3 R3-2,
+PG01-S31,X,,종족 약점 서술(순수 평가)
+PG01-S32,X,,종족 선택용 최종목표 유불리 평가
+PG01-S33,X,,종족 선택용 상대 종족 구성 평가
+PG01-S34,D,research/strategy/rules/firaks.md §4 R4-6,
+PG03-S06,X,,종족 고르기(회색 보드 선택 조건)
+PG03-S11,D,research/strategy/rules/firaks.md §1 R1-2,
+PG03-S12,X,,종족 고르기 순서(드래프트)
+PG03-S14,X,,종족 고르기(앰바스+네블라 동시)
+PG03-S18,X,,종족 고르기(회색 맵 평가)
+PG05-S17,D,research/strategy/rules/firaks.md §5 R5-11,
+PG05-S20,D,research/strategy/rules/firaks.md §5 R5-3,
+PG05-S28,D,research/strategy/rules/firaks.md §5 R5-8,
+PG05-S36,D,research/strategy/rules/firaks.md §5 R5-4,
+PG07-S20,X,,종족 평가(개인 경험 표본 2게임)
+PG12-S05,X,,종족 고르기 평가(난이도·승률)
+PG17-S01,D,research/strategy/rules/firaks.md §1 R1-1,
+PG17-S02,X,,종족 고르기(색 이웃 평가)
+PG17-S03,X,,종족 고르기(드래프트 순서)
+PG17-S04,X,,종족 고르기(최종 점수 조건)
+PG17-S05,X,,종족 고르기(최종 점수 조건 평가)
+PG17-S06,X,,종족 고르기(최종 목표 유불리 평가)
+PG17-S07,D,research/strategy/rules/firaks.md §10 R10-5,
+PG17-S08,D,research/strategy/rules/firaks.md §10 R10-6,
+PG17-S09,D,research/strategy/rules/firaks.md §4 R4-1,
+PG17-S10,D,research/strategy/rules/firaks.md §4 R4-2,
+PG17-S11,D,research/strategy/rules/firaks.md §4 R4-3,
+PG17-S12,D,research/strategy/rules/firaks.md §4 R4-4,
+PG17-S13,X,,종족 고르기(꼭대기 연방 토큰 종류)
+PG17-S14,D,research/strategy/rules/firaks.md §4 R4-7,
+PG17-S15,D,research/strategy/rules/firaks.md §4 R4-5,
+PG17-S16,D,research/strategy/rules/firaks.md §3 R3-1,
+PG17-S17,D,research/strategy/rules/firaks.md §3 R3-2,
+PG17-S18,D,research/strategy/rules/firaks.md §3 R3-3,
+PG17-S19,D,research/strategy/rules/firaks.md §3 R3-5,
+PG17-S20,D,research/strategy/rules/firaks.md §3 R3-4,
+PG17-S21,D,research/strategy/rules/firaks.md §3 R3-6,
+PG17-S22,D,research/strategy/rules/firaks.md §2 R2-1,
+PG17-S23,D,research/strategy/rules/firaks.md §3 R3-7,
+PG17-S24,D,research/strategy/rules/firaks.md §3 R3-7,
+PG17-S25,D,research/strategy/rules/firaks.md §10 R10-2,
+PG17-S26,D,research/strategy/rules/firaks.md §10 R10-3,
+PG17-S27,D,research/strategy/rules/firaks.md §6 R6-3,
+PG17-S28,D,research/strategy/rules/firaks.md §6 R6-2,
+PG17-S29,D,research/strategy/rules/firaks.md §10 R10-4,
+PG17-S30,D,research/strategy/rules/firaks.md §10 R10-1,
+PG17-S31,D,research/strategy/rules/firaks.md §5 R5-3,
+PG17-S32,D,research/strategy/rules/firaks.md §5 R5-4,
+PG17-S33,D,research/strategy/rules/firaks.md §5 R5-7,
+PG17-S34,D,research/strategy/rules/firaks.md §5 R5-12,
+PG17-S35,D,research/strategy/rules/firaks.md §5 R5-12,
+PG17-S36,D,research/strategy/rules/firaks.md §5 R5-8,
+PG17-S37,D,research/strategy/rules/firaks.md §5 R5-1,
+PG17-S38,D,research/strategy/rules/firaks.md §5 R5-2,
+PG17-S39,D,research/strategy/rules/firaks.md §4 R4-5,
+PG17-S40,D,research/strategy/rules/firaks.md §8 R8-1,
+PG17-S41,D,research/strategy/rules/firaks.md §2 R2-1,
+PG17-S42,D,research/strategy/rules/firaks.md §2 R2-2,
+PG17-S43,D,research/strategy/rules/firaks.md §2 R2-3,
+PG17-S44,D,research/strategy/rules/firaks.md §2 R2-4,
+PG17-S45,X,,종족 고르기 종합 평가(셋업 보고 선택)
+PG17-S46,X,,인원수(3인) 평가
+SH05-S10,D,research/strategy/rules/firaks.md §5 R5-3,
+SH14-S07,D,research/strategy/rules/firaks.md §6 R6-1,
