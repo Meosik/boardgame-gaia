@@ -4,9 +4,13 @@ User 2026-10-20 "종족 자료 묶음 중에 부족한 부분이 보이나?" →
 so nothing said which guide claims the teacher already follows. Each faction row gets one of:
   Y(기준) <part>   — in the base stack (the live ships teacher)
   Y(실험) <part>   — only in an opt-in / experiment factory (byfaction, byfaction_guide, ...)
+  D <doc §>        — goes into a rule document (research/strategy/...md with section)
+  X <reason>       — not a teacher decision (faction pick, tier, bidding, player count, ...)
   N                — not reflected
-Rows of '공통' factions are left as they are. The mapping is by faction, topic and a few claim ids; edit
-RULES / BY_ID when a part lands, then rerun. Prints a per-faction summary.
+Rows of '공통' factions are left as they are. Classification CSVs in research/strategy/claims-class/*.csv
+(header id,상태,대상,이유; 상태 Y(기준)/Y(실험)/D/X) are applied first (user 2026-12-12: no unreflected claim);
+then the mapping by faction, topic and a few claim ids: edit RULES / BY_ID when a part lands, then rerun.
+Prints a per-faction summary.
 
   .venv/bin/python tools/claims_code_map.py [--dry-run]
 
@@ -63,8 +67,57 @@ RULES = [
 ]
 
 
+CLASS_DIR = CSV.parent/'claims-class'
+CLASS_STATES = {'Y(기준)', 'Y(실험)', 'D', 'X'}
+_CLASS_CACHE = None
+
+
+def load_classification():
+    """claims-class/*.csv -> {id: value string}; bad rows print a PROBLEMS line and are skipped. Cached."""
+    global _CLASS_CACHE
+    if _CLASS_CACHE is not None:
+        return _CLASS_CACHE
+    result, owner = {}, {}
+    for path in sorted(CLASS_DIR.glob('*.csv')) if CLASS_DIR.exists() else []:
+        with path.open(encoding='utf-8-sig', newline='') as f:
+            reader = csv.DictReader(f)
+            if reader.fieldnames != ['id', '상태', '대상', '이유']:
+                print(f'{path.name}: PROBLEMS: header differs ({reader.fieldnames}); file skipped')
+                continue
+            for line, row in enumerate(reader, 2):
+                rid, state = (row['id'] or '').strip(), (row['상태'] or '').strip()
+                target, reason = (row['대상'] or '').strip(), (row['이유'] or '').strip()
+                if None in row or any(v is None for v in row.values()):
+                    problem = 'extra or missing cells'
+                elif state not in CLASS_STATES:
+                    problem = f'unknown 상태 {state!r}'
+                elif rid in result:
+                    problem = f'duplicate id (also in {owner[rid]})'
+                elif state == 'X' and not reason:
+                    problem = 'X without 이유'
+                elif state == 'D' and not target:
+                    problem = 'D without 대상'
+                else:
+                    problem = ''
+                if problem:
+                    print(f'{path.name}: PROBLEMS: line {line} id {rid}: {problem}; row skipped')
+                    continue
+                if state == 'X':
+                    result[rid] = f'X {reason}'
+                elif state == 'D':
+                    result[rid] = f'D {target}' + (f' — {reason}' if reason else '')
+                else:
+                    result[rid] = f'{state} {target}'
+                owner[rid] = path.name
+    _CLASS_CACHE = result
+    return result
+
+
 def value_for(row):
     rid = (row.get('id') or '').strip()
+    classified = load_classification()
+    if rid in classified:
+        return classified[rid]
     if rid in BY_ID:
         return BY_ID[rid]
     if NEW_ID.match(rid):
@@ -108,6 +161,9 @@ def main():
         print(f'{path.name}: {len(new_rows)} rows' + (f" — PROBLEMS: {'; '.join(problems[:5])}" if problems else ''))
         if not problems:
             files.append((path, new_fields, new_rows))
+    unknown = sorted(set(load_classification()) - {row['id'] for _, _, file_rows in files for row in file_rows})
+    if unknown:
+        print(f'WARNING: {len(unknown)} claims-class ids not found among claims; first 5: {unknown[:5]}')
     summary = defaultdict(Counter)
     every = []
     for _, _, file_rows in files:
@@ -134,7 +190,11 @@ def main():
 
 
 STATUS_MD = CSV.parent/'faction-claims-status.md'
-ORDER = {'N': 0, 'Y(실험)': 1, 'Y(기준)': 2}
+ORDER = {'N': 0, 'D': 1, 'X': 2, 'Y(실험)': 3, 'Y(기준)': 4}
+
+
+def counts_text(counts):
+    return ' · '.join(f"{k} {counts.get(k, 0)}" for k in ('Y(기준)', 'Y(실험)', 'D', 'X', 'N'))
 
 
 def write_status(rows, summary, total):
@@ -144,9 +204,10 @@ def write_status(rows, summary, total):
         return text if len(text) <= width else text[:width-1]+'…'
     lines = ['# 종족 자료 현황표 (생성 파일 — `tools/claims_code_map.py`가 씀)', '',
              '출처: `gaia-strategy-claims.csv`의 종족 행 + `claims-new/PGxx.csv`(팟캐스트 회차 자막 정독, 2026-10-20). '
-             '상태 Y(기준) = 배포 교사, Y(실험) = 실험 교사에만, N = 미반영.',
+             '상태 Y(기준) = 배포 교사, Y(실험) = 실험 교사에만, D = 규칙 문서에 들어감(대상 = 문서 §), '
+             'X = 교사 결정이 아님(종족 고르기·티어·입찰·인원수 등), N = 미반영. D·X·Y는 `claims-class/*.csv`가 정한다.',
              '사용: 교사 코드는 이 표를 읽지 않는다. 다음에 넣을 자료를 고르는 작업 목록이고, 부품을 넣으면 도구의 규칙을 고쳐 다시 만든다.',
-             '', f"전체: Y(기준) {total.get('Y(기준)', 0)} · Y(실험) {total.get('Y(실험)', 0)} · N {total.get('N', 0)}", '']
+             '', f"전체: {counts_text(total)}", '']
     by_faction = {}
     for row in rows:
         faction = row['종족'].strip()
@@ -155,7 +216,7 @@ def write_status(rows, summary, total):
         by_faction.setdefault(faction, []).append(row)
     for faction, items in sorted(by_faction.items(), key=lambda kv: -len(kv[1])):
         counts = summary[faction]
-        lines += [f'## {faction} — Y(기준) {counts.get("Y(기준)", 0)} · Y(실험) {counts.get("Y(실험)", 0)} · N {counts.get("N", 0)}',
+        lines += [f'## {faction} — {counts_text(counts)}',
                   '', '| 상태 | id | 주제 | 조건 | 자료 내용(앞부분) | 반영 부품 |', '|---|---|---|---|---|---|']
         for row in sorted(items, key=lambda r: (ORDER.get(r[COLUMN].split(' ')[0], 0), r['id'])):
             status, _, part = row[COLUMN].partition(' ')
