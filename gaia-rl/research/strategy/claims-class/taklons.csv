@@ -1,0 +1,69 @@
+id,상태,대상,이유
+TK01,D,research/strategy/rules/taklons.md §8 R8-1,소각 빈도 충돌
+TK02,D,research/strategy/rules/taklons.md §8 R8-2,
+TK05,D,research/strategy/rules/taklons.md §11 R11-1,
+B10-02,D,research/strategy/rules/taklons.md §6 R6-1,일부 §1 R1-1
+PG21-T01,D,research/strategy/rules/taklons.md §6 R6-1,
+PG21-T03,D,research/strategy/rules/taklons.md §6 R6-2,
+PG21-T04,D,research/strategy/rules/taklons.md §8 R8-3,
+PG21-T05,D,research/strategy/rules/taklons.md §10 R10-3,
+PG21-T06,D,research/strategy/rules/taklons.md §8 R8-1,소각 빈도 충돌
+PG21-T07,D,research/strategy/rules/taklons.md §8 R8-1,소각 빈도 충돌
+PG21-T08,D,research/strategy/rules/taklons.md §8 R8-4,
+PG21-T09,D,research/strategy/rules/taklons.md §3 R3-3,
+PG21-T12,D,research/strategy/rules/taklons.md §6 R6-3,
+PG21-T13,D,research/strategy/rules/taklons.md §4 R4-1,
+PG21-T14,D,research/strategy/rules/taklons.md §5 R5-1,
+PG21-T15,D,research/strategy/rules/taklons.md §4 R4-1,
+PG21-T16,D,research/strategy/rules/taklons.md §4 R4-2,
+PG21-T17,D,research/strategy/rules/taklons.md §4 R4-3,
+PG21-T18,D,research/strategy/rules/taklons.md §5 R5-3,
+PG21-T19,D,research/strategy/rules/taklons.md §7 R7-2,
+PG21-T20,D,research/strategy/rules/taklons.md §5 R5-3,
+PG21-T21,D,research/strategy/rules/taklons.md §5 R5-4,
+PG21-T22,D,research/strategy/rules/taklons.md §5 R5-4,
+PG21-T23,D,research/strategy/rules/taklons.md §5 R5-4,
+PG21-T24,D,research/strategy/rules/taklons.md §10 R10-1,
+PG21-T25,D,research/strategy/rules/taklons.md §2 R2-2,
+PG21-T26,X,,타클론이 어려운 설정 평가(종족 선택 판단)
+B03-S08,D,research/strategy/rules/taklons.md §5 R5-1,
+B03-S55,D,research/strategy/rules/taklons.md §2 R2-1,
+B10-S01,X,,인원수별 종족 강약 평가(종족·인원수 평가)
+B10-S02,D,research/strategy/rules/taklons.md §8 R8-1,소각 빈도 충돌
+B10-S03,D,research/strategy/rules/taklons.md §8 R8-5,
+B10-S04,D,research/strategy/rules/taklons.md §3 R3-5,
+B10-S06,D,research/strategy/rules/taklons.md §5 R5-2,4충전 가이아 밑 충돌
+B10-S07,D,research/strategy/rules/taklons.md §7 R7-1,
+B10-S08,D,research/strategy/rules/taklons.md §6 R6-3,
+B10-S09,D,research/strategy/rules/taklons.md §4 R4-2,
+B10-S10,D,research/strategy/rules/taklons.md §4 R4-3,
+B10-S11,D,research/strategy/rules/taklons.md §4 R4-1,
+B18-S52,D,research/strategy/rules/taklons.md §4 R4-4,티어 평가와 추천 트랙이 섞임
+B18-S53,D,research/strategy/rules/taklons.md §8 R8-1,소각 빈도 충돌
+B18-S54,D,research/strategy/rules/taklons.md §8 R8-6,
+B19-S45,D,research/strategy/rules/taklons.md §6 R6-4,
+B19-S46,D,research/strategy/rules/taklons.md §5 R5-2,4충전 가이아 밑 충돌
+MISC1-S10,D,research/strategy/rules/taklons.md §3 R3-4,
+PG01-S39,D,research/strategy/rules/taklons.md §8 R8-7,
+PG02-S36,X,,종족 강함 평가(종족 고르기·티어)
+PG02-S37,D,research/strategy/rules/taklons.md §10 R10-2,
+PG02-S38,X,,종족 능력 효율 설명(순수 서술)
+PG02-S39,D,research/strategy/rules/taklons.md §3 R3-1,
+PG02-S40,X,,기본 타일 위치에 따른 종족 선택 평가
+PG02-S41,D,research/strategy/rules/taklons.md §4 R4-3,
+PG02-S43,X,,종족 능력 설명(순수 서술)
+PG02-S44,D,research/strategy/rules/taklons.md §3 R3-3,
+PG02-S46,D,research/strategy/rules/taklons.md §6 R6-2,
+PG03-S19,D,research/strategy/rules/taklons.md §1 R1-1,
+PG03-S20,D,research/strategy/rules/taklons.md §1 R1-2,
+PG03-S54,D,research/strategy/rules/taklons.md §1 R1-3,
+PG05-S25,D,research/strategy/rules/taklons.md §5 R5-5,
+PG07-S15,X,,종족 강함 평가(티어)
+PG07-S27,D,research/strategy/rules/taklons.md §4 R4-5,
+PG07-S28,D,research/strategy/rules/taklons.md §10 R10-1,
+PG07-S30,X,,관찰 묘사(정량 근거 없음)
+PG09-S07,D,research/strategy/rules/taklons.md §10 R10-2,티어 평가와 견제가 섞임
+PG09-S09,X,,Elo 구간별 평균 순위 통계(순수 서술)
+PG09-S18,X,,라운드 점수 평균 통계(순수 서술)
+PG09-S25,D,research/strategy/rules/taklons.md §3 R3-2,
+SH04-S36,D,research/strategy/rules/taklons.md §1 R1-4,
