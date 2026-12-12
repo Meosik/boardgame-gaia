@@ -5,7 +5,13 @@ import powerBadge4 from '../assets/icons/normalized/power_badge_4.webp';
 import { FACTION_STRUCTURE_COLOR, structureImageSrc } from '../assets/structureImages';
 import { ResourceToken, type DisplayResource } from './ResourceTokens';
 import { GamePieceIcon } from './GamePieceIcon';
-import { FREE_ACTIONS, maxFreeActionCount, isFreeActionAvailableToPlayer } from './freeActions';
+import {
+  FREE_ACTIONS,
+  availableNevlasBundles,
+  maxFreeActionCount,
+  isFreeActionAvailableToPlayer,
+  type NevlasBundle,
+} from './freeActions';
 import type { FreeActionKind, PlayerState, UndoState } from '../types/game';
 
 // What each conversion produces — every `FREE_ACTIONS` entry (BurnPower aside, which gets its
@@ -38,7 +44,7 @@ const POWER_COST_BADGE: Partial<Record<number, string>> = {
 interface SidebarTurnControlsProps {
   player: PlayerState;
   isMyTurn: boolean;
-  onFreeAction: (kind: FreeActionKind) => void;
+  onFreeAction: (kind: FreeActionKind, count?: number) => void;
   rangePreviewQic?: number;
   onRangePreviewAdd?: () => void;
   showDevPowerChargeTest?: boolean;
@@ -155,6 +161,28 @@ export function SidebarTurnControls({
     );
   }
 
+  function renderBundleButton(bundle: NevlasBundle) {
+    const insufficient = player.resources.power.bowl3 < bundle.tokens;
+    const unavailable = controlsDisabled || insufficient;
+    const resultResource = RESULT_RESOURCE[bundle.kind];
+    return (
+      <button
+        key={`${bundle.kind}:${bundle.count}`}
+        type="button"
+        className="sidebar-power-action"
+        aria-label={bundle.label}
+        title={insufficient && !controlsDisabled ? `${bundle.label} · 자원이 부족합니다.` : bundle.label}
+        disabled={unavailable}
+        data-tutorial-target={`free:${bundle.kind}:${bundle.count}`}
+        onClick={() => onFreeAction(bundle.kind, bundle.count)}
+      >
+        <ResourceToken resource="power" value={bundle.tokens} compact />
+        <span className="sidebar-action-arrow" aria-hidden>→</span>
+        {resultResource && <ResourceToken resource={resultResource} value={bundle.count} compact />}
+      </button>
+    );
+  }
+
   return (
     <section className="sidebar-turn-controls" aria-label="내 행동 보조 메뉴">
       <div className="sidebar-power-actions" id="game-free-actions" data-tutorial-target="free-actions">
@@ -203,6 +231,7 @@ export function SidebarTurnControls({
             </span>
           </button>
           {priorityFreeActions.map(renderFreeActionButton)}
+          {availableNevlasBundles(player).map(renderBundleButton)}
           {remainingFreeActions.map(renderFreeActionButton)}
         </div>
         <p className="sidebar-range-help">

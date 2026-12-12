@@ -2,7 +2,12 @@ import { useState } from 'react';
 import { GaiaPowerTransfer, ResourceTokens, type DisplayResource } from './ResourceTokens';
 import { TerraformingToken } from './TerraformingToken';
 import { FACTION_STRUCTURE_COLOR, structureImageSrc } from '../assets/structureImages';
-import { FREE_ACTIONS, isFreeActionAvailableToPlayer, maxFreeActionCount } from './freeActions';
+import {
+  FREE_ACTIONS,
+  availableNevlasBundles,
+  isFreeActionAvailableToPlayer,
+  maxFreeActionCount,
+} from './freeActions';
 import type {
   BoardState,
   FactionId,
@@ -90,7 +95,7 @@ interface Props {
   terraformOptions?: TerraformPaymentOption[];
   /** Sends one free conversion. When set, the popup offers the conversions that cover a
    * shortfall of ore, credits or information cubes for this build. */
-  onFreeAction?: (kind: FreeActionKind) => void;
+  onFreeAction?: (kind: FreeActionKind, count?: number) => void;
   suppressTerraformOreConfirmation?: boolean;
   onSuppressTerraformOreConfirmation?: () => void;
   onConfirm: (action: GameAction) => void;
@@ -328,8 +333,16 @@ export function PlanetActionPopup({
     // An information cube this build itself needs is not offered as ore.
     && (option.kind !== 'QicToOre' || player.resources.qic > qicNeeded)
   ));
-  const specialCostRows = paymentOptions.length + quickConversions.length
-    + Number(paymentOptions.length > 0) + Number(quickConversions.length > 0);
+  // Nevlas' institute: 2 credits cost the same 1 token as 1 credit, so that bundle helps at any
+  // credit shortfall. 2 ore cost 3 tokens against 2 for 1 ore, so that one needs a shortfall of 2.
+  const quickBundles = availableNevlasBundles(player).filter((bundle) => (
+    conversionKinds.includes(bundle.kind)
+    && player.resources.power.bowl3 >= bundle.tokens
+    && (bundle.kind === 'PowerToCredit' ? shortfall.credits > 0 : shortfall.ore >= 2)
+  ));
+  const quickRows = quickConversions.length + quickBundles.length;
+  const specialCostRows = paymentOptions.length + quickRows
+    + Number(paymentOptions.length > 0) + Number(quickRows > 0);
   const top = Math.max(56, Math.min(anchor.y - 32, window.innerHeight - 280 - specialCostRows * 32));
 
   const structureColor = player.faction ? FACTION_STRUCTURE_COLOR[player.faction] : 'gray';
@@ -352,7 +365,7 @@ export function PlanetActionPopup({
           ))}
         </>
       )}
-      {quickConversions.length > 0 && (
+      {quickRows > 0 && (
         <>
           <small>
             부족한 자원 바꾸기 ({shortResources
@@ -367,6 +380,16 @@ export function PlanetActionPopup({
               onClick={() => onFreeAction?.(option.kind)}
             >
               {option.label}
+            </button>
+          ))}
+          {quickBundles.map((bundle) => (
+            <button
+              key={`${bundle.kind}:${bundle.count}`}
+              type="button"
+              className="planet-action-special-cost"
+              onClick={() => onFreeAction?.(bundle.kind, bundle.count)}
+            >
+              {bundle.label}
             </button>
           ))}
         </>

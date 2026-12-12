@@ -2006,9 +2006,10 @@ export function App({ replay, sidePanel, coach }: { replay?: AppReplayControls; 
             <SidebarTurnControls
               player={me}
               isMyTurn={coach ? coach.enabled : isMyActionTurn}
-              onFreeAction={(kind) => {
+              onFreeAction={(kind, bundleCount) => {
                 const expected = gameState.tutorial && currentTutorialStep(gameState.tutorial)?.action;
-                const count = expected?.type === 'FreeAction' && expected.kind === kind ? expected.count : 1;
+                const count = bundleCount
+                  ?? (expected?.type === 'FreeAction' && expected.kind === kind ? expected.count : 1);
                 gameActions.sendAction({ type: 'FreeAction', kind, count });
               }}
               rangePreviewQic={rangePreviewQic}
@@ -2081,8 +2082,8 @@ export function App({ replay, sidePanel, coach }: { replay?: AppReplayControls; 
             freeTerraformingSteps: planetPopup.powerActionId === 2 ? 2 : 1,
           }}
           terraformOptions={gameState.tutorial ? undefined : terraformPaymentOptions(planetPopup)}
-          onFreeAction={gameState.tutorial ? undefined : (kind) => {
-            gameActions.sendAction({ type: 'FreeAction', kind, count: 1 });
+          onFreeAction={gameState.tutorial ? undefined : (kind, count) => {
+            gameActions.sendAction({ type: 'FreeAction', kind, count: count ?? 1 });
           }}
           suppressTerraformOreConfirmation={suppressTerraformOreConfirmation}
           onSuppressTerraformOreConfirmation={() => setSuppressTerraformOreConfirmation(true)}

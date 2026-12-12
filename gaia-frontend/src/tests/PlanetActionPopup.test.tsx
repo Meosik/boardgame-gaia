@@ -406,6 +406,41 @@ describe('PlanetActionPopup', () => {
     render(<PlanetActionPopup {...props} />);
     expect(screen.queryByRole('group', { name: '특수 비용' })).not.toBeInTheDocument();
   });
+
+  it('offers the Nevlas institute credit bundle at any credit shortfall', () => {
+    const onFreeAction = vi.fn();
+    const terra = { ...planetHex('Terra'), coord: { q: 1, r: 0 } };
+    const nevlas = (credits: number, institute = true) => player({
+      faction: 'Nevlas',
+      structures: institute ? [{ hex: { q: 0, r: 0 }, kind: 'PlanetaryInstitute' }] : [],
+      resources: {
+        ...player().resources,
+        credits,
+        power: { bowl1: 0, bowl2: 0, bowl3: 2, gaia_bowl: 0, gaia_forming: 0 },
+      },
+    });
+    const show = (me: PlayerState) => render(<PlanetActionPopup anchor={{ x: 100, y: 100 }} hex={terra}
+      player={me} players={[me]} board={{ ...board, hexes: { ...board.hexes, '1,0': terra } }}
+      onFreeAction={onFreeAction} onConfirm={vi.fn()} onClose={vi.fn()} />);
+    const bundle = '파워 토큰 1개 → 크레딧 2 (네블라 의회)';
+
+    const short2 = show(nevlas(0));
+    fireEvent.click(screen.getByRole('button', { name: bundle }));
+    expect(onFreeAction).toHaveBeenCalledWith('PowerToCredit', 2);
+    short2.unmount();
+
+    const short1 = show(nevlas(1));
+    expect(screen.getByRole('button', { name: '파워 1 → 크레딧 1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: bundle })).toBeInTheDocument();
+    short1.unmount();
+
+    const enough = show(nevlas(2));
+    expect(screen.queryByRole('button', { name: bundle })).not.toBeInTheDocument();
+    enough.unmount();
+
+    show(nevlas(0, false));
+    expect(screen.queryByRole('button', { name: bundle })).not.toBeInTheDocument();
+  });
 });
 
 describe('ship action prerequisites', () => {

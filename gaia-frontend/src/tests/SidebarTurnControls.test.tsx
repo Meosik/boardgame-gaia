@@ -43,6 +43,53 @@ describe('SidebarTurnControls', () => {
     pending_request: null,
   };
 
+  describe('Nevlas institute bundles', () => {
+    const credit = '파워 토큰 1개 → 크레딧 2 (네블라 의회)';
+    const ore = '파워 토큰 3개 → 광석 2 (네블라 의회)';
+    const nevlas = (bowl3: number, institute = true) => player(bowl3, {
+      faction: 'Nevlas',
+      structures: institute ? [{ hex: { q: 0, r: 0 }, kind: 'PlanetaryInstitute' }] : [],
+    });
+
+    it('shows the bundles only for Nevlas with the institute', () => {
+      const withInstitute = render(<SidebarTurnControls player={nevlas(3)} isMyTurn onFreeAction={vi.fn()} />);
+      expect(screen.getByRole('button', { name: credit })).toBeEnabled();
+      expect(screen.getByRole('button', { name: ore })).toBeEnabled();
+      withInstitute.unmount();
+      const without = render(<SidebarTurnControls player={nevlas(3, false)} isMyTurn onFreeAction={vi.fn()} />);
+      expect(screen.queryByRole('button', { name: credit })).not.toBeInTheDocument();
+      without.unmount();
+      render(<SidebarTurnControls player={player(3, {
+        structures: [{ hex: { q: 0, r: 0 }, kind: 'PlanetaryInstitute' }],
+      })} isMyTurn onFreeAction={vi.fn()} />);
+      expect(screen.queryByRole('button', { name: ore })).not.toBeInTheDocument();
+    });
+
+    it('sends the kind with count 2, and the single button still sends only the kind', () => {
+      const onFreeAction = vi.fn();
+      render(<SidebarTurnControls player={nevlas(3)} isMyTurn onFreeAction={onFreeAction} />);
+      fireEvent.click(screen.getByRole('button', { name: credit }));
+      fireEvent.click(screen.getByRole('button', { name: ore }));
+      fireEvent.click(screen.getByRole('button', { name: '파워 1 → 크레딧 1' }));
+      expect(onFreeAction.mock.calls).toEqual([
+        ['PowerToCredit', 2],
+        ['PowerToOre', 2],
+        ['PowerToCredit'],
+      ]);
+    });
+
+    it('disables the bundles without enough bowl III tokens', () => {
+      const none = render(<SidebarTurnControls player={nevlas(0)} isMyTurn onFreeAction={vi.fn()} />);
+      expect(screen.getByRole('button', { name: credit })).toBeDisabled();
+      expect(screen.getByRole('button', { name: credit })).toHaveAttribute('title', `${credit} · 자원이 부족합니다.`);
+      expect(screen.getByRole('button', { name: ore })).toBeDisabled();
+      none.unmount();
+      render(<SidebarTurnControls player={nevlas(2)} isMyTurn onFreeAction={vi.fn()} />);
+      expect(screen.getByRole('button', { name: credit })).toBeEnabled();
+      expect(screen.getByRole('button', { name: ore })).toBeDisabled();
+    });
+  });
+
   it('sends one power free action directly from each resource icon', () => {
     const onFreeAction = vi.fn();
     render(

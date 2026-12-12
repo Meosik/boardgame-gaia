@@ -112,9 +112,32 @@ export function availableFreeActionResource(
   return player.resources[resource];
 }
 
+function hasNevlasInstitute(player: PlayerState): boolean {
+  return player.faction === 'Nevlas'
+    && player.structures.some(({ kind }) => kind === 'PlanetaryInstitute');
+}
+
+// Nevlas with the Planetary Institute spend each bowl III token as 2 power, and the engine
+// charges ceil(printed cost * count / 2) tokens per action, so a count-2 action is cheaper than
+// two count-1 actions (1 token for 2 credits, 3 tokens for 2 ore).
+export interface NevlasBundle {
+  kind: FreeActionKind;
+  count: number;
+  tokens: number;
+  label: string;
+}
+
+export const NEVLAS_BUNDLES: NevlasBundle[] = [
+  { kind: 'PowerToCredit', count: 2, tokens: 1, label: '파워 토큰 1개 → 크레딧 2 (네블라 의회)' },
+  { kind: 'PowerToOre', count: 2, tokens: 3, label: '파워 토큰 3개 → 광석 2 (네블라 의회)' },
+];
+
+export function availableNevlasBundles(player: PlayerState | undefined): NevlasBundle[] {
+  return player && hasNevlasInstitute(player) ? NEVLAS_BUNDLES : [];
+}
+
 export function spendablePower(player: PlayerState): number {
-  const multiplier = player.faction === 'Nevlas'
-    && player.structures.some(({ kind }) => kind === 'PlanetaryInstitute') ? 2 : 1;
+  const multiplier = hasNevlasInstitute(player) ? 2 : 1;
   return player.resources.power.bowl3 * multiplier
     + (player.resources.power.brainstone === 'Area3' ? 3 : 0);
 }

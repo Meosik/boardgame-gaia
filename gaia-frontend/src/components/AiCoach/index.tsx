@@ -274,7 +274,7 @@ export function AiCoach() {
       </details>}
       {actor && <details><summary>자원 변환 · 아이콘으로 선택</summary>
         <SidebarTurnControls player={actor} isMyTurn={!!ready}
-          onFreeAction={kind => pickAction({ type: 'FreeAction', kind, count: 1 })} />
+          onFreeAction={(kind, count) => pickAction({ type: 'FreeAction', kind, count: count ?? 1 })} />
       </details>}
       <section className="coach-suggestion" aria-label="AI 최종 추천">
         <h2>AI 최종 추천</h2><p>{labels[rec.index]}</p>
