@@ -3210,6 +3210,9 @@ def _instant_gaia_source(state, player):
 
 def _faction_tracks(player):
     """The faction's guide tracks (FACTION_TRACKS), with the mj01 corrections when that part is on."""
+    if _guide.get('hadschhallas_rules') and player['faction'] == 'HadschHallas':     # R4-2 (E660)
+        import hadschhallas_rules
+        return hadschhallas_rules.guide_tracks(player)
     if _part(player, 'mj01') and player['faction'] in MJ_FACTION_TRACKS:
         return MJ_FACTION_TRACKS[player['faction']]
     return FACTION_TRACKS.get(player['faction'], ())
@@ -3342,7 +3345,12 @@ def track_step_targets(state, actor):
         levels = player.get('research_tracks') or {}
         return [TRACK_NAMES[t] for start, t, level in bescods_rules.track_steps(state, actor)
                 if start <= state['round'] and levels.get(t, 0) < level]
-    when = _part(player, 'science_when') and player['faction'] in SCIENCE_WHEN
+    if _guide.get('hadschhallas_rules') and player['faction'] == 'HadschHallas':   # R4-3 Gaia 2 first (E660)
+        import hadschhallas_rules
+        gaia = hadschhallas_rules.track_targets(state, actor)
+        if gaia is not None:
+            return gaia
+    when =_part(player, 'science_when') and player['faction'] in SCIENCE_WHEN
     src = _part(player, 'track_steps_src') and player['faction'] in TRACK_STEPS_SRC
     built = {_structure_kind(s) for s in player.get('structures', ())}
     opening = next((steps for kind, steps in TRACK_BY_OPENING.get(player['faction'], ()) if kind in built), None) \
@@ -3728,7 +3736,10 @@ def academy_kind_scores(env, snapshot, scores):
         return scores
     player = state['players'][actor]
     allowed = ACADEMY_ONLY.get(player['faction'])
-    if allowed is None or not _part(player, 'academy_kind'):
+    if _guide.get('hadschhallas_rules') and player['faction'] == 'HadschHallas':   # R6-1 knowledge academy (E660)
+        import hadschhallas_rules
+        allowed = hadschhallas_rules.academy_only(player)
+    elif allowed is None or not _part(player, 'academy_kind'):
         return scores
 
     def wrong(action):
@@ -4170,7 +4181,11 @@ def niche_tracks_scores(env, snapshot, scores):
     others = [p for i, p in enumerate(state['players']) if i != actor]
     lead, why = [], ''
     if player['faction'] == 'HadschHallas' and (levels['economy'] >= 2 or levels['navigation'] >= 2):
-        niche = [i for i in research if candidates[i]['action'].get('track') in NICHE_TRACKS['HadschHallas']]
+        niche_set = NICHE_TRACKS['HadschHallas']
+        if _guide.get('hadschhallas_rules'):                       # R4-3: Gaia only under its condition (E660)
+            import hadschhallas_rules
+            niche_set = hadschhallas_rules.niche_tracks(player)
+        niche = [i for i in research if candidates[i]['action'].get('track') in niche_set]
         if niche:
             crowd = lambda i: sum(p['research_tracks'][TRACK_KEYS[candidates[i]['action']['track']]] for p in others)
             least = min(crowd(i) for i in niche)
@@ -4844,6 +4859,10 @@ def replay_first_goal(snapshot):
     player = state['players'][actor]
     if not _part(player, 'replay_first') or not any(s['kind'] == 'PlanetaryInstitute' for s in player['structures']):
         return None
+    if _guide.get('hadschhallas_rules') and player['faction'] == 'HadschHallas':   # R7-2/R7-3 late only (E660)
+        import hadschhallas_rules
+        if not hadschhallas_rules.replay_allowed(state):
+            return None
     scores = _fed_scores.get(id(snapshot))
     if scores is None or len(scores) != len(snapshot['candidates']):
         return None
@@ -6720,6 +6739,9 @@ def _faction_first_boosters(snapshot, player):
     if _guide.get('bescods_rules') and player['faction'] == 'Bescods':      # R2-1: ore + knowledge booster (E653)
         import bescods_rules
         return bescods_rules.first_boosters(player)
+    if _guide.get('hadschhallas_rules') and player['faction'] == 'HadschHallas':   # R2-1: ore + knowledge (E660)
+        import hadschhallas_rules
+        return hadschhallas_rules.first_boosters(player)
     return ()
 
 
@@ -7291,7 +7313,11 @@ def prune_tracks(player):
     """Tracks an off-track standard tile may advance: the first two attack tracks below their cap,
     plus Navigation while below 2 (table 1.1)."""
     levels, caps = player['research_tracks'], TRACK_CAPS.get(player['faction'], {})
-    attack = [t for t in FACTION_TRACKS.get(player['faction'], ())
+    tracks = FACTION_TRACKS.get(player['faction'], ())
+    if _guide.get('hadschhallas_rules') and player['faction'] == 'HadschHallas':     # R4-2 (E660)
+        import hadschhallas_rules
+        tracks = hadschhallas_rules.guide_tracks(player)
+    attack = [t for t in tracks
               if levels.get(t, 0) < caps.get(t, 5)][:2]
     if levels.get('navigation', 0) < 2:
         attack.append('navigation')
@@ -8544,6 +8570,14 @@ BALANCE_POWER = {'credits': 4, 'ore': 3}    # power action ids: 4 = 7 credits, 3
 BALANCE_SKIP = {'HadschHallas': frozenset({'ore'}), 'Bescods': frozenset({'credits'})}
 
 
+def _balance_skip(player):
+    """BALANCE_SKIP for `player`; hadschhallas_rules keeps the 2-ore lift until the institute (R8-1/R8-2, E660)."""
+    if _guide.get('hadschhallas_rules') and player['faction'] == 'HadschHallas':
+        import hadschhallas_rules
+        return hadschhallas_rules.balance_skip(player)
+    return BALANCE_SKIP.get(player['faction'], ())
+
+
 def balance_scores(env, snapshot, scores):
     """User 2026-11-28 (E380): look one round ahead. Next-round holdings = current resources + next-round income
     (production, include_booster=False). Best ore:credits is 1:1.5, 1:1 to 1:2 allowed (conflicts/general-and-lf.md B5).
@@ -8581,7 +8615,7 @@ def balance_scores(env, snapshot, scores):
     want = 'credits' if c < o else 'ore' if (c > 2*o and not progress and not ore_on_top) else None
     if want is None:
         return scores
-    if want in BALANCE_SKIP.get(player['faction'], ()):
+    if want in _balance_skip(player):
         return scores
     picks = [i for i, a in act.items() if a.get('type') == 'PowerAction' and a.get('id') == BALANCE_POWER[want]]
     if not picks:
@@ -8624,7 +8658,7 @@ def fill_short_goal(snapshot, scores):
     income = production(state, player, include_booster=False)
     ore, credits = player['resources']['ore']+income[0], player['resources']['credits']+income[1]
     short = 'credits' if credits < ore else 'ore' if credits > 2*ore else None
-    if short is None or short in BALANCE_SKIP.get(player['faction'], ()):
+    if short is None or short in _balance_skip(player):
         return None
     index = next((i for i, c in enumerate(snapshot['candidates']) if c['action'].get('type') == 'PowerAction'
                   and c['action'].get('id') == BALANCE_POWER[short] and not blocked(scores[i])), None)
@@ -9093,7 +9127,7 @@ def credit_paths_index(snapshot, scores):
         if not ships:
             return None, None
     seven = None
-    if 'credits' not in BALANCE_SKIP.get(player['faction'], ()):
+    if 'credits' not in _balance_skip(player):
         seven = next((i for i, c in enumerate(candidates) if not blocked(scores[i]) and isinstance(c['action'], dict)
                       and c['action'].get('type') == 'PowerAction' and c['action'].get('id') == BALANCE_POWER['credits']), None)
     return max(ships, key=lambda i: (scores[i][0], -i)), seven
@@ -10119,6 +10153,8 @@ SWITCHES = {
                     'what': 'starting structures by the placement rules table, no search or rollout (boosters already by tier)'},
     'bescods_rules': {'flag': 'bescods_rules', 'status': 'trial', 'entry': 'E653', 'hits': True,
                       'what': 'Bescods rules table (rules/bescods-code-plan-20261213.md): no fixed institute round, second lab by round 2, track targets by grey rush, R1-2 no Gaia/Terraforming research, tile and booster order, charge decline after the institute'},
+    'hadschhallas_rules': {'flag': 'hadschhallas_rules', 'status': 'trial', 'entry': 'E660', 'hits': True,
+                           'what': 'HadschHallas rules table (rules/hadschhallas-code-plan-20261213.md): guide tracks economy/navigation/terraforming, Gaia only with no Gaia rival and a Transdim in reach, token replay from round 5, 2-ore lift until the institute, knowledge academy, mine before trading station, advanced tile order'},
 }
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 
@@ -10157,6 +10193,9 @@ def teacher_current(seed, switches=(), **kwargs):
     if 'bescods_rules' in switches:
         import bescods_rules
         bescods_rules.install()
+    if 'hadschhallas_rules' in switches:
+        import hadschhallas_rules
+        hadschhallas_rules.install()
     return teacher
 
 
