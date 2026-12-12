@@ -6053,6 +6053,60 @@ def install_kind_slots():
     planning.goals = goals
 
 
+# ── reuse_dup (lab 175 -> 178): the same ordered plan compared twice in one decision ─────────────────────────────────
+# A comparison is identified by (goal, first move, capture_r1) inside one search (the Policies object) and one position;
+# the goal is the whole frozen Goal, the same key parallel_search uses for its tasks. The second occurrence keeps its place
+# in the comparison order and its slot; only the rollout is skipped and the earlier result is copied. In the timing record
+# it appears as status 'reused' (no started/ended). parallel_search does not submit the duplicate to the pool when the
+# switch is on and records the entry itself for prefetched duplicates (`_state['dups']`).
+_reuse_memo = {'policies': None, 'position': None, 'results': {}}
+
+
+def _reuse_position(snapshot):
+    return (snapshot.get('decision_id'), snapshot.get('steps'))
+
+
+def install_reuse_dup():
+    """Wrapper on preparation.rollout (idempotent). Off (flag not set): calls straight through."""
+    import copy
+    import sys
+    import four_factions.preparation as p
+    inner = p.rollout
+    if getattr(inner, '_reuse_dup', False):
+        return
+
+    def rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs):
+        if not _guide.get('reuse_dup'):
+            return inner(env, snapshot, first, goal, policies, deadline, *args, **kwargs)
+        position = _reuse_position(snapshot)
+        if _reuse_memo['policies'] is not policies or _reuse_memo['position'] != position:
+            _reuse_memo.update(policies=policies, position=position, results={})
+        key = (goal, first, bool(kwargs.get('capture_r1')), args)
+        try:
+            known = _reuse_memo['results'].get(key)
+        except TypeError:           # unhashable goal: no reuse
+            return inner(env, snapshot, first, goal, policies, deadline, *args, **kwargs)
+        if known is not None:
+            switch_hit('reuse_dup', snapshot)
+            parallel = sys.modules.get('parallel_search')
+            if not (parallel is not None and goal in (parallel._state.get('dups') or ())):
+                try:
+                    import budget_teacher
+                    budget_teacher.comparisons.append(
+                        {'goal': getattr(goal, 'name', str(goal)), 'family': getattr(goal, 'family', None),
+                         'submitted': None, 'started': None, 'ended': None, 'status': 'reused'})
+                except Exception:
+                    pass
+            return copy.deepcopy(known)
+        result = inner(env, snapshot, first, goal, policies, deadline, *args, **kwargs)
+        _reuse_memo['results'][key] = copy.deepcopy(result)
+        return result
+    rollout.__wrapped__ = getattr(inner, '__wrapped__', inner)
+    rollout._inner = inner
+    rollout._reuse_dup = True
+    p.rollout = rollout
+
+
 def install_task_dedup():
     """Each plan once in the comparison order (lab 103, E90). search builds control, goals[0], roots[0], paired[0],
     goals[1], … and a remembered plan inserted at goals[0] can be proposed again — by goals_for itself (A arm, 15% of
@@ -9867,6 +9921,8 @@ SWITCHES = {
                        'what': "the first federation's queue also looks for resource actions, booster and power-action builds"},
     'kind_slots': {'flag': 'kind_slots', 'status': 'trial', 'entry': 'E617-E619', 'hits': True,
                    'what': 'all comparison slots by action kind: one best task per kind first, then the kinds in turn'},
+    'reuse_dup': {'flag': 'reuse_dup', 'status': 'trial', 'entry': 'E627', 'hits': True,
+                  'what': 'a comparison identical to an earlier one in the same decision reuses its result (same slot, no new rollout)'},
 }
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 
@@ -9898,6 +9954,8 @@ def teacher_current(seed, switches=(), **kwargs):
         _guide[SWITCHES[name]['flag']] = True
     if 'kind_slots' in switches:
         install_kind_slots()
+    if 'reuse_dup' in switches:
+        install_reuse_dup()
     return teacher
 
 

@@ -23,7 +23,7 @@ import os
 import time
 
 _state = {'pool': None, 'processes': 0, 'prefetch': None, 'submitted': None, 'slots': None, 'started': None,
-          'root': None, 'horizon': 1}
+          'root': None, 'horizon': 1, 'dups': None, 'order': None}
 # Timing only: a lock-free shared array (created before the pool forks, so every worker inherits it) where a worker
 # writes its job's start time; terminating a worker mid-write cannot deadlock anything, unlike a queue.
 SLOTS = 64
@@ -171,16 +171,32 @@ def _prefetch(env, snapshot, memory, budget, kwargs):
     pending = {}
     submitted, slots = {}, {}
     started = _state['started']
+    reuse = _reuse_dup_on()
+    order, dups = [], []
     for n, goal in enumerate(tasks[:budget]):
         slot = n if started is not None and n < SLOTS else None
         if slot is not None:
             started[slot] = 0.0
+        if reuse:
+            order.append(goal)
+            if goal in pending:     # reuse_dup: the same goal was submitted earlier in this order; it keeps its slot n
+                dups.append(goal)   # and its place, but gets the earlier future (see _lookup) instead of a new job
+                continue
         slots[goal] = slot
         job = (state_json, policies.memory, scores, asdict(goal), settings, capture, horizon, deadline, slot)
         submitted[goal] = time.monotonic()
         pending[goal] = _state['pool'].apply_async(_compute, (job,))
     _state['submitted'], _state['slots'] = submitted, slots
+    _state['order'], _state['dups'] = (order, dups) if reuse else (None, None)
     _state['prefetch'] = (_key(snapshot), memory_after, pending)
+
+
+def _reuse_dup_on():
+    try:
+        from teacher_patches import _guide
+    except ImportError:
+        return False
+    return bool(_guide.get('reuse_dup'))
 
 
 def _lookup(snapshot, goal, policies):
@@ -207,7 +223,18 @@ def _record_prefetch():
         slots = _state.get('slots') or {}
         shared = _state.get('started')
         now = time.monotonic()
-        for goal, future in prefetch[2].items():
+        order, seen = _state.get('order'), set()
+        if order is None:
+            rows = list(prefetch[2].items())
+        else:       # reuse_dup: the plan order, a duplicate as its own 'reused' row (no started/ended)
+            rows = [(goal, prefetch[2][goal], goal in seen or seen.add(goal)) for goal in order]
+        for row in rows:
+            goal, future = row[0], row[1]
+            if len(row) > 2 and row[2]:
+                budget_teacher.comparisons.append(
+                    {'goal': getattr(goal, 'name', str(goal)), 'family': getattr(goal, 'family', None),
+                     'submitted': None, 'started': None, 'ended': None, 'stopped': None, 'status': 'reused'})
+                continue
             slot = slots.get(goal)
             began = shared[slot] if shared is not None and slot is not None and shared[slot] > 0 else None
             entry = {'goal': getattr(goal, 'name', str(goal)), 'family': getattr(goal, 'family', None),
@@ -348,6 +375,7 @@ def install(processes):
                 _state['prefetch'] = None
                 _state['submitted'] = None
                 _state['slots'] = None
+                _state['order'] = _state['dups'] = None
                 _state['root'] = None
         search._parallel = True
         p.search = search

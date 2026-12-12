@@ -62,6 +62,96 @@ class SwitchTest(unittest.TestCase):
         self.assertEqual(tp.root_switch_hits({'steps': 40}), ['fill_short'])
         tp.SWITCH_HITS.clear()
 
+    def _reuse_env(self, on):
+        """Counting fake rollout under install_reuse_dup; restores everything afterwards."""
+        sys.path[:0] = [str(ROOT/'python'), str(ROOT/'baseline-teacher-20260917'), str(TOOLS)]
+        import budget_teacher
+        import four_factions.preparation as p
+        import teacher_patches as tp
+        calls = []
+
+        def fake(env, snapshot, first, goal, policies, deadline, *args, **kwargs):
+            calls.append((goal.name, first))
+            return {'complete': True, 'value': 10 + len(calls), 'actions': [first]}
+        saved = (p.rollout, tp._guide.get('reuse_dup'), list(budget_teacher.comparisons), dict(tp._reuse_memo))
+        def restore():
+            p.rollout = saved[0]
+            tp._guide.pop('reuse_dup', None)
+            if saved[1] is not None:
+                tp._guide['reuse_dup'] = saved[1]
+            budget_teacher.comparisons[:] = saved[2]
+            tp._reuse_memo.clear()
+            tp._reuse_memo.update(saved[3])
+        self.addCleanup(restore)
+        p.rollout = fake
+        budget_teacher.comparisons.clear()
+        tp.install_reuse_dup()
+        tp._guide['reuse_dup'] = on
+        return p, tp, budget_teacher, calls
+
+    def test_reuse_dup_on_sequential(self):
+        p, tp, bt, calls = self._reuse_env(True)
+        from four_factions.preparation import Goal
+        a, b = Goal('plan-a', 'ordered', first=3), Goal('plan-b', 'ordered', first=4)
+        snapshot, policies = {'decision_id': 'd', 'steps': 7}, object()
+        order = [a, b, a, Goal('plan-a', 'ordered', first=3)]
+        results = [p.rollout(None, snapshot, g.first, g, policies, 0) for g in order]
+        self.assertEqual(calls, [('plan-a', 3), ('plan-b', 4)])               # the duplicates did not run
+        self.assertEqual([r['value'] for r in results], [11, 12, 11, 11])     # same value, order and slots unchanged
+        self.assertIsNot(results[0], results[2])                              # a copy: the plan row is not shared
+        self.assertEqual([(c['goal'], c['status'], c['started'], c['ended']) for c in bt.comparisons],
+                         [('plan-a', 'reused', None, None)] * 2)
+        self.assertEqual(tp.root_switch_hits({'steps': 7}), ['reuse_dup'])
+        tp.SWITCH_HITS.clear()
+        p.rollout(None, snapshot, 3, a, object(), 0)                          # another search: not reused
+        self.assertEqual(len(calls), 3)
+
+    def test_reuse_dup_off_unchanged(self):
+        p, tp, bt, calls = self._reuse_env(False)
+        from four_factions.preparation import Goal
+        a = Goal('plan-a', 'ordered', first=3)
+        snapshot, policies = {'decision_id': 'd', 'steps': 7}, object()
+        values = [p.rollout(None, snapshot, 3, a, policies, 0)['value'] for _ in range(2)]
+        self.assertEqual((calls, values, bt.comparisons), ([('plan-a', 3)] * 2, [11, 12], []))
+
+    def test_reuse_dup_parallel_prefetch(self):
+        from unittest import mock
+        p, tp, bt, calls = self._reuse_env(True)
+        import parallel_search as ps
+        from four_factions.preparation import Goal
+        a, b, c = (Goal(n, 'ordered', first=i) for i, n in enumerate(('a', 'b', 'c')))
+        pool = mock.Mock()
+        pool.apply_async.side_effect = lambda fn, args: mock.Mock(ready=lambda: True, successful=lambda: True,
+                                                                  get=lambda *_: ('first', {'v': 1}, 1.0, 2.0))
+        saved = dict(ps._state)
+        self.addCleanup(lambda: (ps._state.clear(), ps._state.update(saved)))
+        snapshot = {'decision_id': 'd', 'steps': 7, 'state': {'phase': {'ActionPhase': {}}}}
+
+        class Policies:
+            delta_factions = ()
+            def __init__(self, memory, **kwargs):
+                self.memory = memory
+            def rank(self, env, snap):
+                return []
+            rank.__wrapped__ = rank
+
+        def run(on):
+            tp._guide['reuse_dup'] = on
+            pool.reset_mock()
+            bt.comparisons.clear()
+            ps._state.update(pool=pool, started=None)
+            with mock.patch.object(p, 'Policies', Policies), mock.patch.object(bt, 'budget_for', lambda s, sc, b: b), \
+                    mock.patch.object(ps, '_planned_tasks', lambda *args: ([a, b, c, a, c], False)):
+                ps._prefetch(None, snapshot, {}, 5, {})
+            ps._record_prefetch()
+            return pool.apply_async.call_count, [(e['goal'], e['status']) for e in bt.comparisons]
+        n, rows = run(True)
+        self.assertEqual(n, 3)                                           # a, b, c submitted once each
+        self.assertEqual(rows, [('a', 'done'), ('b', 'done'), ('c', 'done'), ('a', 'reused'), ('c', 'reused')])
+        n, rows = run(False)
+        self.assertEqual(n, 5)                                           # off: every task submitted as before
+        self.assertEqual([s for _, s in rows], ['done'] * 3)             # the dict still holds one row per goal
+
     def test_specs_load(self):
         for name in ('teacher-current-cap60-p2.json', 'teacher-current-pinow-fillshort-cap60-p2.json'):
             spec = json.loads((TOOLS/name).read_text())
