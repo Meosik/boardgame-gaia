@@ -1,0 +1,15 @@
+{
+ "description": "teacher_patches:teacher_current (E606) + switches place_rules (E635: starting structures by the placement rules table, no rollout; boosters already by tier) and own3 (E629: rounds 1-3 comparison stops after the root seat's 3rd own turn), 8 comparisons. 60 s cap, comparisons in 2 processes.",
+ "source": "gaia-rl/baseline-teacher-20260917",
+ "factory": "teacher_patches:teacher_current",
+ "kwargs": {
+  "bgg_openings": true,
+  "shared_factions": true,
+  "switches": ["place_rules", "own3"]
+ },
+ "comparisons": 8,
+ "horizon_incomes": 1,
+ "frozen": true,
+ "max_seconds": 60,
+ "parallel": 2
+}

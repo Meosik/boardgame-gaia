@@ -6879,6 +6879,132 @@ def install_booster_tier_choose():
     TimedPreparationTeacher.choose = choose
 
 
+# ── place_rules (user 2026-12-12 「규칙표 만들고 그거 대로만 배치해 부스터까지」, E634–E635) ─────────────────────────────────────────
+# Starting structures by the rules table research/strategy/placement-rules-20261212.md, no search and no rollout (as booster_tier
+# at the booster pick, which already runs without rollouts in the base). Key, compared in order (larger first):
+#   1 required: gray factions need a free home planet within base reach + one QIC jump (PG03-S06); Bescods need at least
+#     PLACE_BESCODS_GRAY gray planets counting ours and this one (PG13-S13: below 4 fails).
+#   2 near: next to an opponent's structure or a home planet an opponent still places on (P1: B16-S09 · B08-S09 · LF4-02), or
+#     an allowed far start (far_start_allowed); once one of ours is near, it no longer counts (P3, start_spread E377), Lantids
+#     excepted (B16-S09 · PG03-S44).
+#   3 faction preference (section 3 of the table; bot's countable reading of each claim, see PLACE_PREFS).
+#   4 expansion room: cheap planets within base reach + the best single QIC landing (P2, expansion_room).
+#   5 ship: the fitting Lost Fleet ship within SHIP_SETUP_RANGE (P7, ship_setup order).
+# Ties: lower candidate index.
+PLACE_BESCODS_GRAY = 4
+PLACE_GRAY = frozenset({'Firaks', 'Bescods'})
+PLACE_NEIGHBOUR_FACTIONS = frozenset({'Lantids', 'Nevlas', 'Taklons'})   # PG03-S44 · B08-S09/PG03-S47 · PG03-S19
+PLACE_GAIA_FACTIONS = frozenset({'Ambas', 'Ivits', 'HadschHallas'})     # sector 7 = two Gaia planets within 2 (PG20-S05 · PG22-S03 · PG19-S09)
+
+
+def _planets_near(state, coord, kinds, reach):
+    from strategy_teacher import distance
+    return sum(1 for c, cell in state['board']['hexes'].items()
+               if c != coord and _free_planet(cell) and cell['planet']['planet_type'] in kinds and distance(coord, c) <= reach)
+
+
+def _opponents_near(state, actor, coord):
+    from strategy_teacher import distance
+    return len({s['owner'] for c, cell in state['board']['hexes'].items() if distance(c, coord) <= NEXT_TO_OPPONENT
+                for s in cell['structures'] if s['owner'] != actor})
+
+
+def place_pref(state, actor, coord, home):
+    """Section 3 of the placement rules table as one count per faction (0 for factions without a countable claim)."""
+    faction = state['players'][actor]['faction']
+    if faction in PLACE_NEIGHBOUR_FACTIONS:
+        sites = _future_opponent_sites(state, actor)
+        return _opponents_near(state, actor, coord) + sum(1 for c in sites if c != coord and _near_sites(state, actor, coord, [c]))
+    if faction in PLACE_GAIA_FACTIONS:
+        return _planets_near(state, coord, {'Gaia'}, 2)
+    if faction in ('BalTaks', 'Terrans'):                       # PG03-S30 transdim beside the start · PG03-S41
+        return 2*_planets_near(state, coord, {'Transdim'}, 1) + _planets_near(state, coord, {'Transdim'}, 2)
+    if faction == 'Gleens':                                     # PG04-S09 yellow and Gaia within 2
+        return _planets_near(state, coord, {home, 'Gaia'}, 2)
+    if faction == 'Itars':                                      # PG23-S10 white within 1-2 · PG23-S20 transdim beside
+        return _planets_near(state, coord, {home}, 2) + _planets_near(state, coord, {'Transdim'}, 1)
+    if faction == 'Geodens':                                    # PG03-S32 terraforming targets right beside
+        from economy.teacher import RING
+        return _planets_near(state, coord, set(RING) - {home}, 1)
+    if faction == 'Xenos':                                      # PG03-S27 many yellow within QIC distance
+        return _planets_near(state, coord, {home}, _base_reach(state['players'][actor]) + QIC_RANGE)
+    return 0
+
+
+def place_rules_key(state, actor, coord):
+    from faction_teachers.profiles import profiles
+    from strategy_teacher import distance
+    player = state['players'][actor]
+    profile = profiles().get(player['faction'])
+    home = profile.home if profile else None
+    mine = [s['hex'] for s in player['structures'] if s.get('hex')]
+    jump = _base_reach(player) + QIC_RANGE
+    required = 1
+    if player['faction'] in PLACE_GRAY:
+        gray = _planets_near(state, coord, {home}, jump)
+        if player['faction'] == 'Bescods':
+            seen = {c for c, cell in state['board']['hexes'].items() if c != coord and _free_planet(cell)
+                    and cell['planet']['planet_type'] == home and any(distance(h, c) <= jump for h in [coord, *mine])}
+            required = int(len(seen) + len(mine) + 1 >= PLACE_BESCODS_GRAY)
+        else:
+            required = int(gray >= 1)
+    sites = _future_opponent_sites(state, actor)
+    near_now = lambda c: _next_to_opponent(state, actor, c) or _near_sites(state, actor, c, sites)
+    near = 0
+    if player['faction'] in START_SPREAD_EXCEPT or not any(near_now(h) for h in mine):
+        near = int(near_now(coord) or far_start_allowed(state, actor, coord))
+    ships = state['board'].get('spaceship_tiles') or {}
+    ship = 0
+    if ships:
+        order = _ship_fit(state, player)
+        fits = [(len(order)-order.index(s), SHIP_SETUP_RANGE-distance(coord, at)) for s, at in ships.items()
+                if s in order and distance(coord, at) <= SHIP_SETUP_RANGE]
+        ship = max(fits, default=(0, 0))
+    return (required, near, place_pref(state, actor, coord, home), expansion_room(state, actor, coord), ship)
+
+
+def place_rules_pick(snapshot):
+    """Candidate index of the starting structure place_rules takes, None when the switch is off or this is no placement."""
+    if not _guide.get('place_rules') or snapshot.get('player') is None:
+        return None
+    places = {i: c['action']['coord'] for i, c in enumerate(snapshot['candidates'])
+              if c['action'].get('type') == 'PlaceStartingStructure'}
+    if not places:
+        return None
+    state, actor = snapshot['state'], snapshot['player']
+    return max(places, key=lambda i: (place_rules_key(state, actor, places[i]), -i))
+
+
+def install_place_rules_choose():
+    """At a starting-structure placement the teacher returns the rules pick at once (no search, no rollout)."""
+    from four_factions.timed import TimedPreparationTeacher
+    inner = TimedPreparationTeacher.choose
+    if getattr(inner, '_place_rules', False):
+        return
+
+    def choose(self, snapshot):
+        index = place_rules_pick(snapshot)
+        if index is None:
+            return inner(self, snapshot)
+        started = time.monotonic()
+        switch_hit('place_rules', snapshot)
+        coord = snapshot['candidates'][index]['action']['coord']
+        key = place_rules_key(snapshot['state'], snapshot['player'], coord)
+        self.last_scores = [(0.0, f'place rules pick {key}' if i == index else 'place rules')
+                            for i in range(len(snapshot['candidates']))]
+        elapsed = time.monotonic() - started
+        self.times[str(snapshot['player'])].append(elapsed)
+        self.last_audit = {'decision_id': snapshot['decision_id'], 'index': index, 'selected_index': index,
+                           'selected': f'place-rules-{coord}', 'plans': [], 'ranking_mode': 'place_rules',
+                           'value_model': 'control', 'comparison_budget': 0, 'completed_comparisons': 0,
+                           'budget_stopped': False, 'time_capped': False, 'place_rules_key': list(key),
+                           'timing': {'seconds': elapsed, 'quick_fallback_used': False}}
+        return snapshot['decision_id'], index
+    choose._place_rules = True
+    choose.__wrapped__ = inner
+    TimedPreparationTeacher.choose = choose
+
+
 def guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier(seed, **kwargs):
     """Teacher factory: ships_menu1_all + booster_tier (user 2026-10-25 night, E117; lab 110 all four seats)."""
     teacher = guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all(seed, **kwargs)
@@ -9974,6 +10100,8 @@ SWITCHES = {
                   'what': 'a comparison identical to an earlier one in the same decision reuses its result (same slot, no new rollout)'},
     'own3': {'flag': 'own3', 'status': 'trial', 'entry': 'E628', 'hits': True,
              'what': 'rounds 1-3: a comparison ends after the root seat finished 3 of its own turns (charge leaf there), not at the start of round 4'},
+    'place_rules': {'flag': 'place_rules', 'status': 'trial', 'entry': 'E635', 'hits': True,
+                    'what': 'starting structures by the placement rules table, no search or rollout (boosters already by tier)'},
 }
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 
@@ -10007,6 +10135,8 @@ def teacher_current(seed, switches=(), **kwargs):
         install_kind_slots()
     if 'reuse_dup' in switches:
         install_reuse_dup()
+    if 'place_rules' in switches:
+        install_place_rules_choose()
     return teacher
 
 

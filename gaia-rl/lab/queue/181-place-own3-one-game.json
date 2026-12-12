@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "note": "E635(사용자 「규칙표 만들고 그거 대로만 배치해 부스터까지. 그 후 own3 적용해」): 180과 같은 조건(쿼텟 a, quartet-a-77579, 네 좌석 같은 교사 --single, 비교 8 · 60초 상한 · 2프로세스, 4R 시작 종료)에서 teacher_current + place_rules(시작 건물을 규칙표 `research/strategy/placement-rules-20261212.md`대로, 롤아웃 없음; 부스터는 이미 티어표) + own3. 사전 등록(판정 없음, 확인 한 판): ① 건강 — 완주, 오류 · 타임아웃 · 폴백 0 ② 활성 — 배치 결정 전부 switch_hits place_rules, 배치 결정 시간 < 1초(180 R0 중앙 5.6 · 179 53.5) ③ 1–3R 결정 시간 p90 ≤ 20초 유지(180: 17.4) ④ 배치 자리와 키 기록(`lab/scratch_635_place.py` 재계산과 같아야 함). 예상 ≈15분, 제한 2시간.",
+  "run": ["bash", "-c", "set -e; /home/sohegi/.cargo/bin/cargo build --release --features python --config \"env.PYO3_PYTHON='$0'\"; \"$0\" tools/engine_copy.py runs/lab-181-place-own3-one-game-engine; exec env GAIA_ENGINE_FIXES_2=1 GAIA_ENGINE_COPY=\"$PWD/runs/lab-181-place-own3-one-game-engine\" PYTHONPATH=\"$PWD/runs/lab-181-place-own3-one-game-engine:baseline-teacher-20260917:tools\" \"$0\" tools/teacher_ab.py run --teacher-a \"$1\" --teacher-b \"$1\" --games 1 --seeds \"$2\" --comparisons 8 --jobs \"$3\" --fast-copy --single --stop-round 3 --output runs/lab-181-place-own3-one-game", "{python}", "tools/teacher-current-place-own3-cmp8-cap60-p2.json", "quartet-a-77579", "{jobs}"],
+  "timeout_hours": 2
+}

@@ -3545,6 +3545,35 @@ class ColonyOptionsStepTests(unittest.TestCase):
             self.assertAlmostEqual(tp.colony_options(state, player), three + 2*charge)
 
 
+class PlaceRulesTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        env = Environment('quartet-a-77579', 2000)
+        cls.snapshots = []
+        snapshot = json.loads(env.snapshot_json())
+        while any(c['action']['type'] == 'PlaceStartingStructure' for c in snapshot['candidates']):
+            cls.snapshots.append(snapshot)
+            env.step(snapshot['decision_id'], 0)
+            snapshot = json.loads(env.snapshot_json())
+
+    def test_pick_is_the_largest_key_and_off_gives_none(self):
+        self.assertGreaterEqual(len(self.snapshots), 4)
+        for snapshot in self.snapshots:
+            places = {i: c['action']['coord'] for i, c in enumerate(snapshot['candidates'])
+                      if c['action']['type'] == 'PlaceStartingStructure'}
+            with mock.patch.dict(tp._guide, {'mj01': True, 'place_rules': True}):
+                pick = tp.place_rules_pick(snapshot)
+                keys = {i: tp.place_rules_key(snapshot['state'], snapshot['player'], c) for i, c in places.items()}
+            self.assertIn(pick, places)
+            self.assertEqual(keys[pick], max(keys.values()))
+            self.assertEqual(len(keys[pick]), 5)
+            with mock.patch.dict(tp._guide, {'place_rules': False}):
+                self.assertIsNone(tp.place_rules_pick(snapshot))
+
+    def test_switch_is_registered(self):
+        self.assertIn('place_rules', tp.SWITCHES)
+
+
 class BoosterTierTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
