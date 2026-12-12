@@ -195,6 +195,21 @@ class SwitchTest(unittest.TestCase):
         tp._own_limit_reached(st(1))
         self.assertEqual(ctx['n'], 1)
 
+    def test_own_charge_phase_flag_ignores_pending_state(self):
+        tp = self._own_env()
+        st = self._st
+        tp._guide['charge_phase'] = True
+        ctx = self._ctx(tp, st(1))                  # seat 1 acts at the root, the actor is 0
+        for s in (st(1, 'charge'), st(1)):          # pending state has no turn seat: must not enter in_turn via current_player 0
+            tp._own_limit_reached(s)
+        self.assertEqual(ctx['n'], 0)
+        self.assertIs(ctx['in_turn'], False)
+        tp._own_limit_reached(st(0))
+        self.assertEqual((ctx['n'], ctx['in_turn']), (0, True))
+        for s in (st(0, 'charge'), st(2)):
+            tp._own_limit_reached(s)
+        self.assertEqual(ctx['n'], 1)
+
     def test_own_round_change(self):
         tp = self._own_env()
         st = self._st

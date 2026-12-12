@@ -2070,12 +2070,18 @@ def _turn_seat(state):
     return state.get('current_player')
 
 
+def _turn_phase(state):
+    """A real action-phase state (own3 turn counting ignores the charge_phase flag: no turn seat in ChargePowerPending)."""
+    phase = state.get('phase')
+    return isinstance(phase, dict) and 'ActionPhase' in phase or phase == 'ActionPhase'
+
+
 def _own_limit_reached(state):
     """Count the root seat's finished own turns along a rollout; True once OWN_MOVE_LIMIT are done."""
     ctx = _own['ctx']
     if ctx is None:
         return False
-    actor, action = ctx['actor'], _action_phase(state)
+    actor, action = ctx['actor'], _turn_phase(state)
     if ctx['in_turn'] and action and (_turn_seat(state) != actor or state.get('round') != ctx['turn_round']):
         ctx['n'] += 1
         ctx['in_turn'] = False
@@ -2133,7 +2139,7 @@ def install_charge_r3():
         p.reached_horizon, _charge['active'] = to_round4, True
         if _guide.get('own3'):
             s, a = snapshot['state'], snapshot['player']
-            _own['ctx'] = {'actor': a, 'in_turn': bool(_action_phase(s) and _turn_seat(s) == a),
+            _own['ctx'] = {'actor': a, 'in_turn': bool(_turn_phase(s) and _turn_seat(s) == a),
                            'turn_round': s.get('round'), 'n': 0, 'root': snapshot, 'hit': False}
         try:
             return inner_rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs)
