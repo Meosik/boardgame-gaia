@@ -2051,15 +2051,12 @@ CHARGE_ROLLOUT_LIMIT = 720   # three rounds of four seats; the tree's 192 covers
 _charge = {'active': False}
 # switch own3 (E628, user "내 바로 앞 3수까지만"): a rounds 1-3 comparison ends after the root seat finished
 # OWN_MOVE_LIMIT of its own turns; leaf = the same charge leaf at that moment; the round-4 horizon still
-# ends it if reached first.
+# ends it if reached first. A turn ends when an action phase with another seat (or a later round) comes; the
+# actor's placements/pending choices after its move (e.g. the lost planet at navigation 5) and charge phases
+# are resolved before the stop. Known limit: when all others passed, consecutive actor turns in one round
+# count as one until the round ends.
 OWN_MOVE_LIMIT = 3
 _own = {'ctx': None}
-
-
-def _own_turn_ended(prev, state, actor):
-    """True when the actor's action-phase turn handed over between prev and state."""
-    return bool(_action_phase(prev) and prev.get('current_player') == actor
-                and (not _action_phase(state) or state.get('current_player') != actor))
 
 
 def _own_limit_reached(state):
@@ -2067,9 +2064,12 @@ def _own_limit_reached(state):
     ctx = _own['ctx']
     if ctx is None:
         return False
-    if _own_turn_ended(ctx['prev'], state, ctx['actor']):
+    actor, action = ctx['actor'], _action_phase(state)
+    if ctx['in_turn'] and action and (state.get('current_player') != actor or state.get('round') != ctx['turn_round']):
         ctx['n'] += 1
-    ctx['prev'] = state
+        ctx['in_turn'] = False
+    if not ctx['in_turn'] and action and state.get('current_player') == actor:
+        ctx['in_turn'], ctx['turn_round'] = True, state.get('round')
     if ctx['n'] >= OWN_MOVE_LIMIT:
         if not ctx['hit']:
             ctx['hit'] = True
@@ -2121,7 +2121,9 @@ def install_charge_r3():
         configured = p.reached_horizon
         p.reached_horizon, _charge['active'] = to_round4, True
         if _guide.get('own3'):
-            _own['ctx'] = {'actor': snapshot['player'], 'prev': snapshot['state'], 'n': 0, 'root': snapshot, 'hit': False}
+            s, a = snapshot['state'], snapshot['player']
+            _own['ctx'] = {'actor': a, 'in_turn': bool(_action_phase(s) and s.get('current_player') == a),
+                           'turn_round': s.get('round'), 'n': 0, 'root': snapshot, 'hit': False}
         try:
             return inner_rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs)
         finally:

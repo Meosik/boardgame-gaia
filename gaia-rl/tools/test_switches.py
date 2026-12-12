@@ -167,17 +167,44 @@ class SwitchTest(unittest.TestCase):
         return tp
 
     @staticmethod
-    def _st(player, phase='act'):
-        return {'phase': {'ActionPhase': {}} if phase == 'act' else {'Other': {}}, 'current_player': player}
+    def _st(player, phase='act', rnd=1):
+        phases = {'act': {'ActionPhase': {}}, 'place': {'LostPlanetPlacementPending': {}}, 'charge': {'ChargePowerPending': {}}}
+        return {'phase': phases[phase], 'current_player': player, 'round': rnd}
 
-    def test_own_turn_ended(self):
+    def _ctx(self, tp, root_state, root=None):
+        tp._own['ctx'] = {'actor': 0, 'in_turn': tp._action_phase(root_state) and root_state['current_player'] == 0,
+                          'turn_round': root_state['round'], 'n': 0, 'root': root or {'steps': 9}, 'hit': False}
+        return tp._own['ctx']
+
+    def test_own_placement_does_not_end_turn(self):
         tp = self._own_env()
         st = self._st
-        self.assertTrue(tp._own_turn_ended(st(0), st(1), 0))               # hands over to another player
-        self.assertFalse(tp._own_turn_ended(st(0), st(0), 0))              # free decision, still the actor's turn
-        self.assertTrue(tp._own_turn_ended(st(0), st(0, 'charge'), 0))     # to a charge/placement phase
-        self.assertFalse(tp._own_turn_ended(st(0, 'charge'), st(0), 0))    # coming back does not count again
-        self.assertFalse(tp._own_turn_ended(st(1), st(2), 0))              # another seat's turn
+        ctx = self._ctx(tp, st(0))
+        for s, n in ((st(0, 'place'), 0), (st(0, 'place'), 0), (st(0), 0), (st(1), 1)):   # follow-up choices first
+            tp._own_limit_reached(s)
+            self.assertEqual(ctx['n'], n)
+
+    def test_own_charge_phase_between(self):
+        tp = self._own_env()
+        st = self._st
+        ctx = self._ctx(tp, st(0))
+        for s in (st(0, 'charge'), st(1, 'charge')):
+            tp._own_limit_reached(s)
+        self.assertEqual(ctx['n'], 0)
+        tp._own_limit_reached(st(1))
+        self.assertEqual(ctx['n'], 1)
+
+    def test_own_round_change(self):
+        tp = self._own_env()
+        st = self._st
+        ctx = self._ctx(tp, st(0))
+        tp._own_limit_reached(st(0, 'place'))
+        tp._own_limit_reached({'phase': {'Income': {}}, 'current_player': 0, 'round': 2})
+        self.assertEqual(ctx['n'], 0)
+        tp._own_limit_reached(st(0, 'act', 2))        # actor first in the next round: the old turn counts, a new one starts
+        self.assertEqual((ctx['n'], ctx['in_turn'], ctx['turn_round']), (1, True, 2))
+        tp._own_limit_reached(st(1, 'act', 2))
+        self.assertEqual(ctx['n'], 2)
 
     def test_own_limit_reached(self):
         tp = self._own_env()
@@ -185,13 +212,47 @@ class SwitchTest(unittest.TestCase):
         tp._guide['own3'] = True
         self.assertFalse(tp._own_limit_reached(st(0)))                     # no ctx: never
         root = {'steps': 9}
-        tp._own['ctx'] = {'actor': 0, 'prev': st(0), 'n': 0, 'root': root, 'hit': False}
-        seq = [st(1), st(0), st(0, 'charge'), st(0), st(2), st(0), st(1), st(0), st(1)]
+        self._ctx(tp, st(0), root)
+        seq = [st(0, 'place'), st(1), st(0), st(0, 'charge'), st(2), st(0), st(1), st(0), st(1)]
         results = [tp._own_limit_reached(s) for s in seq]
-        # own turns end at index 0 (to seat 1), 2 (to charge phase) and 4 (to seat 2): the third stops it
-        self.assertEqual(results, [False, False, False, False, True, True, True, True, True])
+        # handovers (action phase of another seat) at index 1, 4 (after the charge phase) and 6: the third stops it
+        self.assertEqual(results, [False, False, False, False, False, False, True, True, True])
         self.assertEqual(tp.root_switch_hits(root), ['own3'])
         self.assertEqual(len([h for h in tp.SWITCH_HITS if h[0] == 'own3']), 1)   # once per rollout
+
+    def test_own_wiring(self):
+        from unittest import mock
+        tp = self._own_env()
+        import four_factions.preparation as p
+        saved = (p.rollout, p.leaf_value, p.reached_horizon)
+        self.addCleanup(lambda: (setattr(p, 'rollout', saved[0]), setattr(p, 'leaf_value', saved[1]),
+                                 setattr(p, 'reached_horizon', saved[2])))
+        seen = []
+
+        def fake(env, snapshot, first, goal, policies, deadline, *args, **kwargs):
+            seen.append((dict(tp._own['ctx']) if tp._own['ctx'] else None, p.reached_horizon))
+            return {'value': 1}
+        p.rollout = fake
+        tp.install_charge_r3()
+        wrapper = p.rollout
+        self.assertTrue(wrapper._charge_r3)
+        snapshot = {'player': 0, 'state': self._st(0)}
+        tp._guide['own3'] = False
+        wrapper(None, snapshot, 1, None, None, 0)
+        self.assertIsNone(seen[-1][0])                                     # switch off: no ctx
+        tp._guide['own3'] = True
+        wrapper(None, snapshot, 1, None, None, 0)
+        ctx, to_round4 = seen[-1]
+        self.assertEqual({k: ctx[k] for k in ('actor', 'in_turn', 'turn_round', 'n', 'hit')},
+                         {'actor': 0, 'in_turn': True, 'turn_round': 1, 'n': 0, 'hit': False})
+        self.assertIs(ctx['root'], snapshot)
+        self.assertIsNone(tp._own['ctx'])                                  # cleared after the rollout
+        wrapper(None, {'player': 1, 'state': self._st(0)}, 1, None, None, 0)
+        self.assertFalse(seen[-1][0]['in_turn'])                           # root seat is not the one to move
+        with mock.patch.object(tp, '_own_limit_reached', return_value=True):
+            self.assertTrue(to_round4(self._st(0), 4))
+        with mock.patch.object(tp, '_own_limit_reached', return_value=False):
+            self.assertFalse(to_round4(self._st(0), 4))
 
     def test_own3_registered(self):
         tp = self._own_env()
