@@ -33,15 +33,15 @@ differs from the run's copy); the run's engine copy path was not allowed in this
 - `switch_hits` own3 = **0 / 167 decisions** (decisions.jsonl). Expected 0 for comparisons inside the 2 worker processes
   (E629), but 14 R1 comparisons ran in the main process (status `sequential` 9, `sequential-expired` 5) and also show none.
 - Comparison durations (`timing.comparisons`, ended − started): median R1 **16.6 s** (n 76) · R2 11.8 s · R3 3.2 s.
-  With own3 an R1 comparison covers 3 own turns (~12 plies); the rest of round 3 (more plies) takes 3.2 s. A longest-in-R1,
-  falling-by-round pattern is what a round-4 horizon gives, not a 3-turn stop. → own3 most likely did **not** stop rollouts.
+  Reference only: R3 comparisons also end at the round-4 start before 3 own turns (teacher_patches.py:2109) and per-ply
+  cost by round is not controlled, so these durations neither show nor rule out the 3-turn stop (reviewer, debate 1/1).
 - Not proven: 175 has no per-comparison timing (added f1c6db6 after it), and the hit is logged only when the rollout
   snapshot has the root decision's step count (`root_switch_hits`, teacher_patches.py:9969).
 
 ## Reading (HANDOFF 1 order)
 
 - ① noise: one game; the time criterion is read per decision (156), and it fails by a wide margin (48 vs 20 s).
-- ② activation — **applies first**: no hit anywhere and R1 comparisons 5× longer than R3. Candidates to check: the
+- ② activation — **applies first**: no hit anywhere, including 14 main-process comparisons (durations not evidence). Candidates to check: the
   `to_round4` horizon in `install_charge_r3` (teacher_patches.py:2108) not being the one the rollout calls (a wrapper
   holding its own `reached_horizon`, cf. the geodens_guide comment), the turn counter (`_own_limit_reached`, :2062,
   `current_player` / `_action_phase`), or the hit logged on a snapshot whose steps differ from the root.
@@ -54,7 +54,7 @@ No code or deployment change. Lab queue empty.
 ## Proposal (user decision, nothing queued)
 
 - (ㄱ) Bot-turn debug of own3 activation: replay one R1 decision of this game with own3 on, in the main process, and count
-  rollout plies, own-turn counter and `to_round4` calls; fix and add a test that a real `teacher_current(switches=['own3'])`
+  per rollout the own-turn count, the end reason (round 4 / own3 / limit / deadline) and whether the stop check was called; fix and add a test that a real `teacher_current(switches=['own3'])`
   rollout stops at 3 own turns. Bot turn, no lab hours.
 - (ㄴ) After the fix, re-run the same one game (≈30 min) to read the time criterion again; the A/B (seeds, charge
   non-inferiority) waits for the user's numbers (E629).
