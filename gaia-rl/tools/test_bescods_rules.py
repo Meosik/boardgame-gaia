@@ -122,6 +122,14 @@ class BescodsRulesTest(unittest.TestCase):
         better = [(2.0, 'paid'), (4.0, 'free')]
         self.assertIs(self.run_rules(snap(actions), better), better)
 
+    def test_faction_ability_before_a_tile_advance(self):
+        actions = [{'type': 'Upgrade', 'coord': '1,0', 'to': 'ResearchLab',
+                    'tech_tile_choice': {'kind': 'Standard', 'tile': 5, 'advance_track': 'Economy'}},
+                   {'type': 'BescodsLowestResearchAdvance', 'track': 'Navigation'}]
+        out = self.run_rules(snap(actions), [(9.0, 'lab'), (4.0, 'free')])
+        self.assertEqual(values(out), [4.0, 9.0])
+        self.assertIn('R4-1', out[1][1])
+
     # 7 R5-2 R5-4
     def test_standard_tile_order(self):
         def tile(n, to='PlanetaryInstitute'):
@@ -179,10 +187,14 @@ class BescodsRulesTest(unittest.TestCase):
         actions = [{'type': 'ChargePower', 'accept': True}, {'type': 'ChargePower', 'accept': False}]
         scores = [(5.0, 'yes'), (2.0, 'no')]
         phase = {'ChargePowerPending': {'queue': [{'player': 0, 'max_power': 4}]}}
-        me = player(structures=[{'kind': 'PlanetaryInstitute', 'hex': '0,0'}])
+        me = player(structures=[{'kind': 'PlanetaryInstitute', 'hex': '0,0'}], vp=10,
+                    resources={'power': {'bowl1': 2, 'bowl2': 0}})
         out = self.run_rules(snap(actions, me=me, phase=phase), scores)
         self.assertEqual(values(out), [2.0, 5.0])
         self.assertIn('R8-3', out[1][1])
+        low = player(structures=[{'kind': 'PlanetaryInstitute', 'hex': '0,0'}], vp=10,
+                     resources={'power': {'bowl1': 0, 'bowl2': 1}})                            # actual charge 1
+        self.assertIs(self.run_rules(snap(actions, me=low, phase=phase), scores), scores)
         small = {'ChargePowerPending': {'queue': [{'player': 0, 'max_power': 3}]}}
         self.assertIs(self.run_rules(snap(actions, me=me, phase=small), scores), scores)
         self.assertIs(self.run_rules(snap(actions, phase=phase), scores), scores)            # no institute yet

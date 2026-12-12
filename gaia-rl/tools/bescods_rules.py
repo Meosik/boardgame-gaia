@@ -178,13 +178,13 @@ def ability_scores(snapshot, scores):
     if not live:
         return scores
     best = _best(scores, live)
-    if act[best].get('type') != 'ResearchAdvance':
+    if act[best].get('type') != 'ResearchAdvance' and not isinstance(act[best].get('tech_tile_choice'), dict):
         return scores
     ability = [i for i in live if act[i].get('type') == 'BescodsLowestResearchAdvance']
     if not ability:
         return scores
     _hit(snapshot)
-    return _swap_to(scores, _best(scores, ability), best, 'bescods_rules R4-1: free lowest-track advance before a paid one')
+    return _swap_to(scores, _best(scores, ability), best, 'bescods_rules R4-1: free lowest-track advance before a paid one or a tile advance')
 
 
 # ── R5-2, R5-4: standard tiles; R5-5..R5-10: advanced tiles ───────────────────────────────────────────────────────
@@ -294,7 +294,12 @@ def charge_scores(snapshot, scores, player):
     queue = phase['ChargePowerPending'].get('queue', [])
     mine = (snapshot['player'], player.get('player_id'))
     entry = next((q for q in queue if q.get('player') in mine), None)
-    if not entry or (entry.get('max_power') or 0) < CHARGE_DECLINE_FROM:
+    if not entry:
+        return scores
+    bowls = (player.get('resources') or {}).get('power') or {}
+    charge = min(entry.get('max_power') or 0, 2 * (bowls.get('bowl1') or 0) + (bowls.get('bowl2') or 0),
+                 max(0, player.get('vp') or 0) + 1)
+    if charge < CHARGE_DECLINE_FROM:
         return scores
     act = [c['action'] for c in snapshot['candidates']]
     answer = {a.get('accept'): i for i, a in enumerate(act) if a.get('type') == 'ChargePower'}
