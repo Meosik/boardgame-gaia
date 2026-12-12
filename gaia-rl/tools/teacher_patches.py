@@ -6882,8 +6882,9 @@ def install_booster_tier_choose():
 # ── place_rules (user 2026-12-12 「규칙표 만들고 그거 대로만 배치해 부스터까지」, E634–E635) ─────────────────────────────────────────
 # Starting structures by the rules table research/strategy/placement-rules-20261212.md, no search and no rollout (as booster_tier
 # at the booster pick, which already runs without rollouts in the base). Key, compared in order (larger first):
-#   1 required: gray factions need a free home planet within base reach + one QIC jump (PG03-S06); Bescods need at least
-#     PLACE_BESCODS_GRAY gray planets counting ours and this one (PG13-S13: below 4 fails).
+#   1 required: Firaks need a free home planet within base reach + one QIC jump (PG03-S06); Bescods count the gray planets
+#     reachable so, ours and this one included, up to PLACE_BESCODS_GOAL (PG13-S13, a preference, debate 1/1).
+# The key is applied to every legal place; no earlier filter removes any (debate 1/1).
 #   2 near: next to an opponent's structure or a home planet an opponent still places on (P1: B16-S09 · B08-S09 · LF4-02), or
 #     an allowed far start (far_start_allowed); once one of ours is near, it no longer counts (P3, start_spread E377), Lantids
 #     excepted (B16-S09 · PG03-S44).
@@ -6891,7 +6892,7 @@ def install_booster_tier_choose():
 #   4 expansion room: cheap planets within base reach + the best single QIC landing (P2, expansion_room).
 #   5 ship: the fitting Lost Fleet ship within SHIP_SETUP_RANGE (P7, ship_setup order).
 # Ties: lower candidate index.
-PLACE_BESCODS_GRAY = 4
+PLACE_BESCODS_GOAL = 6          # PG13-S13: 6 gray is the goal (below 4 fails, 5 good)
 PLACE_GRAY = frozenset({'Firaks', 'Bescods'})
 PLACE_NEIGHBOUR_FACTIONS = frozenset({'Lantids', 'Nevlas', 'Taklons'})   # PG03-S44 · B08-S09/PG03-S47 · PG03-S19
 PLACE_GAIA_FACTIONS = frozenset({'Ambas', 'Ivits', 'HadschHallas'})     # sector 7 = two Gaia planets within 2 (PG20-S05 · PG22-S03 · PG19-S09)
@@ -6945,7 +6946,9 @@ def place_rules_key(state, actor, coord):
         if player['faction'] == 'Bescods':
             seen = {c for c, cell in state['board']['hexes'].items() if c != coord and _free_planet(cell)
                     and cell['planet']['planet_type'] == home and any(distance(h, c) <= jump for h in [coord, *mine])}
-            required = int(len(seen) + len(mine) + 1 >= PLACE_BESCODS_GRAY)
+            # debate 1/1: PG13-S13 is a faction-choice threshold, so here a preference count (more is better up to the
+            # goal of 6), not a ban; when every place is below 4 the next keys decide.
+            required = min(len(seen) + len(mine) + 1, PLACE_BESCODS_GOAL)
         else:
             required = int(gray >= 1)
     sites = _future_opponent_sites(state, actor)
