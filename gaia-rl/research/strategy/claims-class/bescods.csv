@@ -32,7 +32,7 @@ PG01-S23,D,research/strategy/rules/bescods.md §3 R3-6,
 PG03-S01,X,,인원수별 종족 강약 평가
 PG03-S13,X,,종족 선택 기준(회색 확보 가능성)
 PG03-S15,D,research/strategy/rules/bescods.md §3 R3-1,
-PG03-S16,Y(실험),"place_rules(배치 규칙표 placement-rules-20261212 §3, 스위치 E635)",
+PG03-S16,D,research/strategy/rules/bescods.md §1 R1-2,
 PG03-S17,D,research/strategy/rules/bescods.md §1 R1-3,
 PG03-S22,X,,앰바스 존재 시 종족 선택 재고(경쟁 평가)
 PG05-S18,D,research/strategy/rules/bescods.md §5 R5-10,
