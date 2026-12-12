@@ -3343,7 +3343,7 @@ def track_step_targets(state, actor):
         return [TRACK_NAMES[t] for start, t, level in bescods_rules.track_steps(state, actor)
                 if start <= state['round'] and levels.get(t, 0) < level]
     when = _part(player, 'science_when') and player['faction'] in SCIENCE_WHEN
-    src =_part(player, 'track_steps_src') and player['faction'] in TRACK_STEPS_SRC
+    src = _part(player, 'track_steps_src') and player['faction'] in TRACK_STEPS_SRC
     built = {_structure_kind(s) for s in player.get('structures', ())}
     opening = next((steps for kind, steps in TRACK_BY_OPENING.get(player['faction'], ()) if kind in built), None) \
         if _part(player, 'track_by_opening') else None
