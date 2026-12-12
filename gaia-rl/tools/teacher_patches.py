@@ -3350,7 +3350,7 @@ def track_step_targets(state, actor):
         gaia = hadschhallas_rules.track_targets(state, actor)
         if gaia is not None:
             return gaia
-    when =_part(player, 'science_when') and player['faction'] in SCIENCE_WHEN
+    when = _part(player, 'science_when') and player['faction'] in SCIENCE_WHEN
     src = _part(player, 'track_steps_src') and player['faction'] in TRACK_STEPS_SRC
     built = {_structure_kind(s) for s in player.get('structures', ())}
     opening = next((steps for kind, steps in TRACK_BY_OPENING.get(player['faction'], ()) if kind in built), None) \
