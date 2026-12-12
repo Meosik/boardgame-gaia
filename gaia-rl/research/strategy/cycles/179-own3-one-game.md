@@ -59,3 +59,12 @@ No code or deployment change. Lab queue empty.
 - (ㄴ) After the fix, re-run the same one game (≈30 min) to read the time criterion again; the A/B (seeds, charge
   non-inferiority) waits for the user's numbers (E629).
 Bot recommendation: (ㄱ) then (ㄴ).
+
+## Follow-up (E631, debug of (ㄱ))
+
+Replay of decision 12 (R1, Lantids, recorded 60.1 s) in the main process (`lab/scratch_179_own3_debug.py`): the stop check ran
+every step, but all 3 rollouts reached round 4 with the own-turn count at 2 (134 · 114 · 113 steps). Cause: engine states
+keep `current_player` at 0; the seat to move is `phase.ActionPhase.active_player`, so other seats' turns were never seen
+(the unit tests used fake states). Fix d0611de (`_turn_seat`, real-engine test; test_switches 16 · test_teacher_patches 316
+pass). After the fix the same decision: all 3 rollouts stop in round 1 after 3 own turns (19 · 19 · 17 steps, own3 hit logged),
+45.7 → 4.4 s for 3 comparisons. **179 was in effect a game without own3**; the time criterion is not measured yet.
