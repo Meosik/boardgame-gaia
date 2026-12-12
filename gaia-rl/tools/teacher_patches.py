@@ -3337,8 +3337,13 @@ def track_step_targets(state, actor):
         import nevlas_tracks
         track = nevlas_tracks.next_track(player, science_first(state, player))
         return [TRACK_NAMES[track]] if track else []
+    if _guide.get('bescods_rules') and player['faction'] == 'Bescods':      # grey rush or science opening (E653)
+        import bescods_rules
+        levels = player.get('research_tracks') or {}
+        return [TRACK_NAMES[t] for start, t, level in bescods_rules.track_steps(state, actor)
+                if start <= state['round'] and levels.get(t, 0) < level]
     when = _part(player, 'science_when') and player['faction'] in SCIENCE_WHEN
-    src = _part(player, 'track_steps_src') and player['faction'] in TRACK_STEPS_SRC
+    src =_part(player, 'track_steps_src') and player['faction'] in TRACK_STEPS_SRC
     built = {_structure_kind(s) for s in player.get('structures', ())}
     opening = next((steps for kind, steps in TRACK_BY_OPENING.get(player['faction'], ()) if kind in built), None) \
         if _part(player, 'track_by_opening') else None
@@ -3756,6 +3761,8 @@ def building_due_scores(env, snapshot, scores):
     if actor is None or 'ActionPhase' not in state['phase']:
         return scores
     player = state['players'][actor]
+    if _guide.get('bescods_rules') and player['faction'] == 'Bescods':     # R6-6: no fixed institute round (E653)
+        return scores
     due = BUILDING_DUE.get(player['faction'])
     if due is None or not _part(player, 'building_due') or state['round'] < due[1]:
         return scores
@@ -4051,6 +4058,8 @@ def tile_prefs_scores(env, snapshot, scores):
         return scores
     phase = state['phase']
     player = state['players'][actor]
+    if _guide.get('bescods_rules') and player['faction'] == 'Bescods':      # bescods_rules orders the tiles (E653)
+        return scores
     prefs = TILE_PREFS.get(player['faction'])
     if 'ActionPhase' not in phase and not ('GaiaDecisionPending' in phase and prefs is not None
                                            and prefs.get('only') == 'ability'):
@@ -6708,6 +6717,9 @@ def _faction_first_boosters(snapshot, player):
     take the step booster)."""
     if player['faction'] == 'Geodens' and _opening_builds_pi(snapshot, player):
         return (TERRAFORM_BOOSTER,)
+    if _guide.get('bescods_rules') and player['faction'] == 'Bescods':      # R2-1: ore + knowledge booster (E653)
+        import bescods_rules
+        return bescods_rules.first_boosters(player)
     return ()
 
 
@@ -10105,6 +10117,8 @@ SWITCHES = {
              'what': 'rounds 1-3: a comparison ends after the root seat finished 3 of its own turns (charge leaf there), not at the start of round 4'},
     'place_rules': {'flag': 'place_rules', 'status': 'trial', 'entry': 'E635', 'hits': True,
                     'what': 'starting structures by the placement rules table, no search or rollout (boosters already by tier)'},
+    'bescods_rules': {'flag': 'bescods_rules', 'status': 'trial', 'entry': 'E653', 'hits': True,
+                      'what': 'Bescods rules table (rules/bescods-code-plan-20261213.md): no fixed institute round, second lab by round 2, track targets by grey rush, R1-2 no Gaia/Terraforming research, tile and booster order, charge decline after the institute'},
 }
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 
@@ -10140,6 +10154,9 @@ def teacher_current(seed, switches=(), **kwargs):
         install_reuse_dup()
     if 'place_rules' in switches:
         install_place_rules_choose()
+    if 'bescods_rules' in switches:
+        import bescods_rules
+        bescods_rules.install()
     return teacher
 
 
