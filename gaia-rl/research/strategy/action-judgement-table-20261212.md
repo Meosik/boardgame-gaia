@@ -8,7 +8,7 @@
 
 | 단계 | 하는 일 | 어디서 |
 |---|---|---|
-| ① 후보 차단 | 값과 무관하게 후보를 BLOCKED로 막거나 맨 아래(−1000)로 보낸다 | 패치마다 `_wrap_rank`(TP:2245), 가지치기 `prune_indices`(TP:7652–7735) |
+| ① 후보 차단 | 값과 무관하게 후보를 BLOCKED로 막는다. 맨 아래(−1000)로 보내는 것은 차단이 아니라 ② 순위를 내리는 것이고, 그 후보는 롤아웃 후보에 남는다 | 패치마다 `_wrap_rank`(TP:2245), 가지치기 `prune_indices`(TP:7652–7735) |
 | ② 기본 점수 순위 | 후보마다 한 번 둬 본 상태 가치 차이로 순위를 매긴다. 비교가 없으면 이 순위만으로 정해지고, 비교가 있으면 무엇을 비교에 올릴지를 정한다 | `NativeFactionTeacher.rank`(BT/four_factions/teacher.py:95–129) |
 | ③ 롤아웃 비교 | 올라간 후보·계획을 끝까지 둬 보고 예측 가치로 고른다 | BT/four_factions/preparation.py:501 이하, 비교 순서 :660–678 |
 
@@ -19,7 +19,8 @@
   - R1–3: `charge_r3`가 4R 행동 단계 시작까지 둬 보고, 끝 상태를 `charge_value`로 잰다(TP:2074–2103, 한도 720결정).
   - R4 이후: `horizon_incomes 1`, 곧 이번 라운드 수입까지(tools/budget_teacher.py:177–196).
   - **정정**: 직전 답의 "이번 라운드까지"는 R4 이후에만 맞는다. 이 내용은 코드 읽기에서 나온 것이고, 실제 실행 로그로는 확인하지 않았다.
-- 비교 예산은 최대 8개, 60초다(budget_teacher.py:107–117). 기본으로는 현재 1위가 먼저 비교에 오르고, 이어서 다음 셋이 돌아가며 오른다.
+- 비교 예산은 최대 8개이고, 60초가 지나면 끝나지 않은 비교를 중단한다(budget_teacher.py:107–137).
+  - 기본 순위 계산은 시간 상한과 상관없이 끝까지 하므로, 결정 전체 시간은 60초를 넘을 수 있다. 175 실측 초과율 A 11.0%, B 13.6%가 이와 맞는다. 기본으로는 현재 1위가 먼저 비교에 오르고, 이어서 다음 셋이 돌아가며 오른다.
   - 메뉴 계획
   - 루트: 막히지 않은 후보를 기본 점수 순으로, 행동 종류를 섞어서
   - 점수 쌍
@@ -32,7 +33,7 @@
 | 무료 변환 | `free_conversions`가 고정 트리의 금지를 풀었음(TP:1607–1624). 다시 막는 것: `knowledge_to_credit` 6R 전 금지(TP:6270–6299), `idlecredit` R1–5 쓸 곳 없는 파워→돈(TP:7903), `prune_convs` 살 수 있는 행동을 열지 못하는 변환(TP:7350, 7716) | `qicore` QIC→광석은 맨 아래(TP:8091–8179) | `fednext` 연방 보충 칸(TP:8230), `qicore` 칸 |
 | 태우기·파워 토큰 | `keeptoken` R1–5 그릇 <2 금지(TP:7951), `form_tokens` 가이아 포밍 뒤 <2 금지(TP:8941), `fedtokens`(TP:7446), `burn_short`(TP:7877), `burn_follow_up` 새로 여는 것 없는 태우기 금지(TP:6448) | `rebellion_ts`(TP:6400) | — |
 | 파워 행동 | — | `power_first` 건설 자금이 되면 1위로(TP:8254), `balance` 7돈·2광석 행동(TP:8303), `power_prefs`(TP:340) | 스위치 `fill_short`(TP:6108, 8370) |
-| 광산 | `gaia_asteroid_hold` 가이아 트랙 종족의 R1–3 소행성 −1000(TP:6313–6353), `prune`, `fednext`의 `fed_site` | `ship_adjacent_mine`(TP:4897), `formedmine`(TP:8409) | `targetmine`(TP:8595), `fedseed`(TP:8771) |
+| 광산 | `gaia_asteroid_hold` 가이아 트랙 종족의 R1–3 소행성(TP:6313–6353). 도달 가능한 트랜스딤 행성이 없거나 고정 오프닝이면 손대지 않는다(:6331–6334). 포머를 쓸 수 있고 남은 라운드가 2 이상이면 차단한다(:6343). 아니면 차단하지 않고 −1000으로 순위만 내리며, 이 경우 롤아웃 후보에는 남는다(:6350–6353; BT preparation.py:660–662). `prune`, `fednext`의 `fed_site` | `ship_adjacent_mine`(TP:4897), `formedmine`(TP:8409) | `targetmine`(TP:8595), `fedseed`(TP:8771) |
 | 업그레이드(무역소·연구소·의회·아카데미) | `tsonward` 셋째 무역소, R1–3에 연구소 광석이 없으면 금지(TP:8727), `fedup2`(TP:7597), `pilab`(TP:8758), `building_limits`(TP:3662), `academy_kind`(TP:3684) | `ts_chain_direct`(TP:2194), `tsfirst`(TP:9153), `labtwo` 둘째 연구소 +25(TP:8189), `building_due`(TP:3726) | `bigfirst`(TP:9271–9331), 스위치 `pi_now`(TP:9280) |
 | 연구 | `track_steps`·`track_first` 라운드 목표 트랙(TP:3365, 3399), `gaia4_first`(TP:3464), `knowledge_spend` 지식 ≥4면 패스 금지(TP:2227) | `track_race`(TP:4837), `nevlastracks`(TP:8030–8079), `niche_tracks`(TP:4130) | `token_goals`(TP:4721) |
 | 연방 | `fedtokens`, `fednext` | `fed_cluster`(TP:4298), `fedprog2` 진행 가중치 2(TP:550), `fednav`(TP:545) | `fedplan`(TP:5629), `fedfirst` 메뉴 1번 칸(TP:5660), `fedqueue`(TP:9194–9255), 스위치 `fed_queue_wide`(TP:9206, 기록 없음) |
