@@ -168,11 +168,12 @@ class SwitchTest(unittest.TestCase):
 
     @staticmethod
     def _st(player, phase='act', rnd=1):
-        phases = {'act': {'ActionPhase': {}}, 'place': {'LostPlanetPlacementPending': {}}, 'charge': {'ChargePowerPending': {}}}
-        return {'phase': phases[phase], 'current_player': player, 'round': rnd}
+        phases = {'act': {'ActionPhase': {'active_player': player}}, 'place': {'LostPlanetPlacementPending': {}},
+                  'charge': {'ChargePowerPending': {}}}
+        return {'phase': phases[phase], 'current_player': 0, 'round': rnd}
 
     def _ctx(self, tp, root_state, root=None):
-        tp._own['ctx'] = {'actor': 0, 'in_turn': tp._action_phase(root_state) and root_state['current_player'] == 0,
+        tp._own['ctx'] = {'actor': 0, 'in_turn': tp._action_phase(root_state) and tp._turn_seat(root_state) == 0,
                           'turn_round': root_state['round'], 'n': 0, 'root': root or {'steps': 9}, 'hit': False}
         return tp._own['ctx']
 
@@ -253,6 +254,24 @@ class SwitchTest(unittest.TestCase):
             self.assertTrue(to_round4(self._st(0), 4))
         with mock.patch.object(tp, '_own_limit_reached', return_value=False):
             self.assertFalse(to_round4(self._st(0), 4))
+
+    def test_turn_seat_matches_real_engine_player(self):
+        tp = self._own_env()
+        from gaia_rl import Environment
+        env = Environment('quartet-a-77579', 2000)
+        checked, seats = 0, set()
+        for _ in range(400):
+            snap = json.loads(env.snapshot_json())
+            if snap['state']['round'] > 1:
+                break
+            phase = snap['state']['phase']
+            if isinstance(phase, dict) and 'ActionPhase' in phase:
+                self.assertEqual(tp._turn_seat(snap['state']), snap['player'])
+                checked += 1
+                seats.add(snap['player'])
+            env.step(snap['decision_id'], 0)
+        self.assertGreaterEqual(checked, 4)
+        self.assertGreaterEqual(len(seats), 2)
 
     def test_own3_registered(self):
         tp = self._own_env()

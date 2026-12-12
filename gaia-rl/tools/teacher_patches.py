@@ -2055,8 +2055,19 @@ _charge = {'active': False}
 # actor's placements/pending choices after its move (e.g. the lost planet at navigation 5) and charge phases
 # are resolved before the stop. Known limit: when all others passed, consecutive actor turns in one round
 # count as one until the round ends.
+# Turn seat = phase ActionPhase.active_player (E630: current_player stays 0 in engine states; 179 never stopped).
 OWN_MOVE_LIMIT = 3
 _own = {'ctx': None}
+
+
+def _turn_seat(state):
+    """Seat to move: the action phase's active_player (state['current_player'] is not kept up to date)."""
+    phase = state.get('phase')
+    if isinstance(phase, dict):
+        inner = phase.get('ActionPhase')
+        if isinstance(inner, dict) and 'active_player' in inner:
+            return inner['active_player']
+    return state.get('current_player')
 
 
 def _own_limit_reached(state):
@@ -2065,10 +2076,10 @@ def _own_limit_reached(state):
     if ctx is None:
         return False
     actor, action = ctx['actor'], _action_phase(state)
-    if ctx['in_turn'] and action and (state.get('current_player') != actor or state.get('round') != ctx['turn_round']):
+    if ctx['in_turn'] and action and (_turn_seat(state) != actor or state.get('round') != ctx['turn_round']):
         ctx['n'] += 1
         ctx['in_turn'] = False
-    if not ctx['in_turn'] and action and state.get('current_player') == actor:
+    if not ctx['in_turn'] and action and _turn_seat(state) == actor:
         ctx['in_turn'], ctx['turn_round'] = True, state.get('round')
     if ctx['n'] >= OWN_MOVE_LIMIT:
         if not ctx['hit']:
@@ -2122,7 +2133,7 @@ def install_charge_r3():
         p.reached_horizon, _charge['active'] = to_round4, True
         if _guide.get('own3'):
             s, a = snapshot['state'], snapshot['player']
-            _own['ctx'] = {'actor': a, 'in_turn': bool(_action_phase(s) and s.get('current_player') == a),
+            _own['ctx'] = {'actor': a, 'in_turn': bool(_action_phase(s) and _turn_seat(s) == a),
                            'turn_round': s.get('round'), 'n': 0, 'root': snapshot, 'hit': False}
         try:
             return inner_rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs)
