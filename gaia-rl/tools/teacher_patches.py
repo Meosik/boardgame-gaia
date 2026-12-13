@@ -1375,6 +1375,9 @@ def _guide_opening_labels(faction, snapshot=None):
     if snapshot is not None and faction == 'Terrans' and _guide.get('terrans_rules'):   # R3-1/R3-6/R10-2 (E672)
         import terrans_rules
         return terrans_rules.openings(snapshot)
+    if snapshot is not None and faction == 'Geodens' and _guide.get('geodens_rules'):   # R3-1/R3-2/R6-3a (E673)
+        import geodens_rules
+        return geodens_rules.openings(snapshot)
     if snapshot is not None and _part({'faction': faction}, 'opening_res'):
         if faction == 'Darkanians':
             return DARKANIAN_OPENINGS[darkanian_terraforming(snapshot) >= DARKANIAN_TERRA_RICH]
@@ -1988,7 +1991,11 @@ def geodens_r1_goals(snapshot, goals):
         return goals
     kinds = [kind(s['kind']) for s in player['structures']]
     late = [g for g in goals if g.name in GEODENS_LATE_RESEARCH]
-    if _guide.get('plan_menu') and state['round'] >= 2:
+    keep = False
+    if _guide.get('geodens_rules'):                 # R4-4a the track targets wait for the institute (E673)
+        import geodens_rules
+        keep = geodens_rules.keep_late(player)
+    if _guide.get('plan_menu') and state['round'] >= 2 and not keep:
         late = []    # E96 debate: the BGG round-1 order demoted Terraforming-3 / Navigation-2 in every round
     rest = [g for g in goals if g not in late]
     first = []
@@ -3877,7 +3884,11 @@ def building_due_scores(env, snapshot, scores):
     if ambas:                                                              # R6-1/R6-3 institute round 3 or 4 (E667)
         import ambas_rules
         due = ambas_rules.institute_due(player)
-    if due is None or not (ambas or _part(player, 'building_due')) or state['round'] < due[1]:
+    geodens = _guide.get('geodens_rules') and player['faction'] == 'Geodens'
+    if geodens:                                                            # R6-3b institute round by the round tiles (E673)
+        import geodens_rules
+        due = geodens_rules.institute_due(state, player)
+    if due is None or not (ambas or geodens or _part(player, 'building_due')) or state['round'] < due[1]:
         return scores
     building = due[0]
     if any(_structure_kind(s) == building for s in player['structures']):
@@ -4209,6 +4220,9 @@ def tile_prefs_scores(env, snapshot, scores):
     if _guide.get('ambas_rules') and player['faction'] == 'Ambas':          # ambas_rules orders the tiles (E667)
         return scores
     prefs = TILE_PREFS.get(player['faction'])
+    if prefs and _guide.get('geodens_rules') and player['faction'] == 'Geodens':   # R5-2 tile 9 late from round 6 (E673)
+        import geodens_rules
+        prefs = {**prefs, 'late_from': geodens_rules.TILE_LATE_FROM}
     terrans = _guide.get('terrans_rules') and player['faction'] == 'Terrans'
     if terrans:                                                              # R5-1 tile 10 over 9 (E672)
         import terrans_rules
@@ -5273,6 +5287,9 @@ def _plan_tracks(state, actor):
     if _guide.get('taklons_rules') and faction == 'Taklons':                         # R3-3/R5-5 (E671)
         import taklons_rules
         steps = taklons_rules.track_steps(state, actor)
+    if _guide.get('geodens_rules') and faction == 'Geodens':                         # R4-4b/R6-2b (E673)
+        import geodens_rules
+        steps = geodens_rules.track_steps(state, player, steps)
     if _guide.get('plan_menu'):
         steps = _menu_track_steps(state, actor, steps)
     plan = list(steps)
@@ -5304,6 +5321,9 @@ def _menu_track_steps(state, actor, steps):
     if not steps and faction in MENU_TRACK_STEPS:
         steps = [(t, level) for start, t, level in MENU_TRACK_STEPS[faction]
                  if start <= state['round'] and levels.get(t, 0) < level]
+        if _guide.get('geodens_rules') and faction == 'Geodens':           # R4-4a only from the institute (E673)
+            import geodens_rules
+            steps = geodens_rules.menu_steps(player, steps)
     if steps or state['round'] not in LAND_ROUNDS:
         return steps
     reach, contested = _land_counts(state, player)
@@ -7051,6 +7071,9 @@ def booster_tier_value(snapshot, booster):
     if _guide.get('terrans_rules') and player['faction'] == 'Terrans':          # R2-2 ore + 2 tokens booster no longer avoided (E672)
         import terrans_rules
         pref = terrans_rules.booster_pref(booster, pref)
+    if _guide.get('geodens_rules') and player['faction'] == 'Geodens':          # R2-1/R2-3 range booster, not terraforming (E673)
+        import geodens_rules
+        pref = geodens_rules.booster_pref(booster, pref)
     return value + pref
 
 
@@ -7645,6 +7668,9 @@ def _tile_class(state, player, tile):
     if tile == 11 and kinds.count('Mine') >= 8:
         avoid.add(11)
     late = (row or {}).get('late', {})
+    if _guide.get('geodens_rules') and player['faction'] == 'Geodens':      # R5-2 tile 9 late from round 6 (E673)
+        import geodens_rules
+        late = geodens_rules.PRUNE_LATE
     if tile in late and rnd < late[tile]:
         return 'later'
     if tile in late:
@@ -10469,6 +10495,8 @@ SWITCHES = {
                       'what': 'Taklons rules table (rules/taklons-code-plan-20261213.md): guide tracks economy/science/terraforming, round targets Science 3 then Economy 2 (Economy 2 then Science 3 with the charge-4 tile under Economy or the mine 3 VP advanced tile on it), charge-4 tile under Gaia when a Gaia-1 former can be thrown in rounds 1-2, power 4 + big buildings and 1 knowledge + lab start boosters first, credits/Gaia, trading-station and mine pass boosters behind, no institute in rounds 1-3 except a big-building round or booster, a Gaia plan or a short federation, institute first from round 5 with a satellites final tile, burns before the institute keep 3 tokens and none with a Gaia plan (except one that opens the 7-power 3-knowledge action), range booster second after the first boosters, round-end 3-knowledge power action or research step before a pass; advanced tile order not coded'},
     'terrans_rules': {'flag': 'terrans_rules', 'status': 'trial', 'entry': 'E672', 'hits': True,
                       'what': 'Terrans rules table (rules/terrans-code-plan-20261213.md): council opening only when its condition holds (2 Transdim planets near, both starts beside a rival, 12 tokens) else lab openings by reachable planets and round tile, academy first on a bad map, early Gaia research on a council start, tracks Gaia/AI/Navigation/Economy (+ Science on its tiles) with no Gaia rival and Terraforming cap 1, Terraforming/AI/Navigation/Economy with Gaia cap 1 against BalTaks/Gleens/Itars, knowledge academy only, tiles 10/8/3 good and 9 avoided, ore + 2 tokens booster no longer avoided, credits/Gaia pass booster first and instant Gaia last with the council, no institute from round 2 without a former, burns only when they open a move, no former on an Asteroid in rounds 1-4, advanced tile 9 released from cut_bad; advanced tile order not coded'},
+    'geodens_rules': {'flag': 'geodens_rules', 'status': 'trial', 'entry': 'E673', 'hits': True,
+                      'what': 'Geodens rules table (rules/geodens-code-plan-20261213.md): openings academy + 2 mines, lab + trading station + 2 mines, institute + trading station + 2 mines, range +3 booster up and terraforming booster down, Terraforming 3 / Navigation 2 targets only from the institute (first with a planet-types final tile), knowledge-per-type tile late from round 6, mine pass booster first from round 2, no mine on a new planet type before the institute (from round 2), institute round 2 with a big-building tile in rounds 1-2, round 3 with one in round 3, else round 3 after an academy and round 2 after a lab; advanced tile order not coded'},
 }
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 
@@ -10537,6 +10565,9 @@ def teacher_current(seed, switches=(), **kwargs):
     if 'terrans_rules' in switches:
         import terrans_rules
         terrans_rules.install()
+    if 'geodens_rules' in switches:
+        import geodens_rules
+        geodens_rules.install()
     return teacher
 
 
