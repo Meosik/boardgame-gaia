@@ -1,0 +1,7 @@
+{
+  "kind": "command",
+  "note": "사용자(2026-12-13 「ㄱ. 게임 다시 돌려」, HANDOFF E692): 184 재실행 — 같은 시드 quartet-c-79300, 같은 스펙(teacher-current-allrules-advlead-cmp4-cap60-p2), 1판 6R, 비교 4 · 60초, 관찰 · 판정 없음. 바뀐 것: 1cd8af0 — fed_sat5가 federation-N 목표가 읽는 기억 점수(_fed_scores)도 막고, round_queue · fed_queue 고정 전에 먼저 걸림(184 엠바스 R3 위성 6 · 제노스 R3 위성 10 누수). 읽을 것(사전 등록): ① 건강 — 완주, 오류 · 타임아웃 · 폴백 0 ② 주 — 상한 위반 0(첫 연방 >3, 이후 >5), 좌석별 연방 수 · 위성 · 결성 라운드를 184와 나란히(184: 엠바스 1 · 하드쉬 할라 2 · 제노스 3 · 테란 2, 합 8) ③ 따로 — fed_sat5 switch_hits 결정 수, 엠바스 · 제노스 첫 연방이 늦어졌는지 · 사라졌는지. 한 판이라 일반화하지 않음. 예상 ≈15–30분, 제한 2시간.",
+  "run": ["bash", "-c", "set -e; /home/sohegi/.cargo/bin/cargo build --release --features python --config \"env.PYO3_PYTHON='$0'\"; \"$0\" tools/engine_copy.py runs/lab-184b-fedcap-fixed-one-game-engine; export GAIA_ENGINE_FIXES_2=1 GAIA_ENGINE_COPY=\"$PWD/runs/lab-184b-fedcap-fixed-one-game-engine\" PYTHONPATH=\"$PWD/runs/lab-184b-fedcap-fixed-one-game-engine:baseline-teacher-20260917:tools\"; \"$0\" tools/teacher_ab.py run --teacher-a \"$1\" --teacher-b \"$1\" --games 1 --single --seeds quartet-c-79300 --comparisons 4 --jobs \"$2\" --fast-copy --output runs/lab-184b-fedcap-fixed-one-game; exec \"$0\" tools/federation_token_counts.py runs/lab-184b-fedcap-fixed-one-game --list", "{python}", "tools/teacher-current-allrules-advlead-cmp4-cap60-p2.json", "{jobs}"],
+  "metrics": "runs/lab-184b-fedcap-fixed-one-game/results.json",
+  "timeout_hours": 2
+}
