@@ -324,7 +324,11 @@ def power_prefs_scores(env, snapshot, scores):
         return scores
     player = state['players'][actor]
     order = POWER_PREFS.get(player['faction'])
-    if not order or not _part(player, 'mj01'):
+    ambas = _guide.get('ambas_rules') and player['faction'] == 'Ambas'
+    if ambas:                                                                 # R8-4 (E667)
+        import ambas_rules
+        order = ambas_rules.power_order(state)
+    if not order or not (ambas or _part(player, 'mj01')):
         return scores
     act = {i: c['action'] for i, c in enumerate(snapshot['candidates']) if not blocked(scores[i])}
     if not act:
@@ -3079,10 +3083,13 @@ def track_set_scores(env, snapshot, scores):
     player = state['players'][actor]
     if not _part(player, 'track_set') or player['faction'] not in FACTION_TRACKS:
         return scores
-    caps = _track_caps(player, table=_part(player, 'track_caps'))
+    caps = _track_caps(player, table=_part(player, 'track_caps'), state=state)
     levels = player.get('research_tracks') or {}
     # A guide track at its cap counts as off the faction's tracks (track_caps).
     tracks = tuple(t for t in _faction_tracks(player) if levels.get(t, 0) < caps.get(t, 99))
+    if _guide.get('ambas_rules') and player['faction'] == 'Ambas':                    # R4-4/R10-3 (E667)
+        import ambas_rules
+        tracks = ambas_rules.with_gaia(state, player, tracks)
     if player['faction'] == 'Xenos' and _part(player, 'mj01') and \
             state['research_board']['advanced_tech_tiles'][AI_SLOT] in GOOD_ADVANCED:
         tracks += ('ai',)      # X4 (base-factions.md:65): a good advanced tile on AI makes early AI worth it
@@ -3219,13 +3226,25 @@ def _faction_tracks(player):
     if _guide.get('baltaks_rules') and player['faction'] == 'BalTaks':               # R4-1/R4-2 (E666)
         import baltaks_rules
         return baltaks_rules.guide_tracks(player)
+    if _guide.get('ambas_rules') and player['faction'] == 'Ambas':                   # R4-1/R4-2/R4-3 (E667)
+        import ambas_rules
+        return ambas_rules.guide_tracks(player)
     if _part(player, 'mj01') and player['faction'] in MJ_FACTION_TRACKS:
         return MJ_FACTION_TRACKS[player['faction']]
     return FACTION_TRACKS.get(player['faction'], ())
 
 
-def _track_caps(player, table=True):
-    """{track: cap} — TRACK_CAPS (when `table`), with the mj01 Economy cap and corrections on top."""
+def _track_caps(player, table=True, state=None):
+    """{track: cap} — TRACK_CAPS (when `table`), with the mj01 Economy cap and corrections on top; ambas_rules (with
+    `state`): the Gaia cap by its condition (E667)."""
+    caps = _track_caps_table(player, table)
+    if state is not None and _guide.get('ambas_rules') and player['faction'] == 'Ambas':   # R4-4/R10-3 (E667)
+        import ambas_rules
+        caps['gaia'] = ambas_rules.gaia_cap(state, player)
+    return caps
+
+
+def _track_caps_table(player, table):
     caps = dict(TRACK_CAPS.get(player['faction'], {})) if table else {}
     if _part(player, 'mj01'):
         caps['economy'] = min(caps.get('economy', 5), MJ_ECONOMY_CAP)
@@ -3356,6 +3375,9 @@ def track_step_targets(state, actor):
         levels = player.get('research_tracks') or {}
         return [TRACK_NAMES[t] for start, t, level in bescods_rules.track_steps(state, actor)
                 if start <= state['round'] and levels.get(t, 0) < level]
+    if _guide.get('ambas_rules') and player['faction'] == 'Ambas':         # R3-1 Navigation 2 in round 1 (E667)
+        import ambas_rules
+        return [TRACK_NAMES[t] for t in ambas_rules.track_steps(state, player)]
     if _guide.get('hadschhallas_rules') and player['faction'] == 'HadschHallas':   # R4-3 Gaia 2 first (E660)
         import hadschhallas_rules
         gaia = hadschhallas_rules.track_targets(state, actor)
@@ -3639,6 +3661,8 @@ AMBAS_NAV2_PLANS = ('1RL+4M', '1TS+6M')
 def ambas_nav2_scores(snapshot, scores, target):
     state, actor = snapshot['state'], snapshot['player']
     player = state['players'][actor]
+    if player['faction'] == 'Ambas' and _guide.get('ambas_rules'):
+        return scores           # ambas_rules R3-1: track_steps leads Navigation 2 on every round-1 plan (E667)
     if (player['faction'] != 'Ambas' or not _part(player, 'mj01') or state['round'] != 1
             or 'ActionPhase' not in state['phase'] or (player.get('research_tracks') or {}).get('navigation', 0) >= 2):
         return scores
@@ -3753,6 +3777,9 @@ def academy_kind_scores(env, snapshot, scores):
     elif _guide.get('nevlas_rules') and player['faction'] == 'Nevlas':             # R6-1 knowledge academy (E664)
         import nevlas_rules
         allowed = nevlas_rules.academy_only(player)
+    elif _guide.get('ambas_rules') and player['faction'] == 'Ambas':               # R2-4b knowledge academy (E667)
+        import ambas_rules
+        allowed = ambas_rules.academy_only(player)
     elif allowed is None or not _part(player, 'academy_kind'):
         return scores
 
@@ -3789,7 +3816,11 @@ def building_due_scores(env, snapshot, scores):
     if _guide.get('bescods_rules') and player['faction'] == 'Bescods':     # R6-6: no fixed institute round (E653)
         return scores
     due = BUILDING_DUE.get(player['faction'])
-    if due is None or not _part(player, 'building_due') or state['round'] < due[1]:
+    ambas = _guide.get('ambas_rules') and player['faction'] == 'Ambas'
+    if ambas:                                                              # R6-1/R6-3 institute round 3 or 4 (E667)
+        import ambas_rules
+        due = ambas_rules.institute_due(player)
+    if due is None or not (ambas or _part(player, 'building_due')) or state['round'] < due[1]:
         return scores
     building = due[0]
     if any(_structure_kind(s) == building for s in player['structures']):
@@ -3848,6 +3879,9 @@ def install_opening_only():
             if faction == 'Gleens' and _guide.get('gleens_rules'):            # R3-2/R3-4 mines only (E662)
                 import gleens_rules
                 labels = gleens_rules.openings({'faction': faction})
+            elif faction == 'Ambas' and _guide.get('ambas_rules'):            # R3-2 trading-station opening (E667)
+                import ambas_rules
+                labels = ambas_rules.openings()
             elif not _part({'faction': faction}, 'opening_only'):
                 continue
             if faction in rows:
@@ -4108,6 +4142,8 @@ def tile_prefs_scores(env, snapshot, scores):
     phase = state['phase']
     player = state['players'][actor]
     if _guide.get('bescods_rules') and player['faction'] == 'Bescods':      # bescods_rules orders the tiles (E653)
+        return scores
+    if _guide.get('ambas_rules') and player['faction'] == 'Ambas':          # ambas_rules orders the tiles (E667)
         return scores
     prefs = TILE_PREFS.get(player['faction'])
     if 'ActionPhase' not in phase and not ('GaiaDecisionPending' in phase and prefs is not None
@@ -5136,7 +5172,10 @@ def _plan_tracks(state, actor):
         tracks.append('gaia')      # user 10-24: T F Mars forms at once, no tokens locked — Gaia 1 for the former only
     if 'gaia' not in tracks and _asteroid_gaia(state, player):
         tracks.append('gaia')
-    caps = _track_caps(player)
+    if _guide.get('ambas_rules') and faction == 'Ambas':                              # R4-4/R10-3 (E667)
+        import ambas_rules
+        tracks = ambas_rules.with_gaia(state, player, tracks)
+    caps = _track_caps(player, state=state)
     steps = [(t, level) for start, t, level in _track_steps_table(player)
              if start <= state['round'] and levels.get(t, 0) < level]
     if _guide.get('plan_menu'):
@@ -7371,10 +7410,16 @@ def prune_tracks(player, state=None, actor=None):
     if _guide.get('baltaks_rules') and player['faction'] == 'BalTaks':               # R4-1/R4-2 (E666)
         import baltaks_rules
         tracks = baltaks_rules.guide_tracks(player)
+    ambas = _guide.get('ambas_rules') and player['faction'] == 'Ambas'
+    if ambas:                                                                         # R4-1/R4-2/R4-3 (E667)
+        import ambas_rules
+        tracks = ambas_rules.guide_tracks(player)
     attack = [t for t in tracks
               if levels.get(t, 0) < caps.get(t, 5)][:2]
     if levels.get('navigation', 0) < 2:
         attack.append('navigation')
+    if ambas and state is not None:                                                   # R4-4/R10-3 (E667)
+        attack = ambas_rules.with_gaia(state, player, attack)
     if state is not None and actor is not None and _nevlas_gaia_ok(state, actor):
         attack.append('gaia')                                                         # R5-2a (E664)
     return set(attack)
@@ -7423,6 +7468,10 @@ def _tile_class(state, player, tile):
         import baltaks_rules
         good = set(baltaks_rules.prune_good(state, player)) | {13}
     avoid = set((row or {}).get('avoid', ()))
+    if _guide.get('ambas_rules') and player['faction'] == 'Ambas':          # R5-2/R5-3/R5-4 (E667)
+        import ambas_rules
+        good = set(ambas_rules.prune_good(state)) | {13}
+        avoid = set(ambas_rules.PRUNE_AVOID)
     kinds = [_kind_of(s) for s in player['structures']]
     labs, rnd = kinds.count('ResearchLab'), state['round']
     slots = (state.get('research_board') or {}).get('tech_tile_slots') or ()
@@ -10232,6 +10281,8 @@ SWITCHES = {
                      'what': 'Nevlas rules table (rules/nevlas-code-plan-20261213.md): Science 3 first, guide tracks science/terraforming/economy, charge-4 tile under Gaia when a former can be thrown, power 4 + big buildings booster, no power before the institute in round 1 of the institute opening, power-4 tile with the first academy, knowledge academy before a new lab, advanced tile order, burns only for their exceptions'},
     'baltaks_rules': {'flag': 'baltaks_rules', 'status': 'trial', 'entry': 'E666', 'hits': True,
                       'what': 'BalTaks rules table (rules/baltaks-code-plan-20261213.md): guide tracks gaia/ai/terraforming, prune tiles 5/4/3/6/7/12 (Gaia mine tile by plan or round tiles), cut_bad keeps 2 VP per Gaia planet with no Gaia rival, either academy kind in the round-1 coach (knowledge with the 4-credit tile), knowledge + credit tile at the academy, pass boosters big-building into round 6 and 2 tokens with 3 formers, no former on an Asteroid through round 6; advanced tile order not coded'},
+    'ambas_rules': {'flag': 'ambas_rules', 'status': 'trial', 'entry': 'E667', 'hits': True,
+                    'what': 'Ambas rules table (rules/ambas-code-plan-20261213.md): guide tracks navigation/terraforming/science, trading-station opening 1TS+6M, Gaia cap 3 with no cheap planet in reach or Gaia round scoring, Navigation 2 in round 1 on every plan, standard tile order and prune (4 credits at the first lab/academy), institute due round 3 with the power-4 tile else 4, power-4 tile not covered, last trading station kept in rounds 2-5, power actions 7 credits/2 knowledge, knowledge academy only and none in round 6; advanced tile order not coded'},
 }
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 
@@ -10282,6 +10333,9 @@ def teacher_current(seed, switches=(), **kwargs):
     if 'baltaks_rules' in switches:
         import baltaks_rules
         baltaks_rules.install()
+    if 'ambas_rules' in switches:
+        import ambas_rules
+        ambas_rules.install()
     return teacher
 
 
