@@ -164,6 +164,78 @@ class FedSat5Tests(unittest.TestCase):
                 tp._guide['fed_sat5'] = saved
 
 
+class FedSatOkTests(unittest.TestCase):
+    def ok(self, n, formed):
+        s = fed_snap([PASS], formed)
+        return owner_bans.fed_sat_ok(s['state'], 0, fed(n))
+
+    def test_first_federation(self):
+        self.assertTrue(self.ok(3, 0))
+        self.assertFalse(self.ok(4, 0))
+
+    def test_later_federation(self):
+        self.assertTrue(self.ok(5, 1))
+        self.assertFalse(self.ok(6, 1))
+
+    def test_other_actions_ok(self):
+        s = fed_snap([PASS], 0)
+        self.assertTrue(owner_bans.fed_sat_ok(s['state'], 0, PASS))
+
+
+class _Branch:
+    def __init__(self, snapshot, children=None):
+        self.snapshot, self.children = snapshot, children or {}
+
+    def snapshot_json(self):
+        import json
+        return json.dumps(self.snapshot)
+
+    def fork(self, decision_id, index):
+        return self.children[(decision_id, index)]
+
+
+class ConservationFollowUpTests(unittest.TestCase):
+    def setUp(self):
+        from current_actions import conservation
+        self.conservation = conservation
+        self.saved = conservation.FEDERATION_OK
+
+    def tearDown(self):
+        self.conservation.FEDERATION_OK = self.saved
+
+    def build(self, satellites):
+        def player(ore, qic):
+            return {'resources': {'ore': ore, 'qic': qic, 'knowledge': 0}}
+        qic_to_ore = {'type': 'FreeAction', 'kind': 'QicToOre', 'count': 1}
+        to_power = {'type': 'FreeAction', 'kind': 'OreToPowerBowl3', 'count': 1}
+        start = fed_snap([qic_to_ore, PASS], 0)
+        start.update(decision_id='d0')
+        start['state']['players'][0].update(player(0, 2))
+        after = fed_snap([to_power, PASS], 0)
+        after.update(decision_id='d1')
+        after['state']['players'][0].update(player(1, 1))
+        last = fed_snap([fed(satellites), PASS], 0)
+        last.update(decision_id='d2')
+        last['state']['players'][0].update(player(0, 1))
+        env = _Branch(None, {('d0', 0): _Branch(after, {('d1', 0): _Branch(last)})})
+        return env, start
+
+    def test_over_cap_follow_up_is_no_path_with_hook(self):
+        env, start = self.build(10)
+        self.conservation.FEDERATION_OK = owner_bans.fed_sat_ok
+        self.assertEqual(self.conservation.critical_paths(env, start, 0), {})
+
+    def test_over_cap_follow_up_is_a_path_without_hook(self):
+        env, start = self.build(10)
+        self.conservation.FEDERATION_OK = None
+        self.assertEqual(len(self.conservation.critical_paths(env, start, 0)), 2)
+
+    def test_in_cap_follow_up_kept_with_hook(self):
+        env, start = self.build(3)
+        self.conservation.FEDERATION_OK = owner_bans.fed_sat_ok
+        self.assertEqual(len(self.conservation.critical_paths(env, start, 0)), 2)
+
+
 class SatelliteLimitTests(unittest.TestCase):
     def limit(self, formed, round_=3):
         import teacher_patches as tp

@@ -97,17 +97,27 @@ def nav_first_scores(env, snapshot, scores):
     return result
 
 
+def fed_sat_limit(state, actor):
+    first = _tp()._federations_formed(state['players'][actor]) == 0
+    return FED_SAT_FIRST_MAX if first else FED_SAT_MAX
+
+
+def fed_sat_ok(state, actor, action):
+    """False for a FormFederation over the satellite cap; also used by conservation's QIC follow-up proof (E693)."""
+    if action.get('type') != 'FormFederation':
+        return True
+    return len(action.get('satellite_hexes') or []) <= fed_sat_limit(state, actor)
+
+
 def fed_sat5_scores(env, snapshot, scores):
     found = _acting(snapshot)
     if not found:
         return scores
     state, actor = found
     tp = _tp()
-    limit = FED_SAT_FIRST_MAX if tp._federations_formed(state['players'][actor]) == 0 else FED_SAT_MAX
     out = set()
     for i, candidate in enumerate(snapshot['candidates']):
-        action = candidate['action']
-        if action.get('type') == 'FormFederation' and len(action.get('satellite_hexes') or []) > limit:
+        if not fed_sat_ok(state, actor, candidate['action']):
             out.add(i)
     if not out:
         return scores
@@ -123,6 +133,8 @@ def install():
     tp._guide['ts_cheap'] = True
     tp._guide['nav_first'] = True
     tp._guide['fed_sat5'] = True
+    from current_actions import conservation
+    conservation.FEDERATION_OK = fed_sat_ok
     tp._wrap_rank('_fed_sat5', fed_sat5_scores)
     tp._wrap_rank('_ts_cheap', ts_cheap_scores)
     tp._wrap_rank('_nav_first', nav_first_scores)
