@@ -725,18 +725,29 @@ def _federation_progress3(state, player, left, capped, weight, federated=frozens
 FED_TOKEN_OF_POWER = 3      # federation token kind that gives 2 power tokens (rulebook p.14)
 
 
-def _fed_satellite_limit(state, player):
+def _fed_token_limit(state, player):
     """Satellites we can place and still hold FED_TOKENS_LEFT tokens after the reward, as fed_tokens asks; tokens in the Gaia
-    area come back, so they count. Round 6: what is in the bowls now, nothing has to be left.
-    Capped by the owner limit (owner_bans: first federation 3, later 5; E691)."""
-    import owner_bans
-    cap = owner_bans.FED_SAT_FIRST_MAX if _federations_formed(player) == 0 else owner_bans.FED_SAT_MAX
+    area come back, so they count. Round 6: what is in the bowls now, nothing has to be left."""
     if (state.get('round') or 0) >= FED_TOKENS_LAST_ROUND:
         power = player['resources']['power']
-        return min(cap, sum(power.get(k) or 0 for k in ('bowl1', 'bowl2', 'bowl3')))
+        return sum(power.get(k) or 0 for k in ('bowl1', 'bowl2', 'bowl3'))
     tokens = _power_tokens(player)
     gain = 2*(FED_TOKEN_OF_POWER in ((state.get('research_board') or {}).get('federation_tokens') or ()))
-    return min(cap, max(0, min(tokens, tokens+gain-_fed_tokens_left(player))))
+    return max(0, min(tokens, tokens+gain-_fed_tokens_left(player)))
+
+
+def _fed_sat_caps(player):
+    """The most satellites of each federation still to form, by position (owner 2026-12-13, E691: first 3, later 5)."""
+    import owner_bans
+    if _federations_formed(player) == 0:
+        return (owner_bans.FED_SAT_FIRST_MAX, owner_bans.FED_SAT_MAX)
+    return (owner_bans.FED_SAT_MAX,)
+
+
+def _fed_satellite_limit(state, player):
+    """Satellites the next federation may use: what the tokens pay (_fed_token_limit), capped by the owner limit
+    (owner_bans: first federation 3, later 5; E691)."""
+    return min(_fed_sat_caps(player)[0], _fed_token_limit(state, player))
 
 
 def _fed_reach(state, player, power):
@@ -763,14 +774,12 @@ def _fed_next(state, player, power, limit=None, count=FED_PROGRESS_GOAL):
     closed |= {str(c) for c in (board.get('spaceship_tiles') or {}).values()}
     space = [h for h, c in board['hexes'].items() if not c.get('planet') and not c.get('structures') and h not in closed]
     if limit is None:
-        limit = _fed_satellite_limit(state, player)
+        limit = _fed_token_limit(state, player)
         if federated and (state.get('round') or 0) < FED_TOKENS_LAST_ROUND:
             limit = max(limit, FED_SITE_SATELLITES)
-    import owner_bans
-    limit = min(limit, owner_bans.FED_SAT_MAX)
     feds = fed_reach.plan(space, power, limit, _fed_threshold(player),
                           min(count, max(0, FED_PROGRESS_GOAL-_federations_formed(player))),
-                          _fed_two_cap(state, player, power))
+                          _fed_two_cap(state, player, power), _fed_sat_caps(player))
     return sum(f[0] for f in feds), sum(f[1] for f in feds), limit
 
 

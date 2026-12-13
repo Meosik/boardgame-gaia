@@ -301,7 +301,7 @@ def find(snapshot, live, allowed):
     if feds:
         best = [f for f in feds if f[:2] == feds[0][:2]][:SPARES]
         now = (*feds[0][:2], max(spare(state, f[2], f[3])[0] for f in best))
-    limit = tp._fed_satellite_limit(state, player) if now is None else now[1]
+    limit = tp._fed_satellite_limit(state, player) if now is None else min(now[1], tp._fed_sat_caps(player)[0])    # E691
     found, seen = [], set()
     todo = [(Environment.from_state_json(json.dumps(state), 2000), None, ())]
     todo[0] = (todo[0][0], json.loads(todo[0][0].snapshot_json()), ())

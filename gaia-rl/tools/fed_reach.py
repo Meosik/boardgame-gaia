@@ -202,20 +202,24 @@ def _touching(hexes):
     return {n for h in hexes for n in neighbors(h)}
 
 
-def plan(space, power, limit, enough, count, two_cap=None):
+def plan(space, power, limit, enough, count, two_cap=None, caps=None):
     """[(power, satellites, hexes, satellite hexes)] of up to `count` federations that can stand together, one after the other:
     each the most power (counted up to `enough`) within the satellites left, then the fewest satellites, then the fewest
     buildings, so that more stay for the next one. Ends with the first one that does not reach `enough`.
+    `limit` is the satellites of all of them together; `caps` (optional) the most of each, by position, the last one repeated
+    (owner 2026-12-13, E691: the first federation 3, later 5).
     A building next to a satellite belongs to that federation, and two federations do not touch (rulebook p.14): the space next
     to the buildings left out, and next to the federations before, is closed. `subsets` ignores both, so its satellites are a
     lower bound; candidates are taken best first and kept once their real tree is as good."""
     space = frozenset(space) - set(power)
-    key = space, tuple(sorted(power.items())), limit, enough, count, two_cap
+    caps = tuple(caps) if caps else None
+    key = space, tuple(sorted(power.items())), limit, enough, count, two_cap, caps
     if key in _plans:
         return _plans[key]
     out, left, open_ = [], dict(power), space
     while left and len(out) < count:
-        heap = [(-min(p, enough), s, len(h), h, None) for s, p, h in subsets(space, left, two_cap) if s <= limit]
+        each = limit if caps is None else min(limit, caps[min(len(out), len(caps)-1)])
+        heap = [(-min(p, enough), s, len(h), h, None) for s, p, h in subsets(space, left, two_cap) if s <= each]
         heapq.heapify(heap)
         while heap:
             held, satellites, size, hexes, used = heapq.heappop(heap)
@@ -223,7 +227,7 @@ def plan(space, power, limit, enough, count, two_cap=None):
                 break
             chosen = {h: left[h] for h in hexes}
             used = tree(open_ - _touching(left.keys() - chosen.keys()), _groups(chosen))
-            if used is not None and len(used) <= limit:
+            if used is not None and len(used) <= each:
                 heapq.heappush(heap, (held, len(used), size, hexes, tuple(sorted(used))))
             used = None
         else:

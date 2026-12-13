@@ -4786,7 +4786,10 @@ class FedSeedTests(unittest.TestCase):
     def test_satellite_limit(self):
         def limit(round_=3, supply=(3,), **power):
             state = {'round': round_, 'research_board': {'federation_tokens': list(supply)}}
-            return tp._fed_satellite_limit(state, {'resources': {'power': power}})
+            return tp._fed_token_limit(state, {'resources': {'power': power}})
+        capped = tp._fed_satellite_limit({'round': 3, 'research_board': {'federation_tokens': [3]}},
+                                         {'resources': {'power': {'bowl1': 4, 'bowl2': 1, 'bowl3': 1}}})
+        self.assertEqual(capped, 3)                                                  # owner cap, first federation (E691)
         self.assertEqual(limit(bowl1=4, bowl2=1, bowl3=1), 6)                        # 2 left from the reward
         self.assertEqual(limit(bowl1=4, bowl2=1, bowl3=1, supply=(1, 2)), 4)         # no token reward in the supply
         self.assertEqual(limit(bowl1=1, gaia_forming=5), 6)                          # back from the Gaia area
@@ -4936,6 +4939,14 @@ class FedSeedTests(unittest.TestCase):
         self.assertEqual(len(fed_reach.plan(space, power, 9, 7, 2)), 2)               # no more than still to form
         self.assertEqual([f[0] for f in fed_reach.plan(space, power, 1, 7, 3)], [7, 4])      # satellites are shared
         self.assertEqual(fed_reach.plan(space, {}, 9, 7, 3), [])
+
+    def test_plan_caps_each_federation(self):
+        # E691 (owner 2026-12-13): the first federation at most 3 satellites, later 5; `limit` stays the total.
+        import fed_reach
+        power = {'0,0': 3, '4,0': 4}
+        space = [f'{q},0' for q in range(1, 4)]
+        self.assertEqual([f[:2] for f in fed_reach.plan(space, power, 9, 7, 1, caps=(3, 5))], [(7, 3)])
+        self.assertEqual([f[:2] for f in fed_reach.plan(space, power, 9, 7, 1, caps=(2, 5))], [(4, 0)])
 
     def test_plan_takes_the_buildings_its_satellites_touch(self):
         # Codex debate 1/1 (E492): the satellites 1,0 and 3,0 join the mine between them too.
