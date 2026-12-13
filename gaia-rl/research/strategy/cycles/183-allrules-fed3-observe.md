@@ -68,9 +68,13 @@ No code or deployment change. Lab queue empty.
 
 ## Proposal (user decision, nothing queued)
 
-- (ㄱ) Lab command, lab engine replay of these 12 games: `lab/scratch_176_fedbowls.py --run runs/lab-183-…`
-  (bowls and federation tokens after every federation, all rounds) + `federation_chances.py --by-arm` (when a 3rd
-  federation was formable and not taken). ≈15 min. Decides whether the stall is "no chance" or "chance not taken".
+- (ㄱ) Lab command, lab engine replay of these 12 games with a new script `lab/scratch_183r_fed3.py` (debate 1/1:
+  `federation_chances.py:60–81` pools every chance regardless of how many the seat already formed, and
+  `scratch_176_fedbowls.py:54–60` summarises R1–3 only and stores tokens only right after forming). Per seat: running
+  federation count; at every action decision while the seat holds **exactly 2** federations — legal FormFederation
+  candidates (count, cheapest satellites), the move played instead, round; bowls and federation tokens after every
+  federation, R1–6; at game end the seat's federation tokens (flipped / unused) and bowls. ≈15 min. Decides whether
+  the stall is "no chance" or "chance not taken".
 - (ㄴ) advanced_lead scope: also order `LostFleetAdvanced` choices, if the LF02 grades cover those tiles (bot turn,
   Sonnet edit + test) — small, after (ㄱ).
 - (ㄷ) A/B against teacher_current only after the cause is known (seeds and threshold are the user's).
