@@ -9217,6 +9217,7 @@ fn apply_itars_gaia_tech_tile(
 fn apply_itars_gaia_tech_choice(state: &mut GameState, player_id: PlayerId, choice: TechTileChoice) -> Vec<GameEvent> {
     if let Some(player) = state.player_mut(player_id) {
         player.resources.power.gaia_forming = player.resources.power.gaia_forming.saturating_sub(4);
+        player.itars_ability_uses = player.itars_ability_uses.saturating_add(1);
     }
     if let GamePhase::GaiaDecisionPending { queue, .. } = &mut state.phase {
         if let Some(entry) = queue.first_mut() {

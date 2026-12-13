@@ -880,7 +880,9 @@ fn itars_can_gain_advanced_then_standard_technology_without_ending_gaia_phase() 
     assert!(RuleEngine::apply_action(&mut invalid, 0, advanced.clone()).is_err());
     assert_eq!(serde_json::to_string(&state).unwrap_or_else(|error| panic!("test value should serialize: {error}")), before);
     assert!(RuleEngine::get_valid_actions(&state, 0).contains(&advanced));
+    assert_eq!(state.players[0].itars_ability_uses, 0);
     RuleEngine::apply_action(&mut state, 0, advanced).unwrap_or_else(|error| panic!("test action should succeed: {error}"));
+    assert_eq!(state.players[0].itars_ability_uses, 1);
     assert_eq!(state.players[0].resources.power.gaia_forming, 4);
     assert_eq!(state.players[0].covered_tech_tiles, vec![TechTile(3)]);
     assert_eq!(state.players[0].advanced_tech_tiles, vec![AdvancedTechTile(20)]);
@@ -891,6 +893,7 @@ fn itars_can_gain_advanced_then_standard_technology_without_ending_gaia_phase() 
         tile: TechTile(2), advance_track: Some(ResearchTrack::Economy), bonus_build_coord: None,
     }}).unwrap_or_else(|error| panic!("test action should succeed: {error}"));
     assert_eq!(state.players[0].resources.power.gaia_forming, 0);
+    assert_eq!(state.players[0].itars_ability_uses, 2);
     assert!(matches!(state.phase, GamePhase::GaiaDecisionPending { .. }));
 }
 

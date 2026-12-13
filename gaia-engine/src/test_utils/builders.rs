@@ -149,6 +149,7 @@ pub fn minimal_player(player_id: u8) -> PlayerState {
         gaiaformers_total: 0,
         gaiaformers_deployed: 0,
         gaiaformers_in_gaia_area: 0,
+        itars_ability_uses: 0,
         tech_tiles: vec![],
         advanced_tech_tiles: vec![],
         covered_tech_tiles: vec![],

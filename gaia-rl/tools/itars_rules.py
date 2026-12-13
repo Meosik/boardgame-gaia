@@ -278,9 +278,13 @@ def research_scores(snapshot, scores, player):
 
 # ── A-6 R6-3: a 5th institute tile only after FinishGaiaDecision ─────────────────────────────────────────────────
 def ability_uses(player):
-    # Tile gains minus building gains (a lab 1, an academy 2: lab then academy). Known limit: a tile from the
-    # Rebellion ship's 3-QIC tech action (and any other non-building source) is counted as an ability use - the
-    # engine state keeps no ability or Rebellion-use counter (game_state.rs PlayerState) (E668 debate 1/1).
+    # The exact counter comes from the engine (PlayerState.itars_ability_uses; E668, owner 12-13 "정확히 세").
+    # Fallback for an engine build without the field: tile gains minus building gains (a lab 1, an academy 2).
+    # Its known limit: a tile from the Rebellion ship's 3-QIC tech action is counted as an ability use.
+    # The engine omits the field while it is 0 (skip_serializing_if), so the fallback also runs at 0 uses; it can
+    # only reach the 4-use limit then with 4 non-building tiles, which does not happen.
+    if 'itars_ability_uses' in player:
+        return player['itars_ability_uses']
     kinds = _kinds(player)
     tiles = len(player.get('tech_tiles') or ()) + len(player.get('advanced_tech_tiles') or ())
     return max(0, tiles - kinds.count('ResearchLab') - 2 * kinds.count('Academy'))

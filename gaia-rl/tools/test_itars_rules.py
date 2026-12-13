@@ -207,6 +207,12 @@ class ItarsRulesTest(unittest.TestCase):
         self.assertEqual(ir.ability_uses(both), 4)
         self.assertEqual(values(ir.ability_count_scores(snap(actions, me=both, phase=phase), scores, both)), [2.0, 9.0])
 
+    # the engine's exact counter wins over the tile formula
+    def test_exact_engine_counter(self):
+        exact = player(structures=('PlanetaryInstitute',), tiles=(2, 3, 4, 5, 6, 7, 8))
+        exact['itars_ability_uses'] = 2
+        self.assertEqual(ir.ability_uses(exact), 2)
+
     # A-7 R8-1a burns keep the next formation + 2 tokens
     def test_burn_floor(self):
         actions = [{'type': 'FreeAction', 'kind': 'BurnPower', 'count': 1},
