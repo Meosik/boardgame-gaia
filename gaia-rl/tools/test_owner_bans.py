@@ -101,23 +101,57 @@ def fed(n):
     return {'type': 'FormFederation', 'satellite_hexes': [f'{q},1' for q in range(n)]}
 
 
+def fed_snap(actions, formed):
+    s = snap(actions, hexes('0,0'))
+    s['state']['players'][0]['federation_tokens'] = [1]*formed
+    return s
+
+
 class FedSat5Tests(unittest.TestCase):
     def test_six_satellites_blocked(self):
-        s = snap([fed(6), PASS], hexes('0,0'))
+        s = fed_snap([fed(6), PASS], 1)
         scores = [(1.0, 'a'), (0.5, 'b')]
         out = owner_bans.fed_sat5_scores(None, s, scores)
         self.assertEqual(live(out), [False, True])
         self.assertTrue(out[0][1].startswith(PREFIX))
 
-    def test_five_satellites_kept(self):
-        s = snap([fed(5), PASS], hexes('0,0'))
+    def test_five_satellites_kept_after_first(self):
+        s = fed_snap([fed(5), PASS], 1)
+        scores = [(1.0, 'a'), (0.5, 'b')]
+        self.assertIs(owner_bans.fed_sat5_scores(None, s, scores), scores)
+
+    def test_first_federation_four_satellites_blocked(self):
+        s = fed_snap([fed(4), PASS], 0)
+        scores = [(1.0, 'a'), (0.5, 'b')]
+        out = owner_bans.fed_sat5_scores(None, s, scores)
+        self.assertEqual(live(out), [False, True])
+
+    def test_first_federation_three_satellites_kept(self):
+        s = fed_snap([fed(3), PASS], 0)
         scores = [(1.0, 'a'), (0.5, 'b')]
         self.assertIs(owner_bans.fed_sat5_scores(None, s, scores), scores)
 
     def test_menu_never_emptied(self):
-        s = snap([fed(6), fed(7)], hexes('0,0'))
+        s = fed_snap([fed(6), fed(7)], 1)
         scores = [(1.0, 'a'), (0.9, 'b')]
         self.assertIs(owner_bans.fed_sat5_scores(None, s, scores), scores)
+
+
+class SatelliteLimitTests(unittest.TestCase):
+    def limit(self, formed, round_=3):
+        import teacher_patches as tp
+        player = {'faction': 'Xenos', 'structures': [], 'research_tracks': {},
+                  'federation_tokens': [1]*formed,
+                  'resources': {'power': {'bowl1': 10, 'bowl2': 10, 'bowl3': 10}}}
+        return tp._fed_satellite_limit({'round': round_, 'research_board': {}}, player)
+
+    def test_first_federation_capped_at_3(self):
+        self.assertEqual(self.limit(0), 3)
+        self.assertEqual(self.limit(0, round_=6), 3)
+
+    def test_later_federation_capped_at_5(self):
+        self.assertEqual(self.limit(1), 5)
+        self.assertEqual(self.limit(1, round_=6), 5)
 
 
 if __name__ == '__main__':

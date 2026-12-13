@@ -6,13 +6,14 @@
 2. nav_first: no move that pays QIC for range while one Navigation research step (4 knowledge, legal now)
    would reduce that QIC. Lab 183 scan: with knowledge >= 4 and a range-adding Navigation step, 27 of 155 QIC moves.
 
-3. fed_sat5: no federation with 6 or more satellites (owner 2026-12-13, E690). Lab 183: 20 of 90 federations had 6+ satellites (6: 12, 7: 3, 8: 1, 9: 2, 11: 1, 12: 1).
+3. fed_sat5: no federation with more than 5 satellites, the first one more than 3 (owner 2026-12-13, E690 · E691). Lab 183: 20 of 90 federations had 6+ satellites; 18 of 48 first federations had 4+.
 
 All are hard bans through teacher_patches._block_out, which never empties the menu."""
 RANGE_TYPES = ('Build', 'RoundBoosterTerraformBuild', 'GaiaFormation', 'EclipseAsteroidMine')
 NAV_COST = 4
 NAV_MAX = 5
 FED_SAT_MAX = 5
+FED_SAT_FIRST_MAX = 3
 
 
 def _tp():
@@ -91,15 +92,17 @@ def fed_sat5_scores(env, snapshot, scores):
     found = _acting(snapshot)
     if not found:
         return scores
+    state, actor = found
+    tp = _tp()
+    limit = FED_SAT_FIRST_MAX if tp._federations_formed(state['players'][actor]) == 0 else FED_SAT_MAX
     out = set()
     for i, candidate in enumerate(snapshot['candidates']):
         action = candidate['action']
-        if action.get('type') == 'FormFederation' and len(action.get('satellite_hexes') or []) > FED_SAT_MAX:
+        if action.get('type') == 'FormFederation' and len(action.get('satellite_hexes') or []) > limit:
             out.add(i)
     if not out:
         return scores
-    tp = _tp()
-    result = tp._block_out(scores, out, 'owner 2026-12-13: no federation with 6+ satellites')
+    result = tp._block_out(scores, out, 'owner 2026-12-13: federation satellites at most 3 (first) / 5')
     if result is not scores:
         tp.switch_hit('fed_sat5', snapshot)
     return result
