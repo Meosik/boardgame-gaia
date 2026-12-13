@@ -1,0 +1,7 @@
+{
+  "kind": "command",
+  "note": "사용자 「한판 돌려」(12-14): 배치 순서 변경 뒤 한 판 — 상대 인접 → 갇히지 않기(확장 여지 ≥3, 함선 안 셈) → 종족 조건(옛 필수, 이제 선호) → 종족 선호 → 확장 여지 + 함선 합 → 함선 동점. 185와 같은 시드 quartet-c-79300 · 같은 스펙, 1판 6R, 관찰 · 판정 없음. 읽을 것(사전 등록): ① 건강 — 완주, 오류 · 타임아웃 · 폴백 0 ② 주 — 좌석별 시작 자리와 place_rules_key를 185와 나란히(바뀐 좌석, 어느 단계가 갈랐는지) ③ 좌석별 함선 입장 라운드 · 함선 행동 횟수 185 대비 ④ 1–3라운드 충전(charge_rounds.py) 185 대비 참고. 한 판이라 일반화하지 않음. 예상 ≈15–30분, 제한 2시간.",
+  "run": ["bash", "-c", "set -e; /home/sohegi/.cargo/bin/cargo build --release --features python --config \"env.PYO3_PYTHON='$0'\"; \"$0\" tools/engine_copy.py runs/lab-185b-place-order-one-game-engine; export GAIA_ENGINE_FIXES_2=1 GAIA_ENGINE_COPY=\"$PWD/runs/lab-185b-place-order-one-game-engine\" PYTHONPATH=\"$PWD/runs/lab-185b-place-order-one-game-engine:baseline-teacher-20260917:tools\"; \"$0\" tools/teacher_ab.py run --teacher-a \"$1\" --teacher-b \"$1\" --games 1 --single --seeds quartet-c-79300 --comparisons 4 --jobs \"$2\" --fast-copy --output runs/lab-185b-place-order-one-game; exec \"$0\" tools/federation_token_counts.py runs/lab-185b-place-order-one-game --list", "{python}", "tools/teacher-current-allrules-advlead-cmp4-cap60-p2.json", "{jobs}"],
+  "metrics": "runs/lab-185b-place-order-one-game/results.json",
+  "timeout_hours": 2
+}

@@ -7241,17 +7241,19 @@ def install_booster_tier_choose():
 # ── place_rules (user 2026-12-12 「규칙표 만들고 그거 대로만 배치해 부스터까지」, E634–E635) ─────────────────────────────────────────
 # Starting structures by the rules table research/strategy/placement-rules-20261212.md, no search and no rollout (as booster_tier
 # at the booster pick, which already runs without rollouts in the base). Key, compared in order (larger first):
-#   1 required: one per-faction minimum (PLACE_REQUIRED: Firaks gray in QIC reach, Bescods gray count up to 6, HadschHallas a red
-#     in QIC reach, Itars two white within 2; others none — owner 2026-12-13).
-# The key is applied to every legal place; no earlier filter removes any (debate 1/1).
-#   2 near: next to an opponent's structure or a home planet an opponent still places on (P1: B16-S09 · B08-S09 · LF4-02), or
+#   1 near: next to an opponent's structure or a home planet an opponent still places on (P1: B16-S09 · B08-S09 · LF4-02), or
 #     an allowed far start (far_start_allowed); once one of ours is near, it no longer counts (P3, start_spread E377), Lantids
 #     excepted (B16-S09 · PG03-S44).
-#   3 faction preference (section 3 of the table; bot's countable reading of each claim, see PLACE_PREFS).
-#   4 expansion room + ship score: cheap planets within base reach + the best single QIC landing (P2, expansion_room), plus
+# The key is applied to every legal place; no earlier filter removes any (debate 1/1).
+#   2 not boxed in (room_ok, P4): expansion_room >= PLACE_ROOM_MIN; ships are not counted (owner 2026-12-14).
+#   3 faction condition (the former required step, PLACE_REQUIRED: Firaks gray in QIC reach, Bescods gray count up to 6,
+#     HadschHallas a red in QIC reach, Itars two white within 2; others none), now a preference below near (owner 2026-12-14).
+#   4 faction preference (section 3 of the table; bot's countable reading of each claim, see PLACE_PREFS).
+#   5 expansion room + ship score (sum): cheap planets within base reach + the best single QIC landing (P2, expansion_room), plus
 #     the ship score (2 direct in base reach, 1 with one QIC, 1 via a cheap planet within base reach of the ship; owner 2026-12-13).
-#   5 ship tie-break: score, fitting ship, closer (place_ship_score).
+#   6 ship tie-break: score, fitting ship, closer (place_ship_score).
 # Ties: lower candidate index.
+PLACE_ROOM_MIN = 3   # not boxed in (P4): at least 3 cheap planets in expansion_room; ships do not count (owner 2026-12-14, no source for the number)
 PLACE_BESCODS_GOAL = 6          # PG13-S13: 6 gray is the goal (below 4 fails, 5 good)
 PLACE_REQUIRED = frozenset({'Firaks', 'Bescods', 'HadschHallas', 'Itars'})   # factions with a required condition (place_required)
 PLACE_NEIGHBOUR_FACTIONS = frozenset({'Lantids', 'Nevlas', 'Taklons'})   # PG03-S44 · B08-S09/PG03-S47 · PG03-S19
@@ -7335,7 +7337,7 @@ def place_ship_score(state, actor, coord):
 
 
 def place_required(state, actor, coord, home):
-    """Step 1 of the place key: the faction's one required minimum (PLACE_REQUIRED), 1 for every other faction."""
+    """Step 3 of the place key: the faction's one required minimum (PLACE_REQUIRED), 1 for every other faction."""
     from strategy_teacher import distance
     player = state['players'][actor]
     faction = player['faction']
@@ -7370,7 +7372,9 @@ def place_rules_key(state, actor, coord):
     if player['faction'] in START_SPREAD_EXCEPT or not any(near_now(h) for h in mine):
         near = int(near_now(coord) or far_start_allowed(state, actor, coord))
     ship = place_ship_score(state, actor, coord)
-    return (required, near, place_pref(state, actor, coord, home), expansion_room(state, actor, coord) + ship[0], ship)
+    room = expansion_room(state, actor, coord)
+    room_ok = int(room >= PLACE_ROOM_MIN)
+    return (near, room_ok, required, place_pref(state, actor, coord, home), room + ship[0], ship)
 
 
 def place_rules_pick(snapshot):

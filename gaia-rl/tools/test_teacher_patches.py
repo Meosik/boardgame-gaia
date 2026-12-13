@@ -3567,7 +3567,7 @@ class PlaceRulesTests(unittest.TestCase):
                 keys = {i: tp.place_rules_key(snapshot['state'], snapshot['player'], c) for i, c in places.items()}
             self.assertIn(pick, places)
             self.assertEqual(keys[pick], max(keys.values()))
-            self.assertEqual(len(keys[pick]), 5)
+            self.assertEqual(len(keys[pick]), 6)
             with mock.patch.dict(tp._guide, {'place_rules': False}):
                 self.assertIsNone(tp.place_rules_pick(snapshot))
 
@@ -3596,8 +3596,10 @@ class PlaceRulesTests(unittest.TestCase):
         coord = places[0]
         state['board']['spaceship_tiles'] = {}
         key = tp.place_rules_key(state, actor, coord)
-        self.assertEqual(key[4], (0, 0, 0))
-        self.assertEqual(key[3], tp.expansion_room(state, actor, coord))
+        self.assertEqual(key[5], (0, 0, 0))
+        self.assertEqual(key[4], tp.expansion_room(state, actor, coord))
+        self.assertIn(key[0], (0, 1))
+        self.assertEqual(key[1], int(tp.expansion_room(state, actor, coord) >= tp.PLACE_ROOM_MIN))
         order = tp._ship_fit(state, state['players'][actor])
         self.assertTrue(order)
         base = tp._base_reach(state['players'][actor])
@@ -3605,7 +3607,7 @@ class PlaceRulesTests(unittest.TestCase):
         state['board']['spaceship_tiles'] = {order[0]: at}
         score = tp.place_ship_score(state, actor, coord)
         self.assertEqual(score[0], 2)
-        self.assertEqual(tp.place_rules_key(state, actor, coord)[3], tp.expansion_room(state, actor, coord) + 2)
+        self.assertEqual(tp.place_rules_key(state, actor, coord)[4], tp.expansion_room(state, actor, coord) + 2)
 
 
 class BoosterTierTests(unittest.TestCase):
