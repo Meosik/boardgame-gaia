@@ -138,8 +138,9 @@ def _swap_to(scores, mine, top, why):
     return lifted
 
 
-def order_group(scores, members, tile, lead, avoid, player):
-    """One group of variants: lift the first lead tile present, else move off an avoided top to a B+ tile."""
+def order_group(scores, members, tile, lead, avoid, player, held=()):
+    """One group of variants: lift the first lead tile present, else move off an avoided top to a B+ tile that is
+    not held back (`held`: the immediate-VP tiles before round 5 — never lifted as a replacement either, debate 1/1)."""
     top = _best(scores, members)
     for t in lead:
         wanted = [i for i in members if tile[i] == t]
@@ -149,7 +150,7 @@ def order_group(scores, members, tile, lead, avoid, player):
             pick = _best(scores, wanted)
             return _swap_to(scores, pick, top, f'advanced_lead: advanced tile {t}')
     if tile[top] in avoid:
-        allowed = [i for i in members if tile[i] not in avoid and b_plus(tile[i], player)]
+        allowed = [i for i in members if tile[i] not in avoid and tile[i] not in held and b_plus(tile[i], player)]
         if allowed:
             pick = _best(scores, allowed)
             return _swap_to(scores, pick, top, f'advanced_lead: advanced tile {tile[pick]}, not {tile[top]}')
@@ -167,6 +168,7 @@ def scores_adjust(env, snapshot, scores):
         return scores
     player = state['players'][actor]
     lead, avoid = orders(state, actor, player)
+    held = IMMEDIATE if (state.get('round') or 0) < IMMEDIATE_FROM_ROUND else frozenset()
     if not lead and not avoid:
         return scores
     cands = snapshot['candidates']
@@ -185,7 +187,7 @@ def scores_adjust(env, snapshot, scores):
     for members in groups.values():
         if len({tiles[i] for i in members}) < 2:
             continue
-        changed = order_group(changed, members, tiles, lead, avoid, player)
+        changed = order_group(changed, members, tiles, lead, avoid, player, held)
     if changed is not scores:
         tp.switch_hit(NAME, snapshot)
     return changed

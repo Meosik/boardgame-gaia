@@ -89,6 +89,15 @@ class AdvancedLeadTest(unittest.TestCase):
         s = snap(player('Terrans', levels={'science': 3}), ['ArtificialIntelligence', 'Economy'], rnd=5, board=board)
         self.assertEqual(top(al.scores_adjust(None, s, flat(3, top=0))), 1)
 
+    def test_avoid_replacement_respects_round_5(self):
+        # Terrans avoid 7 (and 11); round 3, 7 on top, only other tile 10 (immediate) -> unchanged; round 5 -> 10
+        board = [7, 10, 9, 12, 16, 1]
+        me = player('Terrans', levels={'science': 3})
+        s = snap(me, ['Terraforming', 'Navigation'], rnd=3, board=board)
+        self.assertEqual(top(al.scores_adjust(None, s, flat(3, top=0))), 0)
+        s = snap(me, ['Terraforming', 'Navigation'], rnd=5, board=board)
+        self.assertEqual(top(al.scores_adjust(None, s, flat(3, top=0))), 1)
+
     def test_ambas_22_only_on_navigation(self):
         me = player('Ambas')
         lead, _ = al.orders(snap(me, [])['state'], 0, me)
