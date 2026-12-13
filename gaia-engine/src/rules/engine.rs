@@ -5472,6 +5472,9 @@ fn apply_power_action(
         .map(|player| power_action_token_cost(player, power_action_cost(id)))
         .unwrap_or_else(|| power_action_cost(id));
     state.used_power_actions.push(id);
+    if let Some(player) = state.player_mut(player_id) {
+        player.power_actions_this_round = player.power_actions_this_round.saturating_add(1);
+    }
     let free_steps = free_terraform_steps_for_power_action(id);
     if free_steps > 0 {
         let Some(coord) = coord else {
@@ -9554,6 +9557,7 @@ fn finish_round_transition(state: &mut GameState, round: u8) {
     state.current_player = 0;
     for player in &mut state.players {
         player.passed = false;
+        player.power_actions_this_round = 0;
         player.academy_qic_action_used_this_round = false;
         player.gleens_special_action_used_this_round = false;
         player.space_giants_special_action_used_this_round = false;

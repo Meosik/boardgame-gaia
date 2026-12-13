@@ -279,6 +279,27 @@ fn advance_to_next_round_reopens_action_phase_and_increments_round() {
 }
 
 #[test]
+fn power_actions_this_round_counts_per_player_and_resets_at_the_next_round() {
+    let mut state = GameStateBuilder::new()
+        .with_player_fn(0, |p| p.resources.power.bowl3 = 10)
+        .with_player_fn(1, |p| p.resources.power.bowl3 = 10)
+        .with_phase(GamePhase::ActionPhase { active_player: 0 })
+        .build();
+    assert_eq!(state.players[0].power_actions_this_round, 0);
+    RuleEngine::apply_action(&mut state, 0, GameAction::PowerAction { id: 1, coord: None })
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(state.players[0].power_actions_this_round, 1);
+    assert_eq!(state.players[1].power_actions_this_round, 0);
+
+    state.players[0].passed = true;
+    state.players[1].passed = true;
+    state.phase = GamePhase::RoundScoring { round: 1 };
+    RuleEngine::advance_to_next_round(&mut state).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(state.players[0].power_actions_this_round, 0);
+    assert_eq!(state.players[1].power_actions_this_round, 0);
+}
+
+#[test]
 fn next_round_turn_order_matches_the_order_players_passed() {
     let mut state = GameStateBuilder::new()
         .with_player_fn(0, |player| player.booster = Some(Booster(8)))

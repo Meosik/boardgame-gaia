@@ -726,6 +726,7 @@ impl MapEngine {
                 gaiaformers_deployed: 0,
                 gaiaformers_in_gaia_area: 0,
                 itars_ability_uses: 0,
+                power_actions_this_round: 0,
                 tech_tiles: Vec::new(),
                 advanced_tech_tiles: Vec::new(),
                 covered_tech_tiles: Vec::new(),

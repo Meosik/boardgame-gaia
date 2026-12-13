@@ -210,8 +210,14 @@ class IvitsRulesTest(unittest.TestCase):
         out = ir.burn_scores(snap(actions, rnd=1), scores)
         self.assertEqual([blocked(s) for s in out], [True, False, False])
         self.assertEqual(tp.SWITCH_HITS[-1][0], 'ivits_rules')
-        again = ir.burn_scores(snap(actions, rnd=1, used=[3]), scores)      # no per-player record: still banned
+        again = ir.burn_scores(snap(actions, rnd=1, used=[3]), scores)      # key missing (old engine): still banned
         self.assertEqual([blocked(s) for s in again], [True, False, False])
+        zero = snap(actions, rnd=1)
+        zero['state']['players'][0]['power_actions_this_round'] = 0
+        self.assertEqual([blocked(s) for s in ir.burn_scores(zero, scores)], [True, False, False])
+        taken = snap(actions, rnd=1)
+        taken['state']['players'][0]['power_actions_this_round'] = 1
+        self.assertIs(ir.burn_scores(taken, scores), scores)
         self.assertIs(ir.burn_scores(snap(actions, rnd=2), scores), scores)
         setup = snap(actions, rnd=1)
         setup['state']['phase'] = {'SetupPlacement': {}}

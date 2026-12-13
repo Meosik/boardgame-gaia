@@ -22,8 +22,8 @@ Not coded: A-4 R5-5..R5-8 the advanced tile preference order (owner 12-13: not c
 for Ivits); A-2 (ㄹ) the track under a wanted advanced tile (it hangs on A-4); A-5 "another track's top tile with the lab
 and academy builds" (no tile named); R5-3 first federation in rounds 1-2 (the search's).
 
-Bot's readings: "첫 파워 행동" = no per-player power action record exists (used_power_actions is a global list of
-action ids, no player index; no history in the state), so the burn ban holds for all of round 1; "2R 끝 또는 3R 첫 행동" =
+Bot's readings: "첫 파워 행동" = the player's power_actions_this_round (engine count per player per round) is 0; a
+state without the key (old engine build) keeps the burn ban for all of round 1; "2R 끝 또는 3R 첫 행동" =
 round 2 once every rival has passed, or round 3 on; "중반" of A-2 (ㄷ) = round 3, one Gaia step (the plan cap stays 1);
 the AI steps are order only (the first unmet of the three); "1R 첫 타일" = round 1 with no tech tile of ours yet;
 "두 번째 아카데미" = an academy upgrade while an academy stands; D-4 the Gaia cap lifts with no other seat among
@@ -39,7 +39,7 @@ NAVIGATION_CAP = 0                                              # D-1
 TILE_PREFS = {'prefer': (4, 3, 10, 2, 5, 9), 'avoid': ()}       # D-2
 GOOD_TILES = (4, 3, 2, 5, 10, 6, 9)                             # D-2
 GAIA_RIVAL_FREE_PLANETS = 3                                     # D-4
-GAIA_PLAN_FROM_ROUND = 3                                        # A-2 (ㄷ)
+GAIA_PLAN_FROM_ROUND = 3                                      # A-2 (ㄷ)
 SCIENCE_TOP = 5                                                 # A-2
 TRACKS_SCIENCE = ('science', 'economy', 'ai')                   # A-2 (ㄱ)
 TRACKS_TOP = ('terraforming', 'economy', 'ai')                  # A-2 (ㄴ)
@@ -161,6 +161,9 @@ def burn_scores(snapshot, scores):
     tp = _tp()
     state = snapshot['state']
     if not _acting(state) or (state.get('round') or 0) != 1:
+        return scores
+    me = state['players'][snapshot['player']] if snapshot.get('player') is not None else {}
+    if me.get('power_actions_this_round', 0) != 0:      # the key missing (old engine build): banned all of round 1
         return scores
     act = [c['action'] for c in snapshot['candidates']]
     out = {i for i in _live(scores) if tp._free_kind(act[i], 'BurnPower')}

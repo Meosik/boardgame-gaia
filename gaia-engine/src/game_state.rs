@@ -542,6 +542,10 @@ pub struct PlayerState {
     /// Always serialized (also 0) so the teacher can tell a new engine's 0 from an old build without the field.
     #[serde(default)]
     pub itars_ability_uses: u8,
+    /// Power actions (the 6 shared slots) this player took in the current round; reset at each new round.
+    /// Always serialized (also 0) so the teacher can tell a new engine's 0 from an old build without the field.
+    #[serde(default)]
+    pub power_actions_this_round: u8,
     pub tech_tiles: Vec<TechTile>,
     /// Advanced Tech tiles owned (rulebook p.15: taking one removes it permanently from its
     /// research track's level-4/5 slot in `ResearchBoard.advanced_tech_tiles`).
