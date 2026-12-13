@@ -1,4 +1,5 @@
 """symmetric_pass: exact against native passes, and only unpassed action-phase states change."""
+import copy
 import json
 import os
 import time
@@ -3572,6 +3573,25 @@ class PlaceRulesTests(unittest.TestCase):
 
     def test_switch_is_registered(self):
         self.assertIn('place_rules', tp.SWITCHES)
+
+    def test_ship_score_adds_to_expansion_room(self):
+        from strategy_teacher import distance
+        snapshot = self.snapshots[0]
+        state, actor = copy.deepcopy(snapshot['state']), snapshot['player']
+        places = [c['action']['coord'] for c in snapshot['candidates'] if c['action']['type'] == 'PlaceStartingStructure']
+        coord = places[0]
+        state['board']['spaceship_tiles'] = {}
+        key = tp.place_rules_key(state, actor, coord)
+        self.assertEqual(key[4], (0, 0, 0))
+        self.assertEqual(key[3], tp.expansion_room(state, actor, coord))
+        order = tp._ship_fit(state, state['players'][actor])
+        self.assertTrue(order)
+        base = tp._base_reach(state['players'][actor])
+        at = next(c for c in state['board']['hexes'] if distance(coord, c) <= base)
+        state['board']['spaceship_tiles'] = {order[0]: at}
+        score = tp.place_ship_score(state, actor, coord)
+        self.assertEqual(score[0], 2)
+        self.assertEqual(tp.place_rules_key(state, actor, coord)[3], tp.expansion_room(state, actor, coord) + 2)
 
 
 class BoosterTierTests(unittest.TestCase):

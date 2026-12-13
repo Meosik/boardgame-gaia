@@ -7248,8 +7248,9 @@ def install_booster_tier_choose():
 #     an allowed far start (far_start_allowed); once one of ours is near, it no longer counts (P3, start_spread E377), Lantids
 #     excepted (B16-S09 · PG03-S44).
 #   3 faction preference (section 3 of the table; bot's countable reading of each claim, see PLACE_PREFS).
-#   4 expansion room: cheap planets within base reach + the best single QIC landing (P2, expansion_room).
-#   5 ship: the fitting Lost Fleet ship within SHIP_SETUP_RANGE (P7, ship_setup order).
+#   4 expansion room + ship score: cheap planets within base reach + the best single QIC landing (P2, expansion_room), plus
+#     the ship score (2 direct in base reach, 1 with one QIC, 1 via a cheap planet within base reach of the ship; owner 2026-12-13).
+#   5 ship tie-break: score, fitting ship, closer (place_ship_score).
 # Ties: lower candidate index.
 PLACE_BESCODS_GOAL = 6          # PG13-S13: 6 gray is the goal (below 4 fails, 5 good)
 PLACE_GRAY = frozenset({'Firaks', 'Bescods'})
@@ -7295,6 +7296,42 @@ def place_pref(state, actor, coord, home):
     return 0
 
 
+def place_ship_score(state, actor, coord):
+    """(score, fit rank, -distance) of the best ship for a start place (owner 2026-12-13): score 2 when the start mine reaches
+    the ship within base reach, 1 with one QIC (LF04 L4-4), 1 when a cheap planet within base reach of the ship can be taken
+    in round 1 (base reach, or one QIC) and entered in round 2; (0, 0, 0) with no fitting ship."""
+    from faction_teachers.profiles import profiles
+    from strategy_teacher import distance
+    player = state['players'][actor]
+    ships = state['board'].get('spaceship_tiles') or {}
+    if not ships:
+        return (0, 0, 0)
+    order = _ship_fit(state, player)
+    base = _base_reach(player)
+    has_qic = (player.get('resources') or {}).get('qic', 0) >= 1
+    profile = profiles().get(player['faction'])
+    cheap = []
+    if profile:
+        for c, cell in state['board']['hexes'].items():
+            if c != coord and _free_planet(cell) and _cheap_planet(profile.home, cell['planet']['planet_type']):
+                d = distance(coord, c)
+                if d <= base or (has_qic and d <= base + QIC_RANGE):
+                    cheap.append(c)
+    best = (0, 0, 0)
+    for ship, at in ships.items():
+        if ship not in order:
+            continue
+        d = distance(coord, at)
+        if d <= base:
+            score = 2
+        elif has_qic and d <= base + QIC_RANGE:
+            score = 1
+        else:
+            score = int(any(distance(c, at) <= base for c in cheap))
+        best = max(best, (score, len(order)-order.index(ship), -d))
+    return best
+
+
 def place_rules_key(state, actor, coord):
     from faction_teachers.profiles import profiles
     from strategy_teacher import distance
@@ -7319,14 +7356,8 @@ def place_rules_key(state, actor, coord):
     near = 0
     if player['faction'] in START_SPREAD_EXCEPT or not any(near_now(h) for h in mine):
         near = int(near_now(coord) or far_start_allowed(state, actor, coord))
-    ships = state['board'].get('spaceship_tiles') or {}
-    ship = 0
-    if ships:
-        order = _ship_fit(state, player)
-        fits = [(len(order)-order.index(s), SHIP_SETUP_RANGE-distance(coord, at)) for s, at in ships.items()
-                if s in order and distance(coord, at) <= SHIP_SETUP_RANGE]
-        ship = max(fits, default=(0, 0))
-    return (required, near, place_pref(state, actor, coord, home), expansion_room(state, actor, coord), ship)
+    ship = place_ship_score(state, actor, coord)
+    return (required, near, place_pref(state, actor, coord, home), expansion_room(state, actor, coord) + ship[0], ship)
 
 
 def place_rules_pick(snapshot):
