@@ -1369,6 +1369,9 @@ def guide_opening_labels(faction, snapshot=None):
 
 
 def _guide_opening_labels(faction, snapshot=None):
+    if snapshot is not None and faction == 'Itars' and _guide.get('itars_rules'):  # R3-4a/R10-6/R10-7 one pair (E668)
+        import itars_rules
+        return itars_rules.openings(snapshot)
     if snapshot is not None and _part({'faction': faction}, 'opening_res'):
         if faction == 'Darkanians':
             return DARKANIAN_OPENINGS[darkanian_terraforming(snapshot) >= DARKANIAN_TERRA_RICH]
@@ -1425,6 +1428,10 @@ def install_uiqoo_openings():
         proposed = original(snapshot, remembered)
         if not proposed:
             proposed = lost_fleet_opening_goals(snapshot, remembered)
+        if _guide.get('itars_rules') and snapshot.get('player') is not None \
+                and snapshot['state']['players'][snapshot['player']]['faction'] == 'Itars':   # R3-4a (E668)
+            import itars_rules
+            proposed = itars_rules.filter_goals(snapshot, proposed)
         return uiqoo_opening_order(snapshot, proposed, remembered)
     goals.__wrapped__ = original
     planning.goals = goals
@@ -3229,6 +3236,9 @@ def _faction_tracks(player):
     if _guide.get('ambas_rules') and player['faction'] == 'Ambas':                   # R4-1/R4-2/R4-3 (E667)
         import ambas_rules
         return ambas_rules.guide_tracks(player)
+    if _guide.get('itars_rules') and player['faction'] == 'Itars':                   # R4-1 by plan (E668)
+        import itars_rules
+        return itars_rules.guide_tracks(player)
     if _part(player, 'mj01') and player['faction'] in MJ_FACTION_TRACKS:
         return MJ_FACTION_TRACKS[player['faction']]
     return FACTION_TRACKS.get(player['faction'], ())
@@ -3241,6 +3251,9 @@ def _track_caps(player, table=True, state=None):
     if state is not None and _guide.get('ambas_rules') and player['faction'] == 'Ambas':   # R4-4/R10-3 (E667)
         import ambas_rules
         caps['gaia'] = ambas_rules.gaia_cap(state, player)
+    if state is not None and _guide.get('itars_rules') and player['faction'] == 'Itars':   # R4-8b (E668)
+        import itars_rules
+        caps = itars_rules.gaia_cap(state, player, caps)
     return caps
 
 
@@ -3378,6 +3391,12 @@ def track_step_targets(state, actor):
     if _guide.get('ambas_rules') and player['faction'] == 'Ambas':         # R3-1 Navigation 2 in round 1 (E667)
         import ambas_rules
         return [TRACK_NAMES[t] for t in ambas_rules.track_steps(state, player)]
+    if _guide.get('itars_rules') and player['faction'] == 'Itars':         # R4-7/R4-8 Gaia 1 on the academy plan (E668)
+        import itars_rules
+        steps = itars_rules.opening_steps(player)
+        if steps is not None:
+            levels = player.get('research_tracks') or {}
+            return [TRACK_NAMES[t] for start, t, level in steps if start <= state['round'] and levels.get(t, 0) < level]
     if _guide.get('hadschhallas_rules') and player['faction'] == 'HadschHallas':   # R4-3 Gaia 2 first (E660)
         import hadschhallas_rules
         gaia = hadschhallas_rules.track_targets(state, actor)
@@ -4094,6 +4113,9 @@ def _itars_gaia_tile(state, player):
 def itars_ability_order(state, player):
     """Tile groups (frozensets, best first) for the institute's Gaia-phase tile. state['round'] is still the round that
     ended (engine finish_round_transition), the tile belongs to the next one."""
+    if _guide.get('itars_rules') and player['faction'] == 'Itars':      # R3-7/R4-8a/R5-9/R6-4 (E668)
+        import itars_rules
+        return itars_rules.ability_order(state, player)
     late = [frozenset({t}) for t in ((6, 8, 4, 10, 7) if _itars_gaia_tile(state, player) else (6, 4, 10, 7))]
     if state['round']+1 > ITARS_INCOME_ROUNDS:
         return late
@@ -7414,6 +7436,11 @@ def prune_tracks(player, state=None, actor=None):
     if ambas:                                                                         # R4-1/R4-2/R4-3 (E667)
         import ambas_rules
         tracks = ambas_rules.guide_tracks(player)
+    if _guide.get('itars_rules') and player['faction'] == 'Itars':                   # R4-1 / R4-8b (E668)
+        import itars_rules
+        tracks = itars_rules.guide_tracks(player)
+        if state is not None:
+            caps = itars_rules.gaia_cap(state, player, caps)
     attack = [t for t in tracks
               if levels.get(t, 0) < caps.get(t, 5)][:2]
     if levels.get('navigation', 0) < 2:
@@ -7923,6 +7950,10 @@ def _bad_advanced(state, player, action):
     if tile == 9 and _guide.get('baltaks_rules') and player['faction'] == 'BalTaks':   # Q-cutbad-1 (E666)
         import baltaks_rules
         if baltaks_rules.release_gaia_tile(state, player):
+            return False
+    if tile == 9 and _guide.get('itars_rules') and player['faction'] == 'Itars':       # Q-cutbad-1 (E668)
+        import itars_rules
+        if itars_rules.release_gaia_tile(state, player):
             return False
     return tile in BAD_ADVANCED
 
@@ -10283,6 +10314,8 @@ SWITCHES = {
                       'what': 'BalTaks rules table (rules/baltaks-code-plan-20261213.md): guide tracks gaia/ai/terraforming, prune tiles 5/4/3/6/7/12 (Gaia mine tile by plan or round tiles), cut_bad keeps 2 VP per Gaia planet with no Gaia rival, either academy kind in the round-1 coach (knowledge with the 4-credit tile), knowledge + credit tile at the academy, pass boosters big-building into round 6 and 2 tokens with 3 formers, no former on an Asteroid through round 6; advanced tile order not coded'},
     'ambas_rules': {'flag': 'ambas_rules', 'status': 'trial', 'entry': 'E667', 'hits': True,
                     'what': 'Ambas rules table (rules/ambas-code-plan-20261213.md): guide tracks navigation/terraforming/science, trading-station opening 1TS+6M, Gaia cap 3 with no cheap planet in reach or Gaia round scoring, Navigation 2 in round 1 on every plan, standard tile order and prune (4 credits at the first lab/academy), institute due round 3 with the power-4 tile else 4, power-4 tile not covered, last trading station kept in rounds 2-5, power actions 7 credits/2 knowledge, knowledge academy only and none in round 6; advanced tile order not coded'},
+    'itars_rules': {'flag': 'itars_rules', 'status': 'trial', 'entry': 'E668', 'hits': True,
+                    'what': 'Itars rules table (rules/itars-code-plan-20261213.md): one opening pair by round tiles or a round-1 Gaia formation, guide tracks by plan (institute gaia/science, academy economy/science), Gaia 1 from round 2 on the academy plan, Gaia cap 1 with BalTaks, institute tile 8 first then charge-4/4 credits (BalTaks the only Gaia rival), round-1 academy tile 8, knowledge + credit tile late with the knowledge academy, no paid research below an untaken column tile, a 5th institute tile after finishing, burns keep the next formation + 2 tokens, cut_bad keeps 2 VP per Gaia planet; advanced tile order not coded'},
 }
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 
@@ -10336,6 +10369,9 @@ def teacher_current(seed, switches=(), **kwargs):
     if 'ambas_rules' in switches:
         import ambas_rules
         ambas_rules.install()
+    if 'itars_rules' in switches:
+        import itars_rules
+        itars_rules.install()
     return teacher
 
 
