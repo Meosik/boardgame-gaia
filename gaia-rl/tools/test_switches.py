@@ -30,7 +30,10 @@ def state(factory, **kwargs):
                           cwd=ROOT, timeout=300)
     if done.returncode:
         raise AssertionError(done.stderr[-2000:])
-    return json.loads(done.stdout.strip().splitlines()[-1])
+    result = json.loads(done.stdout.strip().splitlines()[-1])
+    for name in ('ts_cheap', 'nav_first'):      # owner_bans (E688) are always on in teacher_current, not in the old factories
+        result['guide'].pop(name, None)
+    return result
 
 
 class SwitchTest(unittest.TestCase):

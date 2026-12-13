@@ -1,0 +1,92 @@
+"""Owner hard bans, always on in teacher_current (not a switch). Owner order 2026-12-13 ("다시는 그런일 없게"), E688.
+
+1. ts_cheap: no trading station upgrade that pays 6 credits (no opponent structure within distance 2, so the
+   cheap 3-credit price is not available). Lab 183 scan: 44 of 179 trading stations paid 6 credits, 26 of them
+   with a 3-credit one legal (lab/scratch_183b_scan.py).
+2. nav_first: no move that pays QIC for range while one Navigation research step (4 knowledge, legal now)
+   would reduce that QIC. Lab 183 scan: with knowledge >= 4 and a range-adding Navigation step, 27 of 155 QIC moves.
+
+Both are hard bans through teacher_patches._block_out, which never empties the menu."""
+RANGE_TYPES = ('Build', 'RoundBoosterTerraformBuild', 'GaiaFormation', 'EclipseAsteroidMine')
+NAV_COST = 4
+NAV_MAX = 5
+
+
+def _tp():
+    import teacher_patches
+    return teacher_patches
+
+
+def _acting(snapshot):
+    """(state, actor) when an action-phase decision of a player is open, else None."""
+    actor = snapshot.get('player')
+    state = snapshot.get('state') or {}
+    if actor is None or 'ActionPhase' not in str(state.get('phase')):
+        return None
+    return state, actor
+
+
+def ts_cheap_scores(env, snapshot, scores):
+    found = _acting(snapshot)
+    if not found:
+        return scores
+    from economy.teacher import neighbors
+    from strategy_teacher import kind
+    state, actor = found
+    player = state['players'][actor]
+    out = set()
+    for i, candidate in enumerate(snapshot['candidates']):
+        action = candidate['action']
+        if action.get('type') == 'Upgrade' and kind(action.get('to')) == 'TradingStation' \
+                and not neighbors(state, player, action['coord']):
+            out.add(i)
+    if not out:
+        return scores
+    tp = _tp()
+    result = tp._block_out(scores, out, 'owner 2026-12-13: no 6-credit trading station (no neighbour within 2)')
+    if result is not scores:
+        tp.switch_hit('ts_cheap', snapshot)
+    return result
+
+
+def nav_first_scores(env, snapshot, scores):
+    found = _acting(snapshot)
+    if not found:
+        return scores
+    from current_actions.conservation import blocked
+    from economy.teacher import range_qic
+    state, actor = found
+    player = state['players'][actor]
+    level = player['research_tracks']['navigation']
+    if player['resources']['knowledge'] < NAV_COST or level >= NAV_MAX:
+        return scores
+    actions = [c['action'] for c in snapshot['candidates']]
+    if not any(a.get('type') == 'ResearchAdvance' and a.get('track') == 'Navigation' and not blocked(scores[j])
+               for j, a in enumerate(actions)):
+        return scores
+    plus = dict(player, research_tracks=dict(player['research_tracks'], navigation=level + 1))
+    out = set()
+    for i, action in enumerate(actions):
+        coord = action.get('coord')
+        if not coord or not (action.get('type') in RANGE_TYPES or action.get('type') == 'PowerAction'):
+            continue
+        try:
+            if range_qic(state, player, coord) > range_qic(state, plus, coord):
+                out.add(i)
+        except Exception:
+            continue
+    if not out:
+        return scores
+    tp = _tp()
+    result = tp._block_out(scores, out, 'owner 2026-12-13: Navigation first, not QIC for range (knowledge >= 4)')
+    if result is not scores:
+        tp.switch_hit('nav_first', snapshot)
+    return result
+
+
+def install():
+    tp = _tp()
+    tp._guide['ts_cheap'] = True
+    tp._guide['nav_first'] = True
+    tp._wrap_rank('_ts_cheap', ts_cheap_scores)
+    tp._wrap_rank('_nav_first', nav_first_scores)

@@ -10724,6 +10724,9 @@ def teacher_current(seed, switches=(), **kwargs):
     if 'advanced_lead' in switches:
         import advanced_lead
         advanced_lead.install()
+    # owner 2026-12-13 (E688): always on, not a switch
+    import owner_bans
+    owner_bans.install()
     return teacher
 
 

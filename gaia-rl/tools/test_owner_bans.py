@@ -1,0 +1,101 @@
+"""owner_bans: no 6-credit trading station, Navigation first instead of QIC range (owner 2026-12-13, E688)."""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import owner_bans
+from current_actions.conservation import BLOCKED, PREFIX, blocked
+
+
+def hexes(*mine, theirs=()):
+    cells = {f'{q},0': {'planet': None, 'structures': []} for q in range(-1, 5)}
+    for coord in mine:
+        cells[coord]['structures'].append({'owner': 0, 'hex': coord})
+    for coord in theirs:
+        cells[coord]['structures'].append({'owner': 1, 'hex': coord})
+    return cells
+
+
+def snap(actions, cells, knowledge=4, navigation=1):
+    me = {'player_id': 0, 'faction': 'Xenos', 'tech_tiles': [], 'covered_tech_tiles': [],
+          'research_tracks': {'navigation': navigation}, 'resources': {'knowledge': knowledge}}
+    other = {'player_id': 1, 'faction': 'Terrans', 'tech_tiles': [], 'covered_tech_tiles': [],
+             'research_tracks': {'navigation': 0}, 'resources': {'knowledge': 0}}
+    return {'player': 0, 'steps': 1,
+            'state': {'phase': 'ActionPhase', 'players': [me, other], 'board': {'hexes': cells}},
+            'candidates': [{'action': a} for a in actions]}
+
+
+def ts(coord):
+    return {'type': 'Upgrade', 'to': 'TradingStation', 'coord': coord}
+
+
+NAV = {'type': 'ResearchAdvance', 'track': 'Navigation'}
+PASS = {'type': 'Pass'}
+
+
+def live(scores):
+    return [not blocked(s) for s in scores]
+
+
+class TradingStationTests(unittest.TestCase):
+    def test_six_credit_blocked_three_credit_kept(self):
+        # 0,0 has no opponent within 2; 3,0 has one at 4,0 (distance 1)
+        cells = hexes('0,0', '3,0', theirs=('4,0',))
+        s = snap([ts('0,0'), ts('3,0'), PASS], cells)
+        scores = [(1.0, 'a'), (1.0, 'b'), (0.5, 'c')]
+        out = owner_bans.ts_cheap_scores(None, s, scores)
+        self.assertEqual(live(out), [False, True, True])
+        self.assertTrue(out[0][1].startswith(PREFIX))
+
+    def test_distance_two_neighbour_counts(self):
+        cells = hexes('0,0', theirs=('2,0',))
+        s = snap([ts('0,0'), PASS], cells)
+        scores = [(1.0, 'a'), (0.5, 'b')]
+        self.assertIs(owner_bans.ts_cheap_scores(None, s, scores), scores)
+
+    def test_menu_never_emptied(self):
+        cells = hexes('0,0')
+        s = snap([ts('0,0')], cells)
+        scores = [(1.0, 'a')]
+        self.assertIs(owner_bans.ts_cheap_scores(None, s, scores), scores)
+
+    def test_not_in_action_phase(self):
+        cells = hexes('0,0')
+        s = snap([ts('0,0'), PASS], cells)
+        s['state']['phase'] = 'IncomePhase'
+        scores = [(1.0, 'a'), (0.5, 'b')]
+        self.assertIs(owner_bans.ts_cheap_scores(None, s, scores), scores)
+
+
+class NavFirstTests(unittest.TestCase):
+    BUILD = {'type': 'Build', 'coord': '2,0'}
+
+    def run_nav(self, **kw):
+        cells = hexes('0,0')
+        actions = [self.BUILD, NAV, PASS]
+        scores = kw.pop('scores', [(1.0, 'a'), (0.8, 'b'), (0.1, 'c')])
+        return owner_bans.nav_first_scores(None, snap(actions, cells, **kw), scores), scores
+
+    def test_build_banned_with_knowledge_4(self):
+        out, _ = self.run_nav(knowledge=4, navigation=1)
+        self.assertEqual(live(out), [False, True, True])
+
+    def test_not_banned_with_knowledge_3(self):
+        out, scores = self.run_nav(knowledge=3, navigation=1)
+        self.assertIs(out, scores)
+
+    def test_not_banned_when_navigation_blocked(self):
+        scores = [(1.0, 'a'), (BLOCKED, PREFIX + 'x'), (0.1, 'c')]
+        out, _ = self.run_nav(knowledge=4, navigation=1, scores=scores)
+        self.assertIs(out, scores)
+
+    def test_not_banned_at_navigation_0(self):
+        out, scores = self.run_nav(knowledge=4, navigation=0)
+        self.assertIs(out, scores)
+
+
+if __name__ == '__main__':
+    unittest.main()
