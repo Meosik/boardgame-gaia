@@ -1311,6 +1311,9 @@ def opening_need_missing(snapshot, label):
     state, actor = snapshot['state'], snapshot['player']
     player = state['players'][actor]
     needs = OPENING_NEEDS.get(player['faction'], {}).get(label, {})
+    if _guide.get('firaks_rules') and player['faction'] == 'Firaks':             # R2-1 boosters of the council opening (E675)
+        import firaks_rules
+        needs = firaks_rules.needs(label, needs)
     missing = []
     if needs.get('boosters'):
         held = player.get('booster')
@@ -1355,6 +1358,10 @@ def opening_needs_boosters(snapshot):
     labels = guide_opening_labels(faction, snapshot)
     if faction not in OPENING_NEEDS_KEEP_ORDER:
         labels = labels[:1]
+    if _guide.get('firaks_rules') and faction == 'Firaks':                       # R2-1 boosters of the council opening (E675)
+        import firaks_rules
+        return frozenset().union(*(firaks_rules.needs(label, OPENING_NEEDS.get(faction, {}).get(label, {})).get('boosters', ())
+                                   for label in labels))
     return frozenset().union(*(OPENING_NEEDS.get(faction, {}).get(label, {}).get('boosters', ()) for label in labels))
 
 
@@ -1381,6 +1388,9 @@ def _guide_opening_labels(faction, snapshot=None):
     if snapshot is not None and faction == 'Ivits' and _guide.get('ivits_rules'):   # R3-3 no opening without a mine (E674)
         import ivits_rules
         return ivits_rules.openings(snapshot)
+    if snapshot is not None and faction == 'Firaks' and _guide.get('firaks_rules'):   # R3-7 order by the round tiles (E675)
+        import firaks_rules
+        return firaks_rules.openings(snapshot)
     if snapshot is not None and _part({'faction': faction}, 'opening_res'):
         if faction == 'Darkanians':
             return DARKANIAN_OPENINGS[darkanian_terraforming(snapshot) >= DARKANIAN_TERRA_RICH]
@@ -3296,6 +3306,9 @@ def _track_caps(player, table=True, state=None):
     if _guide.get('ivits_rules') and player['faction'] == 'Ivits':                 # R4-1/R4-3 Navigation 0, R8-4 Gaia (E674)
         import ivits_rules
         caps = ivits_rules.track_caps(state, player, caps)
+    if _guide.get('firaks_rules') and player['faction'] == 'Firaks':               # R4-3/R6-1a no Economy cap (E675)
+        import firaks_rules
+        caps = firaks_rules.track_caps(caps)
     return caps
 
 
@@ -3357,6 +3370,9 @@ def range_tile_scores(env, snapshot, scores):
 
 def _track_steps_table(player):
     """TRACK_STEPS for the faction, or its mj01 replacement."""
+    if _guide.get('firaks_rules') and player['faction'] == 'Firaks':               # R4-3/R6-1a Economy 4, R4-7 Gaia (E675)
+        import firaks_rules
+        return firaks_rules.track_steps_table()
     if _part(player, 'mj01') and player['faction'] in MJ_TRACK_STEPS:
         return MJ_TRACK_STEPS[player['faction']]
     return TRACK_STEPS.get(player['faction'], ())
@@ -4242,10 +4258,14 @@ def tile_prefs_scores(env, snapshot, scores):
     if prefs and _guide.get('ivits_rules') and player['faction'] == 'Ivits':        # R2-4/R2-5/R5-10 (E674)
         import ivits_rules
         prefs = ivits_rules.TILE_PREFS
+    firaks = _guide.get('firaks_rules') and player['faction'] == 'Firaks'
+    if firaks:                                                                       # R5-1 tiles 2, 5, 10, 3 avoided (E675)
+        import firaks_rules
+        prefs = firaks_rules.TILE_PREFS
     if 'ActionPhase' not in phase and not ('GaiaDecisionPending' in phase and prefs is not None
                                            and prefs.get('only') == 'ability'):
         return scores
-    if prefs is None or not (terrans or _part(player, 'tile_prefs')):
+    if prefs is None or not (terrans or firaks or _part(player, 'tile_prefs')):
         return scores
     prefer, avoid = prefs['prefer'], prefs['avoid']
     if prefs.get('late_from') and state['round'] >= prefs['late_from']:
@@ -5289,6 +5309,9 @@ def _plan_tracks(state, actor):
     if _guide.get('ivits_rules') and faction == 'Ivits':                              # R4-5/R8-3/R8-7 (E674)
         import ivits_rules
         tracks = list(ivits_rules.guide_tracks(player, state))
+    if _guide.get('firaks_rules') and faction == 'Firaks':                            # R4-5 AI from round 4 (E675)
+        import firaks_rules
+        tracks = list(firaks_rules.guide_tracks(player, state))
     if faction == 'Taklons' and _part(player, 'mj01') and TFMARS_SHIP in (player.get('explored_ships') or ()):
         tracks.append('gaia')      # user 10-24: T F Mars forms at once, no tokens locked — Gaia 1 for the former only
     if 'gaia' not in tracks and _asteroid_gaia(state, player):
@@ -7604,6 +7627,9 @@ def prune_tracks(player, state=None, actor=None):
         import ivits_rules
         tracks = ivits_rules.guide_tracks(player, state)
         caps = ivits_rules.track_caps(state, player, caps)
+    if _guide.get('firaks_rules') and player['faction'] == 'Firaks':                  # R4-5 AI from round 4 (E675)
+        import firaks_rules
+        tracks = firaks_rules.guide_tracks(player, state)
     attack =[t for t in tracks
               if levels.get(t, 0) < caps.get(t, 5)][:2]
     if levels.get('navigation', 0) < 2 and not ivits:                                 # Ivits: no Navigation (E674)
@@ -7678,6 +7704,9 @@ def _tile_class(state, player, tile):
     if _guide.get('ivits_rules') and player['faction'] == 'Ivits':          # R2-4/R2-5/R5-10 good tiles (E674)
         import ivits_rules
         good, avoid = ivits_rules.prune_tiles(good, avoid)
+    if _guide.get('firaks_rules') and player['faction'] == 'Firaks':        # R5-1 good tiles 2, 5, 10, 4, 6 (E675)
+        import firaks_rules
+        good, avoid = firaks_rules.prune_tiles(good, avoid)
     kinds =[_kind_of(s) for s in player['structures']]
     labs, rnd = kinds.count('ResearchLab'), state['round']
     slots = (state.get('research_board') or {}).get('tech_tile_slots') or ()
@@ -8154,6 +8183,10 @@ def _bad_advanced(state, player, action):
     if tile == 9 and _guide.get('itars_rules') and player['faction'] == 'Itars':       # Q-cutbad-1 (E668)
         import itars_rules
         if itars_rules.release_gaia_tile(state, player):
+            return False
+    if tile == 1 and _guide.get('firaks_rules') and player['faction'] == 'Firaks':     # Q-cutbad-1 (E675)
+        import firaks_rules
+        if firaks_rules.release_trading_tile(state, player):
             return False
     return tile in BAD_ADVANCED
 
@@ -10528,6 +10561,8 @@ SWITCHES = {
                       'what': 'Geodens rules table (rules/geodens-code-plan-20261213.md): openings academy + 2 mines, lab + trading station + 2 mines, institute + trading station + 2 mines, range +3 booster up and terraforming booster down, Terraforming 3 / Navigation 2 targets only from the institute (first with a planet-types final tile), knowledge-per-type tile late from round 6, mine pass booster first from round 2, no mine on a new planet type before the institute (from round 2), institute round 2 with a big-building tile in rounds 1-2, round 3 with one in round 3, else round 3 after an academy and round 2 after a lab; advanced tile order not coded'},
     'ivits_rules': {'flag': 'ivits_rules', 'status': 'trial', 'entry': 'E674', 'hits': True,
                     'what': 'Ivits rules table (rules/ivits-code-plan-20261213.md): openings with a mine only, Navigation cap 0 and no Navigation 2 added by the prune, guide tracks Science/Economy/AI until Science 5 then Terraforming/Economy/AI with Gaia in front from round 3 at Gaia 0, Gaia cap lifted with no Gaia rival and 3 free Transdim planets in reach, AI one step a round in rounds 2-4, standard tiles 4, 3, 10, 2, 5, 9 (all good for the prune) and the power-4 tile behind as the first tile and ahead with the second academy, no burn in round 1 (no per-player power action record), the academy with the federation 3 VP advanced tile first from the end of round 2; advanced tile order not coded'},
+    'firaks_rules': {'flag': 'firaks_rules', 'status': 'trial', 'entry': 'E675', 'hits': True,
+                     'what': 'Firaks rules table (rules/firaks-code-plan-20261213.md): council + trading station opening needs the credits + QIC or an ore income booster, round-1 opening order by the round tiles (lab + trading station + 2 mines first when round 2 scores big buildings and round 1 does not score trading station or big building upgrades), no Economy cap and Economy 4 / Navigation 2 round steps with Gaia 1 / 3 / 4 in rounds 3 / 4 / 5, AI behind the guide tracks from round 4 with Economy 4, standard tiles 2, 5, 10 preferred with 4 credits avoided and 2, 5, 10, 4, 6 good for the prune, no mine to trading station upgrade on the last trading station with institute and lab until the downgrade is used and the lab upgrade first with none left, 2 ore power action first in rounds 1-2 (no per-player power action record) and 2 knowledge power action for the 4th knowledge before a pass, advanced tile 1 released from cut_bad; advanced tile order not coded'},
 }
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 
@@ -10602,6 +10637,9 @@ def teacher_current(seed, switches=(), **kwargs):
     if 'ivits_rules' in switches:
         import ivits_rules
         ivits_rules.install()
+    if 'firaks_rules' in switches:
+        import firaks_rules
+        firaks_rules.install()
     return teacher
 
 
