@@ -3216,6 +3216,9 @@ def _faction_tracks(player):
     if _guide.get('nevlas_rules') and player['faction'] == 'Nevlas':                 # R4-5 (E664)
         import nevlas_rules
         return nevlas_rules.guide_tracks(player)
+    if _guide.get('baltaks_rules') and player['faction'] == 'BalTaks':               # R4-1/R4-2 (E666)
+        import baltaks_rules
+        return baltaks_rules.guide_tracks(player)
     if _part(player, 'mj01') and player['faction'] in MJ_FACTION_TRACKS:
         return MJ_FACTION_TRACKS[player['faction']]
     return FACTION_TRACKS.get(player['faction'], ())
@@ -3875,6 +3878,10 @@ ACADEMY_KINDS = ('Science', 'Qic')
 def academy_target(faction):
     """The fixed coach's target for `faction` now: the QIC academy with the part, else its TARGETS entry."""
     import bgg_openings.fixed as fixed
+    if _guide.get('baltaks_rules') and faction == 'BalTaks':                     # R6-2 (E666)
+        import baltaks_rules
+        if (kind := baltaks_rules.coach_kind(faction)) is not None:
+            return kind
     part = QIC_ACADEMY.get(faction)
     if part and part in _faction_parts(faction):
         return 'Qic'
@@ -3946,13 +3953,20 @@ def install_fixed_academy():
         faction = state['players'][actor]['faction']
         if not _part(state['players'][actor], 'fixed_academy'):
             return scores
+        both = False
+        if _guide.get('baltaks_rules') and faction == 'BalTaks':                 # R6-2 either academy kind (E666)
+            import baltaks_rules
+            both = baltaks_rules.set_coach_kind(state['players'][actor])[1]
         fixed.TARGETS[faction] = academy_target(faction)
         # Before the coach: it would otherwise leave only this conversion live, and a later ban cannot empty the menu.
         scores = _no_knowledge_to_credit(snapshot, scores)
         former = academy_former_index(snapshot, scores)
         if former is not None:
             return _block_out(scores, set(range(len(scores)))-{former}, 'former to QIC pays the academy ore (E491)')
+        before = scores
         scores, _ = fixed.enforce(env, snapshot, scores, self.memory)
+        if both:
+            scores = baltaks_rules.coach_both(snapshot, before, scores, fixed.TARGETS[faction])
         return scores
     for name, value in vars(inner_rank).items():
         if name.startswith('_') and isinstance(value, bool):
@@ -5214,7 +5228,11 @@ def _opened_colonies(state, player, track, level):
         former = level in FORMER_LEVELS or _formers_free(player)
         # mj01: the former also opens an Asteroid mine (Lost Fleet; _asteroid_gaia's reason for Gaia 1, debate 1/1).
         types = ('Transdim', 'Asteroid') if _part(player, 'mj01') else ('Transdim',)
-        if player['faction'] in GAIA_RIDERS and state['round'] <= GAIA_ASTEROID_HOLD_LAST_ROUND:
+        last = GAIA_ASTEROID_HOLD_LAST_ROUND
+        if _guide.get('baltaks_rules') and player['faction'] == 'BalTaks':           # R9-2 (E666)
+            import baltaks_rules
+            last = baltaks_rules.asteroid_hold_last(player)
+        if player['faction'] in GAIA_RIDERS and state['round'] <= last:
             types = ('Transdim',)       # gaia_asteroid_hold: a Gaia-track faction does not spend its former on an Asteroid
         opened = reach(after, types) if former else set()
     else:
@@ -7350,6 +7368,9 @@ def prune_tracks(player, state=None, actor=None):
     if _guide.get('nevlas_rules') and player['faction'] == 'Nevlas':                 # R4-5 (E664)
         import nevlas_rules
         tracks = nevlas_rules.guide_tracks(player)
+    if _guide.get('baltaks_rules') and player['faction'] == 'BalTaks':               # R4-1/R4-2 (E666)
+        import baltaks_rules
+        tracks = baltaks_rules.guide_tracks(player)
     attack = [t for t in tracks
               if levels.get(t, 0) < caps.get(t, 5)][:2]
     if levels.get('navigation', 0) < 2:
@@ -7397,6 +7418,10 @@ def _tile_class(state, player, tile):
     if _guide.get('gleens_rules') and player['faction'] == 'Gleens':          # R5-1/R5-6 (E662)
         import gleens_rules
         good = set(gleens_rules.prune_good(player)) | {13}
+    baltaks = _guide.get('baltaks_rules') and player['faction'] == 'BalTaks'
+    if baltaks:                                                               # R5-1/R5-3/R5-4/R5-5 (E666)
+        import baltaks_rules
+        good = set(baltaks_rules.prune_good(state, player)) | {13}
     avoid = set((row or {}).get('avoid', ()))
     kinds = [_kind_of(s) for s in player['structures']]
     labs, rnd = kinds.count('ResearchLab'), state['round']
@@ -7412,7 +7437,7 @@ def _tile_class(state, player, tile):
             avoid.discard(3)                     # four credits fine with a single lab
         if labs >= 2:
             good.add(2)
-    if tile == 12:                               # navigation +1: rounds 1-2 below navigation 2 (1.3)
+    if tile == 12 and not baltaks:               # navigation +1: rounds 1-2 below navigation 2 (1.3); BalTaks R5-5 always
         (good if rnd <= 2 and player['research_tracks'].get('navigation', 0) < 2 else avoid).add(12)
     if tile == 11 and kinds.count('Mine') >= 8:
         avoid.add(11)
@@ -7846,6 +7871,10 @@ def _bad_advanced(state, player, action):
         tile = board[TRACK_ORDER.index(track)]
     if tile == BAD_ADVANCED_ECLIPSE:
         return ECLIPSE_SHIP not in (player.get('explored_ships') or ())
+    if tile == 9 and _guide.get('baltaks_rules') and player['faction'] == 'BalTaks':   # Q-cutbad-1 (E666)
+        import baltaks_rules
+        if baltaks_rules.release_gaia_tile(state, player):
+            return False
     return tile in BAD_ADVANCED
 
 
@@ -10201,6 +10230,8 @@ SWITCHES = {
                      'what': 'Gleens rules table (rules/gleens-code-plan-20261213.md): mines-only openings, prune tiles, range booster first and no QIC booster, rounds 1-2 building bans (non-Gaia), off tracks until Navigation 2, Gaia ban with a Gaia rival, institute by reason, burns only to open a power action, tile order'},
     'nevlas_rules': {'flag': 'nevlas_rules', 'status': 'trial', 'entry': 'E664', 'hits': True,
                      'what': 'Nevlas rules table (rules/nevlas-code-plan-20261213.md): Science 3 first, guide tracks science/terraforming/economy, charge-4 tile under Gaia when a former can be thrown, power 4 + big buildings booster, no power before the institute in round 1 of the institute opening, power-4 tile with the first academy, knowledge academy before a new lab, advanced tile order, burns only for their exceptions'},
+    'baltaks_rules': {'flag': 'baltaks_rules', 'status': 'trial', 'entry': 'E666', 'hits': True,
+                      'what': 'BalTaks rules table (rules/baltaks-code-plan-20261213.md): guide tracks gaia/ai/terraforming, prune tiles 5/4/3/6/7/12 (Gaia mine tile by plan or round tiles), cut_bad keeps 2 VP per Gaia planet with no Gaia rival, either academy kind in the round-1 coach (knowledge with the 4-credit tile), knowledge + credit tile at the academy, pass boosters big-building into round 6 and 2 tokens with 3 formers, no former on an Asteroid through round 6; advanced tile order not coded'},
 }
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 
@@ -10248,6 +10279,9 @@ def teacher_current(seed, switches=(), **kwargs):
     if 'nevlas_rules' in switches:
         import nevlas_rules
         nevlas_rules.install()
+    if 'baltaks_rules' in switches:
+        import baltaks_rules
+        baltaks_rules.install()
     return teacher
 
 
