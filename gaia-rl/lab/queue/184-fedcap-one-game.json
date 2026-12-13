@@ -1,0 +1,7 @@
+{
+  "kind": "command",
+  "note": "사용자(2026-12-13 「3개. 최대 연방 5개로 하자 일단. 오히려 연방 수가 늘어날 수 있어」 → 관찰 한 판 「차라리 그게 나을지도」; HANDOFF E690 · E691): 관찰 1판, A/B 아님, 판정 없음. 네 좌석 모두 183과 같은 교사 스펙(teacher-current-allrules-advlead-cmp4-cap60-p2) — 이제 teacher_current에 연방 위성 상한(첫 연방 3 · 이후 5, 금지 + 계획 한도, 7dac33f · ad350b1)이 상시 들어 있음. 시드 quartet-c-79300(183 pair-005 game-0, 엠바스 R3 위성 8개 결성 판 — 재사용, 같은 판 비교용), 6R 끝까지, 비교 4 · 60초 · 2프로세스. 읽을 것(사전 등록): ① 건강 — 완주, 오류 · 타임아웃 · 폴백 0, 결정 시간 ② 주 — 좌석별 연방 수와 각 연방의 위성 수 · 결성 라운드를 183 같은 판(엠바스 3 · 하드쉬 할라 · 제노스 · 테란)과 나란히, 상한 위반 0(첫 >3, 이후 >5) ③ 따로 — fed_sat5 switch_hits 횟수(금지가 실제로 막은 결정 수), 합법 연방이 있었는데 전부 상한 초과라 미룬 결정 수, 결성 직후 그릇 토큰 ≥2. 한 판이라 일반화하지 않음(사용자 12-13 한 판씩). 예상 ≈30–40분, 제한 2시간.",
+  "run": ["bash", "-c", "set -e; /home/sohegi/.cargo/bin/cargo build --release --features python --config \"env.PYO3_PYTHON='$0'\"; \"$0\" tools/engine_copy.py runs/lab-184-fedcap-one-game-engine; export GAIA_ENGINE_FIXES_2=1 GAIA_ENGINE_COPY=\"$PWD/runs/lab-184-fedcap-one-game-engine\" PYTHONPATH=\"$PWD/runs/lab-184-fedcap-one-game-engine:baseline-teacher-20260917:tools\"; \"$0\" tools/teacher_ab.py run --teacher-a \"$1\" --teacher-b \"$1\" --games 1 --single --seeds quartet-c-79300 --comparisons 4 --jobs \"$2\" --fast-copy --output runs/lab-184-fedcap-one-game; exec \"$0\" tools/federation_token_counts.py runs/lab-184-fedcap-one-game --list", "{python}", "tools/teacher-current-allrules-advlead-cmp4-cap60-p2.json", "{jobs}"],
+  "metrics": "runs/lab-184-fedcap-one-game/results.json",
+  "timeout_hours": 2
+}
