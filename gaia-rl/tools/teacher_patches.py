@@ -3243,6 +3243,9 @@ def _faction_tracks(player):
     if _guide.get('itars_rules') and player['faction'] == 'Itars':                   # R4-1 by plan (E668)
         import itars_rules
         return itars_rules.guide_tracks(player)
+    if _guide.get('lantids_rules') and player['faction'] == 'Lantids':               # R4-3/R4-6 (E670)
+        import lantids_rules
+        return lantids_rules.guide_tracks(player)
     if _part(player, 'mj01') and player['faction'] in MJ_FACTION_TRACKS:
         return MJ_FACTION_TRACKS[player['faction']]
     return FACTION_TRACKS.get(player['faction'], ())
@@ -3261,6 +3264,9 @@ def _track_caps(player, table=True, state=None):
     if _guide.get('xenos_rules') and player['faction'] == 'Xenos':                 # R4-7 Navigation 2 (E669)
         import xenos_rules
         caps = xenos_rules.track_caps(caps)
+    if _guide.get('lantids_rules') and player['faction'] == 'Lantids':             # R4-4 Economy 3 (E670)
+        import lantids_rules
+        caps = lantids_rules.track_caps(state, caps)
     return caps
 
 
@@ -3404,6 +3410,9 @@ def track_step_targets(state, actor):
         if steps is not None:
             levels = player.get('research_tracks') or {}
             return [TRACK_NAMES[t] for start, t, level in steps if start <= state['round'] and levels.get(t, 0) < level]
+    if _guide.get('lantids_rules') and player['faction'] == 'Lantids':     # R4-1/R4-3 targets by neighbour (E670)
+        import lantids_rules
+        return [TRACK_NAMES[t] for t, level in lantids_rules.track_steps(state, actor)]
     if _guide.get('hadschhallas_rules') and player['faction'] == 'HadschHallas':   # R4-3 Gaia 2 first (E660)
         import hadschhallas_rules
         gaia = hadschhallas_rules.track_targets(state, actor)
@@ -3806,6 +3815,9 @@ def academy_kind_scores(env, snapshot, scores):
     elif _guide.get('ambas_rules') and player['faction'] == 'Ambas':               # R2-4b knowledge academy (E667)
         import ambas_rules
         allowed = ambas_rules.academy_only(player)
+    elif _guide.get('lantids_rules') and player['faction'] == 'Lantids':           # R6-4 QIC academy (E670)
+        import lantids_rules
+        allowed = lantids_rules.academy_only(player)
     elif allowed is None or not _part(player, 'academy_kind'):
         return scores
 
@@ -4189,6 +4201,9 @@ def tile_prefs_scores(env, snapshot, scores):
     if on_gaia is not None and on_gaia in prefs.get('not_under_gaia', ()) and not _nevlas_gaia_ok(state, actor):
         prefer = tuple(t for t in prefer if t != on_gaia)
         avoid = (*avoid, on_gaia)
+    if _guide.get('lantids_rules') and player['faction'] == 'Lantids':      # R5-3b charge-4 tile by condition (E670)
+        import lantids_rules
+        avoid = lantids_rules.tile_avoid(state, player, avoid)
     candidates = snapshot['candidates']
     groups, tiles = {}, {}
     for i, c in enumerate(candidates):
@@ -4967,7 +4982,12 @@ def replay_first_goal(snapshot):
     if actor is None:
         return None
     player = state['players'][actor]
-    if not _part(player, 'replay_first') or not any(s['kind'] == 'PlanetaryInstitute' for s in player['structures']):
+    lantids = _guide.get('lantids_rules') and player['faction'] == 'Lantids'
+    if lantids:                                                                    # R7-8 replay whenever legal (E670)
+        import lantids_rules
+        lantids = lantids_rules.replay_first(player)
+    if not lantids and (not _part(player, 'replay_first')
+                        or not any(s['kind'] == 'PlanetaryInstitute' for s in player['structures'])):
         return None
     if _guide.get('hadschhallas_rules') and player['faction'] == 'HadschHallas':   # R7-2/R7-3 late only (E660)
         import hadschhallas_rules
@@ -5218,6 +5238,9 @@ def _plan_tracks(state, actor):
     caps = _track_caps(player, state=state)
     steps = [(t, level) for start, t, level in _track_steps_table(player)
              if start <= state['round'] and levels.get(t, 0) < level]
+    if _guide.get('lantids_rules') and faction == 'Lantids':                         # R4-1/R4-3 (E670)
+        import lantids_rules
+        steps = lantids_rules.track_steps(state, actor)
     if _guide.get('plan_menu'):
         steps = _menu_track_steps(state, actor, steps)
     plan = list(steps)
@@ -6983,7 +7006,11 @@ def booster_tier_value(snapshot, booster):
             value += TOKENS_EARLY_GAIA
         if _ship_in_reach(state, player, 'Twilight'):
             value += TOKENS_TWILIGHT
-    return value + FACTION_BOOSTER_PREFS.get(player['faction'], {}).get(booster, 0.0)
+    pref = FACTION_BOOSTER_PREFS.get(player['faction'], {}).get(booster, 0.0)
+    if _guide.get('lantids_rules') and player['faction'] == 'Lantids':          # R2-2 big-building booster (E670)
+        import lantids_rules
+        pref = lantids_rules.booster_pref(booster, pref)
+    return value + pref
 
 
 def booster_tier_scores(env, snapshot, scores):
@@ -7475,6 +7502,10 @@ def prune_tracks(player, state=None, actor=None):
     if xenos:                                                                         # R4-7 Navigation 2 (E669)
         import xenos_rules
         caps = xenos_rules.track_caps(caps)
+    if _guide.get('lantids_rules') and player['faction'] == 'Lantids':               # R4-3/R4-4/R4-6 (E670)
+        import lantids_rules
+        tracks = lantids_rules.guide_tracks(player)
+        caps = lantids_rules.prune_caps(state, caps)
     attack = [t for t in tracks
               if levels.get(t, 0) < caps.get(t, 5)][:2]
     if levels.get('navigation', 0) < 2:
@@ -7540,6 +7571,9 @@ def _tile_class(state, player, tile):
     if _guide.get('xenos_rules') and player['faction'] == 'Xenos':          # R4-8 tile 8, R5-3 tile 6 (E669)
         import xenos_rules
         good, avoid = xenos_rules.prune_tiles(state, player, good, avoid)
+    if _guide.get('lantids_rules') and player['faction'] == 'Lantids':      # R5-3b charge-4 tile by condition (E670)
+        import lantids_rules
+        good, avoid = lantids_rules.prune_tiles(state, player, good, avoid)
     kinds = [_kind_of(s) for s in player['structures']]
     labs, rnd = kinds.count('ResearchLab'), state['round']
     slots = (state.get('research_board') or {}).get('tech_tile_slots') or ()
@@ -7580,6 +7614,11 @@ def _prune_tile(state, player, action):
         import ambas_rules
         # A-2 R5-2: 4 credits first at the first lab/academy beats the prune (E667 debate 1/1)
         if ambas_rules.first_building_credit_tile(player, action, tile):
+            return 0
+    if _guide.get('lantids_rules') and player['faction'] == 'Lantids':
+        import lantids_rules
+        # R5-3a: the first standard tile 4 credits (TILE_PREFS prefer) beats the prune (E670, the E667 lesson)
+        if lantids_rules.first_credit_tile(player, tile):
             return 0
     on_track = list(slots[:len(TRACK_ORDER)])
     track = TRACK_KEYS.get(TRACK_ORDER[on_track.index(tile)] if tile in on_track else choice.get('advance_track'))
@@ -10368,6 +10407,8 @@ SWITCHES = {
                     'what': 'Itars rules table (rules/itars-code-plan-20261213.md): one opening pair by round tiles or a round-1 Gaia formation, guide tracks by plan (institute gaia/science, academy economy/science), Gaia 1 from round 2 on the academy plan, Gaia cap 1 with BalTaks, institute tile 8 first then charge-4/4 credits (BalTaks the only Gaia rival), round-1 academy tile 8, knowledge + credit tile late with the knowledge academy, no paid research below an untaken column tile, a 5th institute tile after finishing, burns keep the next formation + 2 tokens, cut_bad keeps 2 VP per Gaia planet; advanced tile order not coded'},
     'xenos_rules': {'flag': 'xenos_rules', 'status': 'trial', 'entry': 'E669', 'hits': True,
                     'what': 'Xenos rules table (rules/xenos-code-plan-20261213.md): Gaia factions Terrans/Itars/Ivits/BalTaks and the niche Gaia lead only with no opponent at Gaia 1+ and a Transdim within range + 1, Gaia mine tile after the first tile with Gaia 1+, power-4 tile before the 2nd federation on a federation game, no tech-federation institute opening, no 2 QIC on a natural Gaia planet, third start mine beside an orange/brown rival, QIC booster first (4th seat step/range) and no trading-station booster, round-1 tech QIC action before a Gaia mine, AI with the Rebellion and Science with the research-step tile on AI, Navigation cap 2, standard tile order by plan, no institute before round 6 (round 3 on a federation game), burns only when they open a move; advanced tile order not coded'},
+    'lantids_rules': {'flag': 'lantids_rules', 'status': 'trial', 'entry': 'E670', 'hits': True,
+                      'what': 'Lantids rules table (rules/lantids-code-plan-20261213.md): round targets by a neighbour within 1 (Economy 2 then Science, or Economy 3 with a good advanced tile on Economy; without one Navigation 1, Economy 2, Navigation 2 after the institute), guide tracks economy/science/ai, Economy cap 3 with that tile, big-building start booster unpenalised, charge-4 tile with 6 tokens or a sure 7-credit action, first 4-credit tile kept by the prune, every round-1 charge taken, round-1 power actions 7 credits/2 ore then 2 knowledge, at most 6 cohabiting mines in rounds 1-5, no own-planet mine in a federation, satellites 2 (first federation 1), first token tech tile/credits/2 ore, QIC academy only, token replay compared first; advanced tile order not coded'},
 }
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 
@@ -10427,6 +10468,9 @@ def teacher_current(seed, switches=(), **kwargs):
     if 'xenos_rules' in switches:
         import xenos_rules
         xenos_rules.install()
+    if 'lantids_rules' in switches:
+        import lantids_rules
+        lantids_rules.install()
     return teacher
 
 
