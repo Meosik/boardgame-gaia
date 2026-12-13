@@ -97,5 +97,28 @@ class NavFirstTests(unittest.TestCase):
         self.assertIs(out, scores)
 
 
+def fed(n):
+    return {'type': 'FormFederation', 'satellite_hexes': [f'{q},1' for q in range(n)]}
+
+
+class FedSat5Tests(unittest.TestCase):
+    def test_six_satellites_blocked(self):
+        s = snap([fed(6), PASS], hexes('0,0'))
+        scores = [(1.0, 'a'), (0.5, 'b')]
+        out = owner_bans.fed_sat5_scores(None, s, scores)
+        self.assertEqual(live(out), [False, True])
+        self.assertTrue(out[0][1].startswith(PREFIX))
+
+    def test_five_satellites_kept(self):
+        s = snap([fed(5), PASS], hexes('0,0'))
+        scores = [(1.0, 'a'), (0.5, 'b')]
+        self.assertIs(owner_bans.fed_sat5_scores(None, s, scores), scores)
+
+    def test_menu_never_emptied(self):
+        s = snap([fed(6), fed(7)], hexes('0,0'))
+        scores = [(1.0, 'a'), (0.9, 'b')]
+        self.assertIs(owner_bans.fed_sat5_scores(None, s, scores), scores)
+
+
 if __name__ == '__main__':
     unittest.main()

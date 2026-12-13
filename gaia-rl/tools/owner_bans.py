@@ -6,10 +6,13 @@
 2. nav_first: no move that pays QIC for range while one Navigation research step (4 knowledge, legal now)
    would reduce that QIC. Lab 183 scan: with knowledge >= 4 and a range-adding Navigation step, 27 of 155 QIC moves.
 
-Both are hard bans through teacher_patches._block_out, which never empties the menu."""
+3. fed_sat5: no federation with 6 or more satellites (owner 2026-12-13, E690). Lab 183: 19 of 90 federations had 6+ satellites.
+
+All are hard bans through teacher_patches._block_out, which never empties the menu."""
 RANGE_TYPES = ('Build', 'RoundBoosterTerraformBuild', 'GaiaFormation', 'EclipseAsteroidMine')
 NAV_COST = 4
 NAV_MAX = 5
+FED_SAT_MAX = 5
 
 
 def _tp():
@@ -84,9 +87,29 @@ def nav_first_scores(env, snapshot, scores):
     return result
 
 
+def fed_sat5_scores(env, snapshot, scores):
+    found = _acting(snapshot)
+    if not found:
+        return scores
+    out = set()
+    for i, candidate in enumerate(snapshot['candidates']):
+        action = candidate['action']
+        if action.get('type') == 'FormFederation' and len(action.get('satellite_hexes') or []) > FED_SAT_MAX:
+            out.add(i)
+    if not out:
+        return scores
+    tp = _tp()
+    result = tp._block_out(scores, out, 'owner 2026-12-13: no federation with 6+ satellites')
+    if result is not scores:
+        tp.switch_hit('fed_sat5', snapshot)
+    return result
+
+
 def install():
     tp = _tp()
     tp._guide['ts_cheap'] = True
     tp._guide['nav_first'] = True
+    tp._guide['fed_sat5'] = True
+    tp._wrap_rank('_fed_sat5', fed_sat5_scores)
     tp._wrap_rank('_ts_cheap', ts_cheap_scores)
     tp._wrap_rank('_nav_first', nav_first_scores)
