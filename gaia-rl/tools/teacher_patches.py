@@ -3289,6 +3289,9 @@ def _faction_tracks(player):
     if _guide.get('moweyds_rules') and player['faction'] == 'Moweyds':               # R6-1 by the opening (E677)
         import moweyds_rules
         return moweyds_rules.guide_tracks(player)
+    if _guide.get('spacegiants_rules') and player['faction'] == 'SpaceGiants' and _part(player, 'mj01'):   # R4-1 (E678)
+        import spacegiants_rules
+        return spacegiants_rules.guide_tracks()
     if _part(player, 'mj01') and player['faction'] in MJ_FACTION_TRACKS:
         return MJ_FACTION_TRACKS[player['faction']]
     return FACTION_TRACKS.get(player['faction'], ())
@@ -3322,6 +3325,9 @@ def _track_caps(player, table=True, state=None):
     if state is not None and _guide.get('darkanians_rules') and player['faction'] == 'Darkanians':   # R4-1/R4-2/R4-3 (E676)
         import darkanians_rules
         caps = darkanians_rules.track_caps(state, player, caps)
+    if _guide.get('spacegiants_rules') and player['faction'] == 'SpaceGiants':      # R4-1 Terraforming cap 0 lifted (E678)
+        import spacegiants_rules
+        caps = spacegiants_rules.track_caps(caps)
     return caps
 
 
@@ -10599,6 +10605,8 @@ SWITCHES = {
                          'what': 'Darkanians rules table (rules/darkanians-code-plan-20261213.md): 1-terraforming booster then instant Gaia booster first with T F Mars near and no Moweyds (instant Gaia counted as terraforming supply), Economy cap 4 and income counted to 4 when Economy 4 pays at once, Terraforming cap 0 lifted, tracks other than Economy / Navigation capped at 3 with an academy and no institute unless 3 to 4 pays, QIC academy once Rebellion is explored else knowledge academy, Economy / Navigation research first under a pass advanced tile, T F Mars action first unless the Moweyds explored it, planet-types pass booster first from round 2 at 4 planet types; advanced tile order not coded'},
     'moweyds_rules': {'flag': 'moweyds_rules', 'status': 'trial', 'entry': 'E677', 'hits': True,
                       'what': 'Moweyds rules table (rules/moweyds-code-plan-20261213.md): guide tracks Navigation / Science / AI after a lab opening and Science / AI after a council start, artifact token floor 2 instead of 4 when the tokens left plus the next income tokens (institute 1, ore + 2 tokens booster 2) are 3 or more, the tech federation token first among the tokens of the same federation, rounds 1-3 the Rebellion tech tile action ahead of the T F Mars / Eclipse / Twilight 3 QIC actions and from round 4 behind them; advanced tile order not coded'},
+    'spacegiants_rules': {'flag': 'spacegiants_rules', 'status': 'trial', 'entry': 'E678', 'hits': True,
+                          'what': 'Space Giants rules table (rules/spacegiants-code-plan-20261213.md): mj01 Terraforming cap 0 lifted and guide tracks Navigation / Terraforming / Gaia, round 1 the Rebellion tech tile action first with 3 QIC in hand, the Eclipse research boost on a guide track first every round and the Eclipse planet type action first in rounds 5-6, no pass while the council mine action is unused and legal; advanced tile order not coded'},
 }
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 
@@ -10682,6 +10690,9 @@ def teacher_current(seed, switches=(), **kwargs):
     if 'moweyds_rules' in switches:
         import moweyds_rules
         moweyds_rules.install()
+    if 'spacegiants_rules' in switches:
+        import spacegiants_rules
+        spacegiants_rules.install()
     return teacher
 
 
