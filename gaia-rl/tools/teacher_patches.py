@@ -3246,6 +3246,9 @@ def _faction_tracks(player):
     if _guide.get('lantids_rules') and player['faction'] == 'Lantids':               # R4-3/R4-6 (E670)
         import lantids_rules
         return lantids_rules.guide_tracks(player)
+    if _guide.get('taklons_rules') and player['faction'] == 'Taklons':               # R4-1/R5-1 (E671)
+        import taklons_rules
+        return taklons_rules.guide_tracks(player)
     if _part(player, 'mj01') and player['faction'] in MJ_FACTION_TRACKS:
         return MJ_FACTION_TRACKS[player['faction']]
     return FACTION_TRACKS.get(player['faction'], ())
@@ -3413,6 +3416,9 @@ def track_step_targets(state, actor):
     if _guide.get('lantids_rules') and player['faction'] == 'Lantids':     # R4-1/R4-3 targets by neighbour (E670)
         import lantids_rules
         return [TRACK_NAMES[t] for t, level in lantids_rules.track_steps(state, actor)]
+    if _guide.get('taklons_rules') and player['faction'] == 'Taklons':     # R3-3/R5-5 Science 3 or Economy 2 first (E671)
+        import taklons_rules
+        return [TRACK_NAMES[t] for t, level in taklons_rules.track_steps(state, actor)]
     if _guide.get('hadschhallas_rules') and player['faction'] == 'HadschHallas':   # R4-3 Gaia 2 first (E660)
         import hadschhallas_rules
         gaia = hadschhallas_rules.track_targets(state, actor)
@@ -4169,6 +4175,9 @@ def _itars_ability_wanted(state, player, candidates, members, tiles):
 
 def _nevlas_gaia_ok(state, actor):
     """nevlas_rules R5-2a (E664): the charge-4 tile under Gaia is allowed when a former can be thrown."""
+    if _guide.get('taklons_rules') and state['players'][actor]['faction'] == 'Taklons':   # R5-2a, Taklons too (E671)
+        import taklons_rules
+        return taklons_rules.charge4_under_gaia_ok(state, actor)
     if not _guide.get('nevlas_rules') or state['players'][actor]['faction'] != 'Nevlas':
         return False
     import nevlas_rules
@@ -5241,6 +5250,9 @@ def _plan_tracks(state, actor):
     if _guide.get('lantids_rules') and faction == 'Lantids':                         # R4-1/R4-3 (E670)
         import lantids_rules
         steps = lantids_rules.track_steps(state, actor)
+    if _guide.get('taklons_rules') and faction == 'Taklons':                         # R3-3/R5-5 (E671)
+        import taklons_rules
+        steps = taklons_rules.track_steps(state, actor)
     if _guide.get('plan_menu'):
         steps = _menu_track_steps(state, actor, steps)
     plan = list(steps)
@@ -6895,6 +6907,9 @@ def _faction_first_boosters(snapshot, player):
     if _guide.get('xenos_rules') and player['faction'] == 'Xenos':            # R2-1: QIC, 4th seat step/range (E669)
         import xenos_rules
         return xenos_rules.first_boosters(snapshot, player)
+    if _guide.get('taklons_rules') and player['faction'] == 'Taklons':        # R2-1: power 4 + big buildings, 1 knowledge + lab (E671)
+        import taklons_rules
+        return taklons_rules.first_boosters(player)
     return ()
 
 
@@ -7506,7 +7521,10 @@ def prune_tracks(player, state=None, actor=None):
         import lantids_rules
         tracks = lantids_rules.guide_tracks(player)
         caps = lantids_rules.prune_caps(state, caps)
-    attack = [t for t in tracks
+    if _guide.get('taklons_rules') and player['faction'] == 'Taklons':               # R4-1/R5-1 (E671)
+        import taklons_rules
+        tracks = taklons_rules.guide_tracks(player)
+    attack =[t for t in tracks
               if levels.get(t, 0) < caps.get(t, 5)][:2]
     if levels.get('navigation', 0) < 2:
         attack.append('navigation')
@@ -7577,7 +7595,7 @@ def _tile_class(state, player, tile):
     kinds = [_kind_of(s) for s in player['structures']]
     labs, rnd = kinds.count('ResearchLab'), state['round']
     slots = (state.get('research_board') or {}).get('tech_tile_slots') or ()
-    seat = next((n for n, p in enumerate(state['players']) if p is player), None) if player['faction'] == 'Nevlas' else None
+    seat = next((n for n, p in enumerate(state['players']) if p is player), None) if player['faction'] in ('Nevlas', 'Taklons') else None
     nevlas_gaia = seat is not None and _nevlas_gaia_ok(state, seat)
     if row and len(slots) > GAIA_SLOT and slots[GAIA_SLOT] == tile and tile in row.get('not_under_gaia', ()) \
             and not nevlas_gaia:
@@ -10409,6 +10427,8 @@ SWITCHES = {
                     'what': 'Xenos rules table (rules/xenos-code-plan-20261213.md): Gaia factions Terrans/Itars/Ivits/BalTaks and the niche Gaia lead only with no opponent at Gaia 1+ and a Transdim within range + 1, Gaia mine tile after the first tile with Gaia 1+, power-4 tile before the 2nd federation on a federation game, no tech-federation institute opening, no 2 QIC on a natural Gaia planet, third start mine beside an orange/brown rival, QIC booster first (4th seat step/range) and no trading-station booster, round-1 tech QIC action before a Gaia mine, AI with the Rebellion and Science with the research-step tile on AI, Navigation cap 2, standard tile order by plan, no institute before round 6 (round 3 on a federation game), burns only when they open a move; advanced tile order not coded'},
     'lantids_rules': {'flag': 'lantids_rules', 'status': 'trial', 'entry': 'E670', 'hits': True,
                       'what': 'Lantids rules table (rules/lantids-code-plan-20261213.md): round targets by a neighbour within 1 (Economy 2 then Science, or Economy 3 with a good advanced tile on Economy; without one Navigation 1, Economy 2, Navigation 2 after the institute), guide tracks economy/science/ai, Economy cap 3 with that tile, big-building start booster unpenalised, charge-4 tile with 6 tokens or a sure 7-credit action, first 4-credit tile kept by the prune, every round-1 charge taken, round-1 power actions 7 credits/2 ore then 2 knowledge, at most 6 cohabiting mines in rounds 1-5, no own-planet mine in a federation, satellites 2 (first federation 1), first token tech tile/credits/2 ore, QIC academy only, token replay compared first; advanced tile order not coded'},
+    'taklons_rules': {'flag': 'taklons_rules', 'status': 'trial', 'entry': 'E671', 'hits': True,
+                      'what': 'Taklons rules table (rules/taklons-code-plan-20261213.md): guide tracks economy/science/terraforming, round targets Science 3 then Economy 2 (Economy 2 then Science 3 with the charge-4 tile under Economy or the mine 3 VP advanced tile on it), charge-4 tile under Gaia when a Gaia-1 former can be thrown in rounds 1-2, power 4 + big buildings and 1 knowledge + lab start boosters first, credits/Gaia, trading-station and mine pass boosters behind, no institute in rounds 1-3 except a big-building round or booster, a Gaia plan or a short federation, institute first from round 5 with a satellites final tile, burns before the institute keep 3 tokens and none with a Gaia plan; advanced tile order not coded'},
 }
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 
@@ -10471,6 +10491,9 @@ def teacher_current(seed, switches=(), **kwargs):
     if 'lantids_rules' in switches:
         import lantids_rules
         lantids_rules.install()
+    if 'taklons_rules' in switches:
+        import taklons_rules
+        taklons_rules.install()
     return teacher
 
 
