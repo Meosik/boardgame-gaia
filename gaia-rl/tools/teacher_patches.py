@@ -3831,7 +3831,12 @@ def install_opening_only():
     def load_catalog(*args, **kwargs):
         rows = dict(inner(*args, **kwargs))
         for faction, labels in OPENING_ONLY.items():
-            if faction in rows and _part({'faction': faction}, 'opening_only'):
+            if faction == 'Gleens' and _guide.get('gleens_rules'):            # R3-2/R3-4 mines only (E662)
+                import gleens_rules
+                labels = gleens_rules.openings({'faction': faction})
+            elif not _part({'faction': faction}, 'opening_only'):
+                continue
+            if faction in rows:
                 rows[faction] = tuple(r for r in rows[faction] if r.label in labels)
         return rows
     load_catalog._opening_only = True
@@ -6742,6 +6747,9 @@ def _faction_first_boosters(snapshot, player):
     if _guide.get('hadschhallas_rules') and player['faction'] == 'HadschHallas':   # R2-1: ore + knowledge (E660)
         import hadschhallas_rules
         return hadschhallas_rules.first_boosters(player)
+    if _guide.get('gleens_rules') and player['faction'] == 'Gleens':          # R2-1: range +3 booster (E662)
+        import gleens_rules
+        return gleens_rules.first_boosters(player)
     return ()
 
 
@@ -7359,6 +7367,9 @@ def _tile_class(state, player, tile):
     """'good' / 'ok' / 'avoid' / 'later' for one standard tile (table 1.2 with its conditions, 1.3 ship tiles)."""
     row = PRUNE_TILE_TABLE.get(player['faction'])
     good = set(row['good'] if row else PRUNE_TILE_COMMON) | {13}
+    if _guide.get('gleens_rules') and player['faction'] == 'Gleens':          # R5-1/R5-6 (E662)
+        import gleens_rules
+        good = set(gleens_rules.prune_good(player)) | {13}
     avoid = set((row or {}).get('avoid', ()))
     kinds = [_kind_of(s) for s in player['structures']]
     labs, rnd = kinds.count('ResearchLab'), state['round']
@@ -10155,6 +10166,8 @@ SWITCHES = {
                       'what': 'Bescods rules table (rules/bescods-code-plan-20261213.md): no fixed institute round, second lab by round 2, track targets by grey rush, R1-2 no Gaia/Terraforming research, tile and booster order, charge decline after the institute'},
     'hadschhallas_rules': {'flag': 'hadschhallas_rules', 'status': 'trial', 'entry': 'E660', 'hits': True,
                            'what': 'HadschHallas rules table (rules/hadschhallas-code-plan-20261213.md): guide tracks economy/navigation/terraforming, Gaia only with no Gaia rival and a Transdim in reach, token replay from round 5, 2-ore lift until the institute, knowledge academy, mine before trading station, advanced tile order'},
+    'gleens_rules': {'flag': 'gleens_rules', 'status': 'trial', 'entry': 'E662', 'hits': True,
+                     'what': 'Gleens rules table (rules/gleens-code-plan-20261213.md): mines-only openings, prune tiles, range booster first and no QIC booster, rounds 1-2 building bans (non-Gaia), off tracks until Navigation 2, Gaia ban with a Gaia rival, institute by reason, burns only to open a power action, tile order'},
 }
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 
@@ -10196,6 +10209,9 @@ def teacher_current(seed, switches=(), **kwargs):
     if 'hadschhallas_rules' in switches:
         import hadschhallas_rules
         hadschhallas_rules.install()
+    if 'gleens_rules' in switches:
+        import gleens_rules
+        gleens_rules.install()
     return teacher
 
 
