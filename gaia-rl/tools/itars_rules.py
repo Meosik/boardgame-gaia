@@ -281,8 +281,7 @@ def ability_uses(player):
     # The exact counter comes from the engine (PlayerState.itars_ability_uses; E668, owner 12-13 "정확히 세").
     # Fallback for an engine build without the field: tile gains minus building gains (a lab 1, an academy 2).
     # Its known limit: a tile from the Rebellion ship's 3-QIC tech action is counted as an ability use.
-    # The engine omits the field while it is 0 (skip_serializing_if), so the fallback also runs at 0 uses; it can
-    # only reach the 4-use limit then with 4 non-building tiles, which does not happen.
+    # The engine always serializes the field (also 0), so the fallback runs only on an old build (debate 1/1).
     if 'itars_ability_uses' in player:
         return player['itars_ability_uses']
     kinds = _kinds(player)

@@ -213,6 +213,12 @@ class ItarsRulesTest(unittest.TestCase):
         exact['itars_ability_uses'] = 2
         self.assertEqual(ir.ability_uses(exact), 2)
 
+    def test_zero_uses_with_rebellion_tiles(self):
+        # 4 Rebellion tiles over four rounds, no ability use: the engine's 0 is read as 0, not the tile estimate 4.
+        rebel = player(structures=('PlanetaryInstitute',), tiles=(2, 3, 4, 5))
+        rebel['itars_ability_uses'] = 0
+        self.assertEqual(ir.ability_uses(rebel), 0)
+
     # A-7 R8-1a burns keep the next formation + 2 tokens
     def test_burn_floor(self):
         actions = [{'type': 'FreeAction', 'kind': 'BurnPower', 'count': 1},

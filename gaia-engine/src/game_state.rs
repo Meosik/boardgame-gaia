@@ -489,10 +489,6 @@ impl ResourceDelta {
 
 // ── PlayerState ───────────────────────────────────────────────────────────────
 
-fn is_zero_u8(value: &u8) -> bool {
-    *value == 0
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PlayerState {
     pub player_id: PlayerId,
@@ -543,8 +539,8 @@ pub struct PlayerState {
     pub gaiaformers_in_gaia_area: u8,
     /// Itars institute ability uses (`ItarsGaiaTechChoice`: 4 Gaia-area power tokens for a tech tile) this game —
     /// the teacher's 3-4 uses rule needs it; tiles from buildings or the Rebellion ship are not ability uses.
-    /// Not serialized while 0, so saved games, fixtures and the frontend types stay unchanged.
-    #[serde(default, skip_serializing_if = "is_zero_u8")]
+    /// Always serialized (also 0) so the teacher can tell a new engine's 0 from an old build without the field.
+    #[serde(default)]
     pub itars_ability_uses: u8,
     pub tech_tiles: Vec<TechTile>,
     /// Advanced Tech tiles owned (rulebook p.15: taking one removes it permanently from its
