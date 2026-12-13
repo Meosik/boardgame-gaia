@@ -130,6 +130,8 @@ def prune_good(state, player):
 
 def gaia_rival(state, player):
     tp = _tp()
+    if tp._guide.get('solo_view'):                                  # E689: no other seat is read
+        return False
     return any(p.get('faction') in tp.GAIA_FACTIONS for p in state.get('players', ())
                if p.get('faction') != player.get('faction'))
 

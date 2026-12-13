@@ -178,6 +178,8 @@ def opening_steps(player):
 
 
 def gaia_rival(state, player):
+    if _tp()._guide.get('solo_view'):                               # E689: no other seat is read
+        return False
     return any(p.get('faction') in GAIA_RIVALS for p in state.get('players', ()))
 
 

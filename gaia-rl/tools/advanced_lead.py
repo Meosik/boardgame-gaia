@@ -41,6 +41,8 @@ def b_plus(tile, player):
 
 
 def _opponents(state, actor):
+    if _tp()._guide.get('solo_view'):                               # E689: no other seat is read
+        return set()
     return {p['faction'] for i, p in enumerate(state['players']) if i != actor}
 
 

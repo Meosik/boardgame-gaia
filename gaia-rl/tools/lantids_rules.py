@@ -149,6 +149,8 @@ def prune_caps(state, caps):
 def neighbour(state, actor):
     """D-1: an opponent's structure within distance 1 of our structures on our own planets."""
     from strategy_teacher import distance
+    if _tp()._guide.get('solo_view'):                               # E689: no other seat is read
+        return False
     player = state['players'][actor]
     own = [s['hex'] for s in player.get('structures', ()) if s.get('hex') and not cohabiting(state, player, s['hex'])]
     return any(distance(s['hex'], h) <= NEIGHBOUR_RANGE for i, p in enumerate(state['players']) if i != actor

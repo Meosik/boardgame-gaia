@@ -106,7 +106,8 @@ def gaia_open(state, player):
     """No other Gaia faction at the table and three free Transdim planets within the range plus one QIC."""
     tp = _tp()
     from strategy_teacher import distance
-    if any(p.get('faction') in tp.GAIA_FACTIONS for p in state['players'] if p.get('faction') != player.get('faction')):
+    if not tp._guide.get('solo_view') and any(      # E689: no other seat is read
+            p.get('faction') in tp.GAIA_FACTIONS for p in state['players'] if p.get('faction') != player.get('faction')):
         return False
     reach = tp._reach(player) + QIC_RANGE
     coords = [s['hex'] for s in player.get('structures', ())]
@@ -217,6 +218,8 @@ def _fed_turn(state):
     rnd = state.get('round') or 0
     if rnd >= FED_FROM_ROUND:
         return True
+    if _tp()._guide.get('solo_view'):                               # E689: no opponent pass is read, wait for round 3
+        return False
     return rnd == FED_ROUND_ONE and bool(state.get('players')) \
         and all(p.get('passed') for p in state['players'] if p.get('faction') != FACTION)
 

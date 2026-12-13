@@ -101,7 +101,8 @@ def gaia_ok(state, actor):
     """R4-3 condition (bot's reading): no Gaia faction among the rivals and a free Transdim planet within reach."""
     tp = _tp()
     from strategy_teacher import distance
-    if any(p['faction'] in tp.GAIA_FACTIONS for i, p in enumerate(state['players']) if i != actor):
+    if not tp._guide.get('solo_view') and any(      # E689: no other seat is read
+            p['faction'] in tp.GAIA_FACTIONS for i, p in enumerate(state['players']) if i != actor):
         return False
     player = state['players'][actor]
     coords = [s['hex'] for s in player.get('structures', ())]

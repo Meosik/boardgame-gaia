@@ -90,6 +90,8 @@ def targets_met(state, actor):
 
 
 def gaia_rival(state, actor):
+    if _tp()._guide.get('solo_view'):                               # E689: no other seat is read
+        return False
     return any(p['faction'] in GAIA_RIVALS for i, p in enumerate(state['players']) if i != actor)
 
 

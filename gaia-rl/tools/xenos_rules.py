@@ -109,6 +109,8 @@ def _kinds(player):
 # ── hooks read by teacher_patches ─────────────────────────────────────────────────────────────────────────────────
 def gaia_rival(state, actor):
     """D-1: an opponent of the Xenos Gaia-faction set."""
+    if _tp()._guide.get('solo_view'):                               # E689: no other seat is read
+        return False
     return any(p.get('faction') in GAIA_FACTIONS for i, p in enumerate(state['players']) if i != actor)
 
 
@@ -118,7 +120,8 @@ def gaia_lead(state, actor):
     from strategy_teacher import distance
     if gaia_rival(state, actor):
         return False
-    if any(_levels(p).get('gaia', 0) >= 1 for i, p in enumerate(state['players']) if i != actor):
+    if not tp._guide.get('solo_view') and any(
+            _levels(p).get('gaia', 0) >= 1 for i, p in enumerate(state['players']) if i != actor):
         return False
     player = state['players'][actor]
     coords = [s['hex'] for s in player.get('structures', ())]
@@ -177,7 +180,7 @@ def third_mine_pref(state, actor, coord, base):
     tp = _tp()
     from strategy_teacher import distance
     player = state['players'][actor]
-    if len(player.get('structures') or ()) != 2:
+    if len(player.get('structures') or ()) != 2 or tp._guide.get('solo_view'):   # E689: no opponent is read
         return base
     near = any(tp._home_type(p) in THIRD_MINE_HOMES and any(distance(s['hex'], coord) <= THIRD_MINE_RANGE
                                                          for s in p.get('structures') or () if s.get('hex'))

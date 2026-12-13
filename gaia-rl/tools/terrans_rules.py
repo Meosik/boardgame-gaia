@@ -107,6 +107,8 @@ def _institute(player):
 
 
 def gaia_rival(state, player):
+    if _tp()._guide.get('solo_view'):                               # E689: no other seat is read
+        return False
     return any(p.get('faction') in GAIA_RIVALS for p in state.get('players', ()))
 
 
@@ -173,6 +175,8 @@ def council_start_ok(state, actor):
     """D-1 (bot's reading): two Transdim planets near (or one plus one a QIC reaches), both start buildings beside a
     rival, 10 forming tokens and 2 kept."""
     tp = _tp()
+    if tp._guide.get('solo_view'):                                  # E689: no rival beside the starts, no council opening
+        return False
     player = state['players'][actor]
     near = len(_planets_in_reach(state, actor, NEAR_REACH, ('Transdim',)))
     qic = len(_planets_in_reach(state, actor, NEAR_REACH + tp.QIC_RANGE, ('Transdim',)))

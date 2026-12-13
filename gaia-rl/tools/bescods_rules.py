@@ -53,6 +53,8 @@ def _kinds(player):
 def grey_rival(state, actor):
     """An opponent whose home planet is Ice or Swamp (white / brown), else by the four factions that live there."""
     tp = _tp()
+    if tp._guide.get('solo_view'):                                  # E689: no other seat is read
+        return False
     for i, other in enumerate(state['players']):
         if i == actor:
             continue
