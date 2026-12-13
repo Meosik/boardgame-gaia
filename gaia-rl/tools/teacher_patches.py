@@ -7241,8 +7241,8 @@ def install_booster_tier_choose():
 # ── place_rules (user 2026-12-12 「규칙표 만들고 그거 대로만 배치해 부스터까지」, E634–E635) ─────────────────────────────────────────
 # Starting structures by the rules table research/strategy/placement-rules-20261212.md, no search and no rollout (as booster_tier
 # at the booster pick, which already runs without rollouts in the base). Key, compared in order (larger first):
-#   1 required: Firaks need a free home planet within base reach + one QIC jump (PG03-S06); Bescods count the gray planets
-#     reachable so, ours and this one included, up to PLACE_BESCODS_GOAL (PG13-S13, a preference, debate 1/1).
+#   1 required: one per-faction minimum (PLACE_REQUIRED: Firaks gray in QIC reach, Bescods gray count up to 6, HadschHallas a red
+#     in QIC reach, Itars two white within 2; others none — owner 2026-12-13).
 # The key is applied to every legal place; no earlier filter removes any (debate 1/1).
 #   2 near: next to an opponent's structure or a home planet an opponent still places on (P1: B16-S09 · B08-S09 · LF4-02), or
 #     an allowed far start (far_start_allowed); once one of ours is near, it no longer counts (P3, start_spread E377), Lantids
@@ -7253,9 +7253,9 @@ def install_booster_tier_choose():
 #   5 ship tie-break: score, fitting ship, closer (place_ship_score).
 # Ties: lower candidate index.
 PLACE_BESCODS_GOAL = 6          # PG13-S13: 6 gray is the goal (below 4 fails, 5 good)
-PLACE_GRAY = frozenset({'Firaks', 'Bescods'})
+PLACE_REQUIRED = frozenset({'Firaks', 'Bescods', 'HadschHallas', 'Itars'})   # factions with a required condition (place_required)
 PLACE_NEIGHBOUR_FACTIONS = frozenset({'Lantids', 'Nevlas', 'Taklons'})   # PG03-S44 · B08-S09/PG03-S47 · PG03-S19
-PLACE_GAIA_FACTIONS = frozenset({'Ambas', 'Ivits', 'HadschHallas'})     # sector 7 = two Gaia planets within 2 (PG20-S05 · PG22-S03 · PG19-S09)
+PLACE_GAIA_FACTIONS = frozenset({'Ambas', 'Ivits'})     # sector 7 = two Gaia planets within 2 (PG20-S05 · PG22-S03); HadschHallas has its own branch
 
 
 def _planets_near(state, coord, kinds, reach):
@@ -7278,6 +7278,8 @@ def place_pref(state, actor, coord, home):
         return _opponents_near(state, actor, coord) + sum(1 for c in sites if c != coord and _near_sites(state, actor, coord, [c]))
     if faction in PLACE_GAIA_FACTIONS:
         return _planets_near(state, coord, {'Gaia'}, 2)
+    if faction == 'HadschHallas':                               # PG19-S05 red pair within 3 · PG19-S09 sector 7 (two Gaia within 2)
+        return min(_planets_near(state, coord, {home}, 3), 2) + _planets_near(state, coord, {'Gaia'}, 2)
     if faction in ('BalTaks', 'Terrans'):                       # PG03-S30 transdim beside the start · PG03-S41
         return 2*_planets_near(state, coord, {'Transdim'}, 1) + _planets_near(state, coord, {'Transdim'}, 2)
     if faction == 'Gleens':                                     # PG04-S09 yellow and Gaia within 2
@@ -7332,6 +7334,28 @@ def place_ship_score(state, actor, coord):
     return best
 
 
+def place_required(state, actor, coord, home):
+    """Step 1 of the place key: the faction's one required minimum (PLACE_REQUIRED), 1 for every other faction."""
+    from strategy_teacher import distance
+    player = state['players'][actor]
+    faction = player['faction']
+    jump = _base_reach(player) + QIC_RANGE
+    if faction == 'Firaks':                                     # PG03-S06 gray within base reach + one QIC jump
+        return int(_planets_near(state, coord, {home}, jump) >= 1)
+    if faction == 'Bescods':
+        mine = [s['hex'] for s in player['structures'] if s.get('hex')]
+        seen = {c for c, cell in state['board']['hexes'].items() if c != coord and _free_planet(cell)
+                and cell['planet']['planet_type'] == home and any(distance(h, c) <= jump for h in [coord, *mine])}
+        # debate 1/1: PG13-S13 is a faction-choice threshold, so here a preference count (more is better up to the
+        # goal of 6), not a ban; when every place is below 4 the next keys decide.
+        return min(len(seen) + len(mine) + 1, PLACE_BESCODS_GOAL)
+    if faction == 'HadschHallas':                               # PG03-S34 one red within QIC distance is enough
+        return int(_planets_near(state, coord, {home}, jump) >= 1)
+    if faction == 'Itars':                                      # PG23-S10 two white within 1-2 is enough
+        return int(_planets_near(state, coord, {home}, 2) >= 2)
+    return 1                                                    # no required condition in the sources
+
+
 def place_rules_key(state, actor, coord):
     from faction_teachers.profiles import profiles
     from strategy_teacher import distance
@@ -7339,18 +7363,7 @@ def place_rules_key(state, actor, coord):
     profile = profiles().get(player['faction'])
     home = profile.home if profile else None
     mine = [s['hex'] for s in player['structures'] if s.get('hex')]
-    jump = _base_reach(player) + QIC_RANGE
-    required = 1
-    if player['faction'] in PLACE_GRAY:
-        gray = _planets_near(state, coord, {home}, jump)
-        if player['faction'] == 'Bescods':
-            seen = {c for c, cell in state['board']['hexes'].items() if c != coord and _free_planet(cell)
-                    and cell['planet']['planet_type'] == home and any(distance(h, c) <= jump for h in [coord, *mine])}
-            # debate 1/1: PG13-S13 is a faction-choice threshold, so here a preference count (more is better up to the
-            # goal of 6), not a ban; when every place is below 4 the next keys decide.
-            required = min(len(seen) + len(mine) + 1, PLACE_BESCODS_GOAL)
-        else:
-            required = int(gray >= 1)
+    required = place_required(state, actor, coord, home)
     sites = _future_opponent_sites(state, actor)
     near_now = lambda c: _next_to_opponent(state, actor, c) or _near_sites(state, actor, c, sites)
     near = 0

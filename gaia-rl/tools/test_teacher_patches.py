@@ -3574,6 +3574,20 @@ class PlaceRulesTests(unittest.TestCase):
     def test_switch_is_registered(self):
         self.assertIn('place_rules', tp.SWITCHES)
 
+    def test_required_is_one_per_faction_table(self):
+        snapshot = self.snapshots[0]
+        actor = snapshot['player']
+        coord = next(c['action']['coord'] for c in snapshot['candidates'] if c['action']['type'] == 'PlaceStartingStructure')
+        self.assertEqual(tp.PLACE_REQUIRED, frozenset({'Firaks', 'Bescods', 'HadschHallas', 'Itars'}))
+        for faction, home in (('Lantids', 'Blue'), ('Ambas', 'Brown'), ('Gleens', 'Yellow')):
+            state = copy.deepcopy(snapshot['state'])
+            state['players'][actor]['faction'] = faction
+            self.assertEqual(tp.place_required(state, actor, coord, home), 1)
+        for faction, home in (('HadschHallas', 'Red'), ('Itars', 'White'), ('Firaks', 'Gray')):
+            state = copy.deepcopy(snapshot['state'])
+            state['players'][actor]['faction'] = faction
+            self.assertIn(tp.place_required(state, actor, coord, home), (0, 1))
+
     def test_ship_score_adds_to_expansion_room(self):
         from strategy_teacher import distance
         snapshot = self.snapshots[0]
