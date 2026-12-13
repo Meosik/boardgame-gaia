@@ -236,6 +236,8 @@ class FiraksRulesTest(unittest.TestCase):
         self.assertIs(fr.last_ts_scores(snap(actions, me=no_pi), scores, no_pi), scores)
         alone = [(1.0, 'ts')]
         self.assertIs(fr.last_ts_scores(snap(actions[:1], me=me), alone, me), alone)
+        self.assertIs(fr.last_ts_scores(snap(actions, me=me, rnd=6), scores, me), scores)      # round 6: the search's
+        self.assertIsNot(fr.last_ts_scores(snap(actions, me=me, rnd=5), scores, me), scores)
 
     def test_lab_upgrade_leads_without_trading_stations_left(self):
         actions = [upgrade({'Academy': 'Science'}, coord='0,0'), upgrade('PlanetaryInstitute', coord='1,0'),
@@ -249,6 +251,7 @@ class FiraksRulesTest(unittest.TestCase):
         self.assertIs(fr.lab_lead_scores(snap(actions, me=full), free, full), free)   # Twilight's lab is the best already
         left = player(structures=('TradingStation', 'TradingStation', 'TradingStation', 'Mine'))
         self.assertIs(fr.lab_lead_scores(snap(actions, me=left), scores, left), scores)
+        self.assertIs(fr.lab_lead_scores(snap(actions, me=full, rnd=6), scores, full), scores)  # round 6: the search's
 
     # A-7 the power actions
     def test_ore_action_first_in_rounds_one_and_two(self):

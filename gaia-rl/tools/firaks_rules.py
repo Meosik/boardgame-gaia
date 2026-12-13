@@ -55,6 +55,7 @@ RELEASED_ADVANCED = 1                                           # cut_bad: 4 VP 
 SCORE_CONDITIONS = ('UpgradeTradingStation', 'UpgradeLargeBuilding')   # A-2
 BIG_BUILDING_CONDITION = 'UpgradeLargeBuilding'                 # A-2
 BIG_TARGETS = ('PlanetaryInstitute', 'Academy')                 # A-6
+SEARCH_FROM_ROUND = 6                                           # A-6: round 6 is left to the search (R6-4 C)
 
 
 def _tp():
@@ -166,7 +167,7 @@ def last_ts_scores(snapshot, scores, player):
     tp = _tp()
     state = snapshot['state']
     kinds = _kinds(player)
-    if not _acting(state) or 'PlanetaryInstitute' not in kinds or 'ResearchLab' not in kinds \
+    if not _acting(state) or (state.get('round') or 0) >= SEARCH_FROM_ROUND or 'PlanetaryInstitute' not in kinds or 'ResearchLab' not in kinds \
             or player.get('faction_special_action_used_this_round') or _trading_stations(player) != TRADING_STATION_LEFT - 1:
         return scores
     cands = snapshot['candidates']
@@ -182,7 +183,8 @@ def lab_lead_scores(snapshot, scores, player):
     import bescods_rules
     tp = _tp()
     state = snapshot['state']
-    if not _acting(state) or _trading_stations(player) < TRADING_STATION_LEFT:
+    if not _acting(state) or (state.get('round') or 0) >= SEARCH_FROM_ROUND \
+            or _trading_stations(player) < TRADING_STATION_LEFT:
         return scores
     cands = snapshot['candidates']
     kinds = tp._structure_kinds(player)

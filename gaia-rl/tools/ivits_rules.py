@@ -39,7 +39,8 @@ NAVIGATION_CAP = 0                                              # D-1
 TILE_PREFS = {'prefer': (4, 3, 10, 2, 5, 9), 'avoid': ()}       # D-2
 GOOD_TILES = (4, 3, 2, 5, 10, 6, 9)                             # D-2
 GAIA_RIVAL_FREE_PLANETS = 3                                     # D-4
-GAIA_PLAN_FROM_ROUND = 3                                      # A-2 (ㄷ)
+GAIA_TOP = 5                                                    # A-2 the Gaia track's last level (cap lifted)
+GAIA_PLAN_FROM_ROUND = 3                                    # A-2 (ㄷ)
 SCIENCE_TOP = 5                                                 # A-2
 TRACKS_SCIENCE = ('science', 'economy', 'ai')                   # A-2 (ㄱ)
 TRACKS_TOP = ('terraforming', 'economy', 'ai')                  # A-2 (ㄴ)
@@ -126,12 +127,15 @@ def track_caps(state, player, caps):
 
 # ── A-2 R4-5/R8-3/R8-7: guide tracks ──────────────────────────────────────────────────────────────────────────────
 def guide_tracks(player, state=None):
-    """Science, Economy, AI until Science 5, then Terraforming, Economy, AI; Gaia in front from round 3 with Gaia 0
-    (needs the state; without it the Gaia entry is left out)."""
+    """Science, Economy, AI until Science 5, then Terraforming, Economy, AI; Gaia in front from round 3 with Gaia 0,
+    or while the Gaia level is below the track top when gaia_open lifted the cap (needs the state; without it the
+    Gaia entry is left out)."""
     levels = _levels(player)
     tracks = TRACKS_SCIENCE if levels.get('science', 0) < SCIENCE_TOP else TRACKS_TOP
-    if state is not None and (state.get('round') or 0) >= GAIA_PLAN_FROM_ROUND and levels.get('gaia', 0) == 0:
-        return ('gaia', *tracks)
+    if state is not None and (state.get('round') or 0) >= GAIA_PLAN_FROM_ROUND:
+        gaia = levels.get('gaia', 0)
+        if gaia == 0 or (gaia < GAIA_TOP and gaia_open(state, player)):
+            return ('gaia', *tracks)
     return tracks
 
 

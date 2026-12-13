@@ -133,6 +133,16 @@ class IvitsRulesTest(unittest.TestCase):
         tp._guide['ivits_rules'] = True
         self.assertEqual(tp._faction_tracks(player('Terrans')), tp.FACTION_TRACKS['Terrans'])
 
+    def test_gaia_stays_planned_past_one_when_the_cap_is_lifted(self):
+        hexes = {c: planet('Transdim') for c in ('2,0', '3,0', '2,1')}
+        me = player(gaia=1)
+        free = snap([], me=me, hexes=hexes, rival='Nevlas', rnd=3)['state']
+        self.assertIn('gaia', ir.guide_tracks(me, free))
+        self.assertIn('gaia', tp.prune_tracks(me, free, 0))
+        self.assertNotIn('gaia', ir.guide_tracks(player(gaia=5), free))
+        shut = snap([], me=me, hexes=hexes, rnd=3)['state']                # Terrans at the table: cap stays
+        self.assertNotIn('gaia', ir.guide_tracks(me, shut))
+
     def test_prune_tracks_follow_the_guide(self):
         top = player(science=5)
         state = snap([], me=top, rnd=3)['state']
