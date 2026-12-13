@@ -41,7 +41,9 @@ No code or deployment change in this cycle. Lab queue empty.
 
 ## Proposal (user decision, nothing queued)
 
-- (ㄱ) `advtile_compare.py` picks the arm from `result.json` (`a_seats` vs the BalTaks seat) instead of `--arm`; then a
+- (ㄱ) `advtile_compare.py` picks the arm from `result.json` (`a_seats` vs the BalTaks seat) instead of `--arm`, and exits as a measurement failure when any requested step has no `=== step` block in the explain
+  output (today `summarize` treats a missing step as 0 comparisons → `not_compared`; debate 1/1), with a regression test
+  for "step missing" vs "step reported with 0 comparisons"; then a
   lab command that re-analyses this saved game only (explain_ab_decisions replays B seats up to step 190, ≈10–20 min).
 - (ㄴ) More advanced-tile decisions: extra BalTaks games on other quartet-b seeds (seed count is the user's).
 Bot recommendation: (ㄱ) first; (ㄴ) only if the single decision is not clear.
