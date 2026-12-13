@@ -6,7 +6,7 @@
 2. nav_first: no move that pays QIC for range while one Navigation research step (4 knowledge, legal now)
    would reduce that QIC. Lab 183 scan: with knowledge >= 4 and a range-adding Navigation step, 27 of 155 QIC moves.
 
-3. fed_sat5: no federation with 6 or more satellites (owner 2026-12-13, E690). Lab 183: 19 of 90 federations had 6+ satellites.
+3. fed_sat5: no federation with 6 or more satellites (owner 2026-12-13, E690). Lab 183: 20 of 90 federations had 6+ satellites (6: 12, 7: 3, 8: 1, 9: 2, 11: 1, 12: 1).
 
 All are hard bans through teacher_patches._block_out, which never empties the menu."""
 RANGE_TYPES = ('Build', 'RoundBoosterTerraformBuild', 'GaiaFormation', 'EclipseAsteroidMine')
