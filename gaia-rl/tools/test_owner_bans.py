@@ -197,11 +197,16 @@ class _Branch:
 class ConservationFollowUpTests(unittest.TestCase):
     def setUp(self):
         from current_actions import conservation
-        self.conservation = conservation
-        self.saved = conservation.critical_paths
+        import resource_plans.funding as funding
+        import four_factions.teacher as native
+        self.conservation, self.funding, self.native = conservation, funding, native
+        self.saved = (conservation.critical_paths, funding.critical_paths, native.critical_proofs)
 
     def tearDown(self):
-        self.conservation.critical_paths = self.saved
+        (self.conservation.critical_paths, self.funding.critical_paths, self.native.critical_proofs) = self.saved
+
+    def capped(self, env, start):
+        return owner_bans._capped(self.saved[0], '')(env, start, 0)
 
     def build(self, satellites):
         def player(ore, qic):
@@ -222,19 +227,32 @@ class ConservationFollowUpTests(unittest.TestCase):
 
     def test_over_cap_follow_up_is_no_path_when_capped(self):
         env, start = self.build(10)
-        self.assertEqual(owner_bans.capped_critical_paths(env, start, 0), {})
+        self.assertEqual(self.capped(env, start), {})
 
     def test_over_cap_follow_up_is_a_path_in_the_unchanged_baseline(self):
         env, start = self.build(10)
-        self.assertEqual(len(self.conservation.critical_paths(env, start, 0)), 2)
+        self.assertEqual(len(self.saved[0](env, start, 0)), 2)
 
     def test_in_cap_follow_up_kept_when_capped(self):
         env, start = self.build(3)
-        self.assertEqual(len(owner_bans.capped_critical_paths(env, start, 0)), 2)
+        self.assertEqual(self.capped(env, start), self.saved[0](env, start, 0))
 
-    def test_install_replaces_critical_paths(self):
-        owner_bans.install()
-        self.assertIs(self.conservation.critical_paths, owner_bans.capped_critical_paths)
+    def test_free_conversions_wrapper_answers_allowed_not_blocked(self):
+        env, start = self.build(10)
+        base = self.saved[0]
+        def free(env, snapshot, index):
+            return base(env, snapshot, index) or {'': set()}
+        free.__wrapped__ = base
+        self.assertEqual(owner_bans._capped(free, '')(env, start, 0), {'': set()})
+
+    def test_install_patches_conservation_funding_and_native(self):
+        owner_bans.install_follow_up_cap()
+        self.assertTrue(self.conservation.critical_paths._fed_sat5)
+        self.assertIs(self.funding.critical_paths, self.conservation.critical_paths)
+        self.assertTrue(self.native.critical_proofs._fed_sat5)
+        once = self.conservation.critical_paths
+        owner_bans.install_follow_up_cap()
+        self.assertIs(self.conservation.critical_paths, once)
 
 
 class SatelliteLimitTests(unittest.TestCase):
