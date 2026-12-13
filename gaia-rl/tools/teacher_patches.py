@@ -1363,7 +1363,7 @@ def guide_opening_labels(faction, snapshot=None):
     whose needs are not met come last (stable). The tech-federation and Darkanian branches have their own condition."""
     labels = _guide_opening_labels(faction, snapshot)
     if not _opening_needs_on(snapshot) or faction in OPENING_NEEDS_KEEP_ORDER or faction not in OPENING_NEEDS \
-            or labels is TECH_FEDERATION_OPENINGS.get(faction):
+            or labels is TECH_FEDERATION_OPENINGS.get(faction) or (faction == 'Terrans' and _guide.get('terrans_rules')):
         return labels
     return tuple(sorted(labels, key=lambda label: bool(opening_need_missing(snapshot, label))))
 
@@ -1372,6 +1372,9 @@ def _guide_opening_labels(faction, snapshot=None):
     if snapshot is not None and faction == 'Itars' and _guide.get('itars_rules'):  # R3-4a/R10-6/R10-7 one pair (E668)
         import itars_rules
         return itars_rules.openings(snapshot)
+    if snapshot is not None and faction == 'Terrans' and _guide.get('terrans_rules'):   # R3-1/R3-6/R10-2 (E672)
+        import terrans_rules
+        return terrans_rules.openings(snapshot)
     if snapshot is not None and _part({'faction': faction}, 'opening_res'):
         if faction == 'Darkanians':
             return DARKANIAN_OPENINGS[darkanian_terraforming(snapshot) >= DARKANIAN_TERRA_RICH]
@@ -1761,6 +1764,10 @@ def _near_sites(state, actor, coord, sites):
 
 def _early_terrans_gaia(state, actor):
     player = state['players'][actor]
+    if _guide.get('terrans_rules') and player['faction'] == 'Terrans':        # R3-11 council start: Gaia research at once (E672)
+        import terrans_rules
+        if terrans_rules.council_start(player):
+            return False
     return _part(player, 'terrans_gaia_late') and state['round'] < TERRANS_GAIA_FROM_ROUND
 
 
@@ -3270,6 +3277,9 @@ def _track_caps(player, table=True, state=None):
     if _guide.get('lantids_rules') and player['faction'] == 'Lantids':             # R4-4 Economy 3 (E670)
         import lantids_rules
         caps = lantids_rules.track_caps(state, caps)
+    if state is not None and _guide.get('terrans_rules') and player['faction'] == 'Terrans':   # R4-4/R4-1 (E672)
+        import terrans_rules
+        caps = terrans_rules.track_caps(state, player, caps)
     return caps
 
 
@@ -3824,6 +3834,9 @@ def academy_kind_scores(env, snapshot, scores):
     elif _guide.get('lantids_rules') and player['faction'] == 'Lantids':           # R6-4 QIC academy (E670)
         import lantids_rules
         allowed = lantids_rules.academy_only(player)
+    elif _guide.get('terrans_rules') and player['faction'] == 'Terrans':           # R3-8 knowledge academy (E672)
+        import terrans_rules
+        allowed = terrans_rules.academy_only(player)
     elif allowed is None or not _part(player, 'academy_kind'):
         return scores
 
@@ -4196,10 +4209,14 @@ def tile_prefs_scores(env, snapshot, scores):
     if _guide.get('ambas_rules') and player['faction'] == 'Ambas':          # ambas_rules orders the tiles (E667)
         return scores
     prefs = TILE_PREFS.get(player['faction'])
+    terrans = _guide.get('terrans_rules') and player['faction'] == 'Terrans'
+    if terrans:                                                              # R5-1 tile 10 over 9 (E672)
+        import terrans_rules
+        prefs = terrans_rules.TILE_PREFS
     if 'ActionPhase' not in phase and not ('GaiaDecisionPending' in phase and prefs is not None
                                            and prefs.get('only') == 'ability'):
         return scores
-    if prefs is None or not _part(player, 'tile_prefs'):
+    if prefs is None or not (terrans or _part(player, 'tile_prefs')):
         return scores
     prefer, avoid = prefs['prefer'], prefs['avoid']
     if prefs.get('late_from') and state['round'] >= prefs['late_from']:
@@ -5237,6 +5254,9 @@ def _plan_tracks(state, actor):
             tracks = [t for t in tracks if t != 'gaia']
     elif faction == 'Xenos' and gaia_rival:                    # X3 / B15-02 (niche_tracks' reading)
         tracks = [t for t in tracks if t != 'gaia']
+    if _guide.get('terrans_rules') and faction == 'Terrans':                          # R4-1/R4-2/R4-6/R4-7 (E672)
+        import terrans_rules
+        tracks = list(terrans_rules.guide_tracks(state, player))
     if faction == 'Taklons' and _part(player, 'mj01') and TFMARS_SHIP in (player.get('explored_ships') or ()):
         tracks.append('gaia')      # user 10-24: T F Mars forms at once, no tokens locked — Gaia 1 for the former only
     if 'gaia' not in tracks and _asteroid_gaia(state, player):
@@ -7028,6 +7048,9 @@ def booster_tier_value(snapshot, booster):
     if _guide.get('taklons_rules') and player['faction'] == 'Taklons':          # R2-1 range booster second (E671)
         import taklons_rules
         pref = taklons_rules.booster_pref(snapshot, player, booster, pref)
+    if _guide.get('terrans_rules') and player['faction'] == 'Terrans':          # R2-2 ore + 2 tokens booster no longer avoided (E672)
+        import terrans_rules
+        pref = terrans_rules.booster_pref(booster, pref)
     return value + pref
 
 
@@ -7527,6 +7550,11 @@ def prune_tracks(player, state=None, actor=None):
     if _guide.get('taklons_rules') and player['faction'] == 'Taklons':               # R4-1/R5-1 (E671)
         import taklons_rules
         tracks = taklons_rules.guide_tracks(player)
+    if _guide.get('terrans_rules') and player['faction'] == 'Terrans':               # R4-1/R4-2/R4-4 (E672)
+        import terrans_rules
+        tracks = terrans_rules.guide_tracks(state, player)
+        if state is not None:
+            caps = terrans_rules.track_caps(state, player, caps)
     attack =[t for t in tracks
               if levels.get(t, 0) < caps.get(t, 5)][:2]
     if levels.get('navigation', 0) < 2:
@@ -7595,6 +7623,9 @@ def _tile_class(state, player, tile):
     if _guide.get('lantids_rules') and player['faction'] == 'Lantids':      # R5-3b charge-4 tile by condition (E670)
         import lantids_rules
         good, avoid = lantids_rules.prune_tiles(state, player, good, avoid)
+    if _guide.get('terrans_rules') and player['faction'] == 'Terrans':      # R5-1 tiles 10, 8, 3 good, 9 avoided (E672)
+        import terrans_rules
+        good, avoid = terrans_rules.prune_tiles(good, avoid)
     kinds = [_kind_of(s) for s in player['structures']]
     labs, rnd = kinds.count('ResearchLab'), state['round']
     slots = (state.get('research_board') or {}).get('tech_tile_slots') or ()
@@ -8060,6 +8091,10 @@ def _bad_advanced(state, player, action):
     if tile == 9 and _guide.get('baltaks_rules') and player['faction'] == 'BalTaks':   # Q-cutbad-1 (E666)
         import baltaks_rules
         if baltaks_rules.release_gaia_tile(state, player):
+            return False
+    if tile == 9 and _guide.get('terrans_rules') and player['faction'] == 'Terrans':   # Q-cutbad-1 (E672)
+        import terrans_rules
+        if terrans_rules.release_gaia_tile(state, player):
             return False
     if tile == 9 and _guide.get('itars_rules') and player['faction'] == 'Itars':       # Q-cutbad-1 (E668)
         import itars_rules
@@ -10432,6 +10467,8 @@ SWITCHES = {
                       'what': 'Lantids rules table (rules/lantids-code-plan-20261213.md): round targets by a neighbour within 1 (Economy 2 then Science, or Economy 3 with a good advanced tile on Economy; without one Navigation 1, Economy 2, Navigation 2 after the institute), guide tracks economy/science/ai, Economy cap 3 with that tile, big-building start booster unpenalised, charge-4 tile with 6 tokens or a sure 7-credit action, first 4-credit tile kept by the prune, every round-1 charge taken, round-1 power actions 7 credits/2 ore then 2 knowledge, at most 6 cohabiting mines in rounds 1-5, no own-planet mine in a federation, satellites 2 (first federation 1), first token tech tile/credits/2 ore, QIC academy only, token replay compared first; advanced tile order not coded'},
     'taklons_rules': {'flag': 'taklons_rules', 'status': 'trial', 'entry': 'E671', 'hits': True,
                       'what': 'Taklons rules table (rules/taklons-code-plan-20261213.md): guide tracks economy/science/terraforming, round targets Science 3 then Economy 2 (Economy 2 then Science 3 with the charge-4 tile under Economy or the mine 3 VP advanced tile on it), charge-4 tile under Gaia when a Gaia-1 former can be thrown in rounds 1-2, power 4 + big buildings and 1 knowledge + lab start boosters first, credits/Gaia, trading-station and mine pass boosters behind, no institute in rounds 1-3 except a big-building round or booster, a Gaia plan or a short federation, institute first from round 5 with a satellites final tile, burns before the institute keep 3 tokens and none with a Gaia plan (except one that opens the 7-power 3-knowledge action), range booster second after the first boosters, round-end 3-knowledge power action or research step before a pass; advanced tile order not coded'},
+    'terrans_rules': {'flag': 'terrans_rules', 'status': 'trial', 'entry': 'E672', 'hits': True,
+                      'what': 'Terrans rules table (rules/terrans-code-plan-20261213.md): council opening only when its condition holds (2 Transdim planets near, both starts beside a rival, 12 tokens) else lab openings by reachable planets and round tile, academy first on a bad map, early Gaia research on a council start, tracks Gaia/AI/Navigation/Economy (+ Science on its tiles) with no Gaia rival and Terraforming cap 1, Terraforming/AI/Navigation/Economy with Gaia cap 1 against BalTaks/Gleens/Itars, knowledge academy only, tiles 10/8/3 good and 9 avoided, ore + 2 tokens booster no longer avoided, credits/Gaia pass booster first and instant Gaia last with the council, no institute from round 2 without a former, burns only when they open a move, no former on an Asteroid in rounds 1-4, advanced tile 9 released from cut_bad; advanced tile order not coded'},
 }
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 
@@ -10497,6 +10534,9 @@ def teacher_current(seed, switches=(), **kwargs):
     if 'taklons_rules' in switches:
         import taklons_rules
         taklons_rules.install()
+    if 'terrans_rules' in switches:
+        import terrans_rules
+        terrans_rules.install()
     return teacher
 
 
