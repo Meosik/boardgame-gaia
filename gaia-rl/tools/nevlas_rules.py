@@ -13,7 +13,8 @@ institute: no power action and no free action spending power (the ability is all
 opening (debate 1/1) · R5-5 big-buildings power-4 standard tile only with the first academy · R5-6/R5-7 advanced tile
 order · R6-1 knowledge academy only, academy before a new research lab · R8-3/R8-4 a burn only when burn -> free
 conversion -> build / research / pass opens one of: the 4th-knowledge step, the last mine of round 1 alone,
-a research lab with an advanced tile, a move while the R2-1 booster is still in the pool and a rival plays on."""
+a research lab with an advanced tile — new against the same conversions without the burn (debate 1/1). The booster
+grab of R8-4 has no burn path (a burn never opens the pass) and is left to the search (debate 1/1)."""
 import json
 
 NAME = 'nevlas_rules'
@@ -228,7 +229,12 @@ def _moves(candidates):
 def _reachable(env, snapshot, index):
     """Non-free moves legal after the burn, or after the burn and one conversion (largest count of each kind)."""
     after_env = env.fork(snapshot['decision_id'], index)
-    after = json.loads(after_env.snapshot_json())
+    return _with_conversions(after_env, json.loads(after_env.snapshot_json()))
+
+
+def _with_conversions(env, after):
+    """Non-free moves legal in `after`, or after one conversion of it (largest count of each kind)."""
+    after_env = env
     cands = after.get('candidates') or []
     found = _moves(cands)
     widest = {}
@@ -259,10 +265,9 @@ def _exception(snapshot, new):
     if (state.get('round') or 0) == 1 and all(p.get('passed') for p in others) \
             and any(a.get('type') == 'Build' and a.get('coord') is not None for a in new):
         return True                                                         # (ㄴ) last mine of round 1
-    # (ㄹ) booster grab (bot's reading): the burn opens a power action to play before the pass while the R2-1
-    # booster is still in the pool and a rival still plays (could pass first and take it)
-    return SETUP_BOOSTER in (state.get('boosters') or ()) and any(not p.get('passed') for p in others) \
-        and any(a.get('type') == 'PowerAction' for a in new)
+    # (ㄹ) booster grab: a burn never opens the pass and a power action delays it, so no burn path takes a booster
+    # first; left to the search (debate 1/1)
+    return False
 
 
 def burn_scores(env, snapshot, scores):
@@ -275,7 +280,10 @@ def burn_scores(env, snapshot, scores):
     if not burns:
         return scores
     four = nevlas_tracks.next_step(snapshot, tp.KEEP_TOKENS)
-    now = _moves(cands)
+    try:                        # baseline: the same conversions without the burn (debate 1/1)
+        now = _with_conversions(env, snapshot)
+    except Exception:
+        now = _moves(cands)
     out = set()
     for i in burns:
         if i == four:

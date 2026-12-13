@@ -185,11 +185,26 @@ class NevlasRulesTest(unittest.TestCase):
         self.assertTrue(self.burn(after(BUILD, new), rnd=1))
         self.assertTrue(self.burn(after(BUILD, new), rnd=2, rival=rivals_done))
 
-    def test_burn_kept_for_booster_grab(self):
+    def test_booster_in_pool_is_no_burn_exception(self):
         power = {'type': 'PowerAction', 'id': 4}
-        self.assertFalse(self.burn(after(BUILD, power), boosters=[4, 5]))
-        self.assertTrue(self.burn(after(BUILD, power), boosters=[5]))
-        self.assertTrue(self.burn(after(BUILD, power), boosters=[4, 5], rival=player('Geodens', passed=True)))
+        self.assertTrue(self.burn(after(BUILD, power), boosters=[4, 5]))     # debate 1/1: no burn path grabs it
+
+    def test_burn_blocked_when_the_conversion_alone_opens_it(self):
+        convert = {'type': 'FreeAction', 'kind': 'PowerToCredit', 'count': 2}
+        research = {'type': 'ResearchAdvance', 'track': 'Science'}
+
+        class IndexEnv:
+            def __init__(self, by_index):
+                self.by_index = by_index
+
+            def fork(self, decision_id, index):
+                return FakeFork(self.by_index[index])
+        snapshot = snap([BURN, BUILD, convert])
+        scores = [(9.0, 'burn'), (3.0, 'b'), (2.0, 'c')]
+        both = IndexEnv({0: after(BUILD, research), 2: after(BUILD, research)})
+        self.assertTrue(blocked(self.run_rules(snapshot, scores, env=both)[0]))
+        burn_only = IndexEnv({0: after(BUILD, research), 2: after(BUILD)})
+        self.assertFalse(blocked(self.run_rules(snapshot, scores, env=burn_only)[0]))
 
     # 10 burn index of the 4th knowledge
     def test_burn_of_next_step_kept(self):
