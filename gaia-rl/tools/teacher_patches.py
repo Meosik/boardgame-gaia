@@ -3132,6 +3132,9 @@ def track_set_scores(env, snapshot, scores):
     if _guide.get('ambas_rules') and player['faction'] == 'Ambas':                    # R4-4/R10-3 (E667)
         import ambas_rules
         tracks = ambas_rules.with_gaia(state, player, tracks)
+    if _guide.get('tinkeroids_rules') and player['faction'] == 'Tinkeroids':          # R4-1b AI from round 4 (E679)
+        import tinkeroids_rules
+        tracks = tinkeroids_rules.with_ai(state, player, tracks, caps)
     if player['faction'] == 'Xenos' and _part(player, 'mj01') and \
             state['research_board']['advanced_tech_tiles'][AI_SLOT] in GOOD_ADVANCED:
         tracks += ('ai',)      # X4 (base-factions.md:65): a good advanced tile on AI makes early AI worth it
@@ -7023,6 +7026,9 @@ def _faction_first_boosters(snapshot, player):
     if _guide.get('darkanians_rules') and player['faction'] == 'Darkanians':   # R2-1: 1-terraforming booster, instant Gaia (E676)
         import darkanians_rules
         return darkanians_rules.first_boosters(snapshot, player)
+    if _guide.get('tinkeroids_rules') and player['faction'] == 'Tinkeroids':   # R2-1: 1-terraforming booster, instant Gaia (E679)
+        import tinkeroids_rules
+        return tinkeroids_rules.first_boosters(snapshot, player)
     return ()
 
 
@@ -7150,6 +7156,9 @@ def booster_tier_value(snapshot, booster):
     if _guide.get('darkanians_rules') and player['faction'] == 'Darkanians':    # R2-1 12 before 5 among the first boosters (E676)
         import darkanians_rules
         pref = darkanians_rules.booster_pref(snapshot, player, booster, pref)
+    if _guide.get('tinkeroids_rules') and player['faction'] == 'Tinkeroids':    # R2-1 12 before 5 among the first boosters (E679)
+        import tinkeroids_rules
+        pref = tinkeroids_rules.booster_pref(snapshot, player, booster, pref)
     return value + pref
 
 
@@ -7668,6 +7677,9 @@ def prune_tracks(player, state=None, actor=None):
     if _guide.get('moweyds_rules') and player['faction'] == 'Moweyds':                # R6-1 by the opening (E677)
         import moweyds_rules
         tracks = moweyds_rules.guide_tracks(player)
+    if _guide.get('tinkeroids_rules') and player['faction'] == 'Tinkeroids':          # R4-1b AI from round 4 (E679)
+        import tinkeroids_rules
+        tracks = tinkeroids_rules.with_ai(state, player, tracks)
     attack =[t for t in tracks
               if levels.get(t, 0) < caps.get(t, 5)][:2]
     if levels.get('navigation', 0) < 2 and not ivits:                                 # Ivits: no Navigation (E674)
@@ -7745,6 +7757,9 @@ def _tile_class(state, player, tile):
     if _guide.get('firaks_rules') and player['faction'] == 'Firaks':        # R5-1 good tiles 2, 5, 10, 4, 6 (E675)
         import firaks_rules
         good, avoid = firaks_rules.prune_tiles(good, avoid)
+    if _guide.get('tinkeroids_rules') and player['faction'] == 'Tinkeroids':  # R6-1b good tiles 2, 3, 5, 11 in rounds 2-3 (E679)
+        import tinkeroids_rules
+        good = tinkeroids_rules.prune_good(state, good)
     kinds =[_kind_of(s) for s in player['structures']]
     labs, rnd = kinds.count('ResearchLab'), state['round']
     slots = (state.get('research_board') or {}).get('tech_tile_slots') or ()
@@ -10607,6 +10622,8 @@ SWITCHES = {
                       'what': 'Moweyds rules table (rules/moweyds-code-plan-20261213.md): guide tracks Navigation / Science / AI after a lab opening and Science / AI after a council start, artifact token floor 2 instead of 4 when the tokens left plus the next income tokens (institute 1, ore + 2 tokens booster 2) are 3 or more, the tech federation token first among the tokens of the same federation, rounds 1-3 the Rebellion tech tile action ahead of the T F Mars / Eclipse / Twilight 3 QIC actions and from round 4 behind them; advanced tile order not coded'},
     'spacegiants_rules': {'flag': 'spacegiants_rules', 'status': 'trial', 'entry': 'E678', 'hits': True,
                           'what': 'Space Giants rules table (rules/spacegiants-code-plan-20261213.md): mj01 Terraforming cap 0 lifted and guide tracks Navigation / Terraforming / Gaia, round 1 the Rebellion tech tile action first with 3 QIC in hand, the Eclipse research boost on a guide track first every round and the Eclipse planet type action first in rounds 5-6, no pass while the council mine action is unused and legal; advanced tile order not coded'},
+    'tinkeroids_rules': {'flag': 'tinkeroids_rules', 'status': 'trial', 'entry': 'E679', 'hits': True,
+                         'what': 'Tinkeroids rules table (rules/tinkeroids-code-plan-20261213.md): AI joins the guide tracks Science / Terraforming from round 4, standard tiles 2, 3, 5, 11 good for the prune in rounds 2-3, with the opening goal 1PI+4M the 1-terraforming booster then the instant Gaia booster (at an instant Gaia spot) first, round 1 the Tinkering tile 1 first, the Tinkering tile 5 first in the round of 4-6 that scores 2 VP per terraforming step and not on top before it (unless the advanced tile 17 is held), the tech federation token first among the tokens of the same federation; advanced tile order not coded'},
 }
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 
@@ -10693,6 +10710,9 @@ def teacher_current(seed, switches=(), **kwargs):
     if 'spacegiants_rules' in switches:
         import spacegiants_rules
         spacegiants_rules.install()
+    if 'tinkeroids_rules' in switches:
+        import tinkeroids_rules
+        tinkeroids_rules.install()
     return teacher
 
 
