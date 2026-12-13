@@ -3213,6 +3213,9 @@ def _faction_tracks(player):
     if _guide.get('hadschhallas_rules') and player['faction'] == 'HadschHallas':     # R4-2 (E660)
         import hadschhallas_rules
         return hadschhallas_rules.guide_tracks(player)
+    if _guide.get('nevlas_rules') and player['faction'] == 'Nevlas':                 # R4-5 (E664)
+        import nevlas_rules
+        return nevlas_rules.guide_tracks(player)
     if _part(player, 'mj01') and player['faction'] in MJ_FACTION_TRACKS:
         return MJ_FACTION_TRACKS[player['faction']]
     return FACTION_TRACKS.get(player['faction'], ())
@@ -3338,7 +3341,12 @@ def track_step_targets(state, actor):
     player = state['players'][actor]
     if _guide.get('nevlas_tracks') and player['faction'] == 'Nevlas':       # one target at a time (E561)
         import nevlas_tracks
-        track = nevlas_tracks.next_track(player, science_first(state, player))
+        if _guide.get('nevlas_rules'):                                         # R4-1/R4-3 Science first (E664)
+            import nevlas_rules
+            first = nevlas_rules.science_first(state, player)
+        else:
+            first = science_first(state, player)
+        track = nevlas_tracks.next_track(player, first)
         return [TRACK_NAMES[track]] if track else []
     if _guide.get('bescods_rules') and player['faction'] == 'Bescods':      # grey rush or science opening (E653)
         import bescods_rules
@@ -3739,6 +3747,9 @@ def academy_kind_scores(env, snapshot, scores):
     if _guide.get('hadschhallas_rules') and player['faction'] == 'HadschHallas':   # R6-1 knowledge academy (E660)
         import hadschhallas_rules
         allowed = hadschhallas_rules.academy_only(player)
+    elif _guide.get('nevlas_rules') and player['faction'] == 'Nevlas':             # R6-1 knowledge academy (E664)
+        import nevlas_rules
+        allowed = nevlas_rules.academy_only(player)
     elif allowed is None or not _part(player, 'academy_kind'):
         return scores
 
@@ -4067,6 +4078,14 @@ def _itars_ability_wanted(state, player, candidates, members, tiles):
                           if (found := [i for i in members if tiles[i] in group])), [])
 
 
+def _nevlas_gaia_ok(state, actor):
+    """nevlas_rules R5-2a (E664): the charge-4 tile under Gaia is allowed when a former can be thrown."""
+    if not _guide.get('nevlas_rules') or state['players'][actor]['faction'] != 'Nevlas':
+        return False
+    import nevlas_rules
+    return nevlas_rules.charge4_under_gaia_ok(state, actor)
+
+
 def tile_prefs_scores(env, snapshot, scores):
     from current_actions.conservation import blocked
     state, actor = snapshot['state'], snapshot.get('player')
@@ -4088,7 +4107,7 @@ def tile_prefs_scores(env, snapshot, scores):
     # A tile the guide wants only off the Gaia column (Taklons K2): there it is avoided and the next preference leads.
     slots = (state.get('research_board') or {}).get('tech_tile_slots') or ()
     on_gaia = slots[GAIA_SLOT] if len(slots) > GAIA_SLOT else None
-    if on_gaia is not None and on_gaia in prefs.get('not_under_gaia', ()):
+    if on_gaia is not None and on_gaia in prefs.get('not_under_gaia', ()) and not _nevlas_gaia_ok(state, actor):
         prefer = tuple(t for t in prefer if t != on_gaia)
         avoid = (*avoid, on_gaia)
     candidates = snapshot['candidates']
@@ -6750,6 +6769,9 @@ def _faction_first_boosters(snapshot, player):
     if _guide.get('gleens_rules') and player['faction'] == 'Gleens':          # R2-1: range +3 booster (E662)
         import gleens_rules
         return gleens_rules.first_boosters(player)
+    if _guide.get('nevlas_rules') and player['faction'] == 'Nevlas':          # R2-1: power 4 + big buildings (E664)
+        import nevlas_rules
+        return nevlas_rules.first_boosters(player)
     return ()
 
 
@@ -7317,7 +7339,7 @@ TRACK_KEYS = {'Terraforming': 'terraforming', 'Navigation': 'navigation', 'Artif
               'GaiaProject': 'gaia', 'Economy': 'economy', 'Science': 'science'}
 
 
-def prune_tracks(player):
+def prune_tracks(player, state=None, actor=None):
     """Tracks an off-track standard tile may advance: the first two attack tracks below their cap,
     plus Navigation while below 2 (table 1.1)."""
     levels, caps = player['research_tracks'], TRACK_CAPS.get(player['faction'], {})
@@ -7325,10 +7347,15 @@ def prune_tracks(player):
     if _guide.get('hadschhallas_rules') and player['faction'] == 'HadschHallas':     # R4-2 (E660)
         import hadschhallas_rules
         tracks = hadschhallas_rules.guide_tracks(player)
+    if _guide.get('nevlas_rules') and player['faction'] == 'Nevlas':                 # R4-5 (E664)
+        import nevlas_rules
+        tracks = nevlas_rules.guide_tracks(player)
     attack = [t for t in tracks
               if levels.get(t, 0) < caps.get(t, 5)][:2]
     if levels.get('navigation', 0) < 2:
         attack.append('navigation')
+    if state is not None and actor is not None and _nevlas_gaia_ok(state, actor):
+        attack.append('gaia')                                                         # R5-2a (E664)
     return set(attack)
 
 
@@ -7374,7 +7401,10 @@ def _tile_class(state, player, tile):
     kinds = [_kind_of(s) for s in player['structures']]
     labs, rnd = kinds.count('ResearchLab'), state['round']
     slots = (state.get('research_board') or {}).get('tech_tile_slots') or ()
-    if row and len(slots) > GAIA_SLOT and slots[GAIA_SLOT] == tile and tile in row.get('not_under_gaia', ()):
+    seat = next((n for n, p in enumerate(state['players']) if p is player), None) if player['faction'] == 'Nevlas' else None
+    nevlas_gaia = seat is not None and _nevlas_gaia_ok(state, seat)
+    if row and len(slots) > GAIA_SLOT and slots[GAIA_SLOT] == tile and tile in row.get('not_under_gaia', ()) \
+            and not nevlas_gaia:
         good.discard(tile)
         avoid.add(tile)                          # Taklons / Nevlas: charge 4 under Gaia (B19-S46, B19-S60)
     if player['faction'] == 'Bescods':
@@ -7406,7 +7436,8 @@ def _prune_tile(state, player, action):
     tile = choice.get('tile')
     on_track = list(slots[:len(TRACK_ORDER)])
     track = TRACK_KEYS.get(TRACK_ORDER[on_track.index(tile)] if tile in on_track else choice.get('advance_track'))
-    return PRUNE_TILE_TIERS[(_tile_class(state, player, tile), track in prune_tracks(player))]
+    actor = next((n for n, p in enumerate(state['players']) if p is player), None)
+    return PRUNE_TILE_TIERS[(_tile_class(state, player, tile), track in prune_tracks(player, state, actor))]
 
 
 def _prune_mine(state, player, action):
@@ -10168,6 +10199,8 @@ SWITCHES = {
                            'what': 'HadschHallas rules table (rules/hadschhallas-code-plan-20261213.md): guide tracks economy/navigation/terraforming, Gaia only with no Gaia rival and a Transdim in reach, token replay from round 5, 2-ore lift until the institute, knowledge academy, mine before trading station, advanced tile order'},
     'gleens_rules': {'flag': 'gleens_rules', 'status': 'trial', 'entry': 'E662', 'hits': True,
                      'what': 'Gleens rules table (rules/gleens-code-plan-20261213.md): mines-only openings, prune tiles, range booster first and no QIC booster, rounds 1-2 building bans (non-Gaia), off tracks until Navigation 2, Gaia ban with a Gaia rival, institute by reason, burns only to open a power action, tile order'},
+    'nevlas_rules': {'flag': 'nevlas_rules', 'status': 'trial', 'entry': 'E664', 'hits': True,
+                     'what': 'Nevlas rules table (rules/nevlas-code-plan-20261213.md): Science 3 first, guide tracks science/terraforming/economy, charge-4 tile under Gaia when a former can be thrown, power 4 + big buildings booster, no power before the institute in round 1 of the institute opening, power-4 tile with the first academy, knowledge academy before a new lab, advanced tile order, burns only for their exceptions'},
 }
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 
@@ -10212,6 +10245,9 @@ def teacher_current(seed, switches=(), **kwargs):
     if 'gleens_rules' in switches:
         import gleens_rules
         gleens_rules.install()
+    if 'nevlas_rules' in switches:
+        import nevlas_rules
+        nevlas_rules.install()
     return teacher
 
 
