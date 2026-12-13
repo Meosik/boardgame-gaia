@@ -194,6 +194,19 @@ class ItarsRulesTest(unittest.TestCase):
         three = player(structures=('PlanetaryInstitute', 'ResearchLab'), tiles=(2, 3, 4, 5))
         self.assertIs(ir.ability_count_scores(snap(actions, me=three, phase=phase), scores, three), scores)
 
+    # an academy counts as two building tile gains (lab then academy)
+    def test_academy_counts_twice(self):
+        actions = [{'type': 'ItarsGaiaTechChoice', 'choice': {'kind': 'Standard', 'tile': 2}},
+                   {'type': 'FinishGaiaDecision'}]
+        scores = [(9.0, 't'), (2.0, 'f')]
+        phase = {'GaiaDecisionPending': {}}
+        one = player(structures=('PlanetaryInstitute', 'Academy'), tiles=(2, 3, 4, 5, 6))
+        self.assertEqual(ir.ability_uses(one), 3)
+        self.assertIs(ir.ability_count_scores(snap(actions, me=one, phase=phase), scores, one), scores)
+        both = player(structures=('Academy', 'ResearchLab'), tiles=(2, 3, 4, 5, 6, 7, 8))
+        self.assertEqual(ir.ability_uses(both), 4)
+        self.assertEqual(values(ir.ability_count_scores(snap(actions, me=both, phase=phase), scores, both)), [2.0, 9.0])
+
     # A-7 R8-1a burns keep the next formation + 2 tokens
     def test_burn_floor(self):
         actions = [{'type': 'FreeAction', 'kind': 'BurnPower', 'count': 1},
