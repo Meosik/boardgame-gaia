@@ -18,8 +18,8 @@ def hexes(*mine, theirs=()):
     return cells
 
 
-def snap(actions, cells, knowledge=4, navigation=1):
-    me = {'player_id': 0, 'faction': 'Xenos', 'tech_tiles': [], 'covered_tech_tiles': [],
+def snap(actions, cells, knowledge=4, navigation=1, faction='Xenos'):
+    me = {'player_id': 0, 'faction': faction, 'tech_tiles': [], 'covered_tech_tiles': [],
           'research_tracks': {'navigation': navigation}, 'resources': {'knowledge': knowledge}}
     other = {'player_id': 1, 'faction': 'Terrans', 'tech_tiles': [], 'covered_tech_tiles': [],
              'research_tracks': {'navigation': 0}, 'resources': {'knowledge': 0}}
@@ -91,6 +91,14 @@ class NavFirstTests(unittest.TestCase):
         scores = [(1.0, 'a'), (BLOCKED, PREFIX + 'x'), (0.1, 'c')]
         out, _ = self.run_nav(knowledge=4, navigation=1, scores=scores)
         self.assertIs(out, scores)
+
+    def test_not_banned_for_faction_without_navigation_track(self):
+        out, scores = self.run_nav(knowledge=4, navigation=1, faction='Moweyds')
+        self.assertIs(out, scores)
+
+    def test_banned_for_navigation_faction(self):
+        out, _ = self.run_nav(knowledge=4, navigation=1, faction='Terrans')
+        self.assertEqual(live(out), [False, True, True])
 
     def test_not_banned_at_navigation_0(self):
         out, scores = self.run_nav(knowledge=4, navigation=0)

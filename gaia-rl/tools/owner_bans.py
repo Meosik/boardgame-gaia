@@ -4,7 +4,8 @@
    cheap 3-credit price is not available). Lab 183 scan: 44 of 179 trading stations paid 6 credits, 26 of them
    with a 3-credit one legal (lab/scratch_183b_scan.py).
 2. nav_first: no move that pays QIC for range while one Navigation research step (4 knowledge, legal now)
-   would reduce that QIC. Lab 183 scan: with knowledge >= 4 and a range-adding Navigation step, 27 of 155 QIC moves.
+   would reduce that QIC. Only for factions whose guide tracks include Navigation (owner 2026-12-13 clarification:
+   a faction that normally goes Navigation must not pay QIC to reach a place one Navigation step would reach). Lab 183 scan: with knowledge >= 4 and a range-adding Navigation step, 27 of 155 QIC moves.
 
 3. fed_sat5: no federation with more than 5 satellites, the first one more than 3 (owner 2026-12-13, E690 · E691). Lab 183: 20 of 90 federations had 6+ satellites; 18 of 48 first federations had 4+.
 
@@ -69,6 +70,9 @@ def nav_first_scores(env, snapshot, scores):
     from economy.teacher import range_qic
     state, actor = found
     player = state['players'][actor]
+    tp = _tp()
+    if 'navigation' not in tp._faction_tracks(player):
+        return scores
     level = player['research_tracks']['navigation']
     if player['resources']['knowledge'] < NAV_COST or level >= NAV_MAX:
         return scores
@@ -89,7 +93,6 @@ def nav_first_scores(env, snapshot, scores):
             continue
     if not out:
         return scores
-    tp = _tp()
     result = tp._block_out(scores, out, 'owner 2026-12-13: Navigation first, not QIC for range (knowledge >= 4)')
     if result is not scores:
         tp.switch_hit('nav_first', snapshot)
