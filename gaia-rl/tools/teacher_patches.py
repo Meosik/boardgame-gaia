@@ -3286,6 +3286,9 @@ def _faction_tracks(player):
     if _guide.get('ivits_rules') and player['faction'] == 'Ivits':                   # R4-5/R8-3 (E674)
         import ivits_rules
         return ivits_rules.guide_tracks(player)
+    if _guide.get('moweyds_rules') and player['faction'] == 'Moweyds':               # R6-1 by the opening (E677)
+        import moweyds_rules
+        return moweyds_rules.guide_tracks(player)
     if _part(player, 'mj01') and player['faction'] in MJ_FACTION_TRACKS:
         return MJ_FACTION_TRACKS[player['faction']]
     return FACTION_TRACKS.get(player['faction'], ())
@@ -6599,7 +6602,11 @@ def artifact_tokens_scores(env, snapshot, scores):
         return scores
     power = player['resources']['power']
     left = sum(power.get(k, 0) for k in ('bowl1', 'bowl2', 'bowl3')) - ARTIFACT_TOKENS_DISCARDED
-    if left >= ARTIFACT_TOKEN_FLOOR and player['faction'] != 'Itars':
+    floor_met = left >= ARTIFACT_TOKEN_FLOOR
+    if _guide.get('moweyds_rules') and player['faction'] == 'Moweyds':               # R9-3a/R9-4 floor 2 with income (E677)
+        import moweyds_rules
+        floor_met = moweyds_rules.artifact_ok(player, left)
+    if floor_met and player['faction'] != 'Itars':
         return scores
     live = [i for i in range(len(scores)) if not blocked(scores[i])]
     if not live:
@@ -7652,6 +7659,9 @@ def prune_tracks(player, state=None, actor=None):
     if state is not None and _guide.get('darkanians_rules') and player['faction'] == 'Darkanians':   # R4-3b caps (E676)
         import darkanians_rules
         caps = darkanians_rules.track_caps(state, player, caps)
+    if _guide.get('moweyds_rules') and player['faction'] == 'Moweyds':                # R6-1 by the opening (E677)
+        import moweyds_rules
+        tracks = moweyds_rules.guide_tracks(player)
     attack =[t for t in tracks
               if levels.get(t, 0) < caps.get(t, 5)][:2]
     if levels.get('navigation', 0) < 2 and not ivits:                                 # Ivits: no Navigation (E674)
@@ -10587,6 +10597,8 @@ SWITCHES = {
                      'what': 'Firaks rules table (rules/firaks-code-plan-20261213.md): council + trading station opening needs the credits + QIC or an ore income booster, round-1 opening order by the round tiles (lab + trading station + 2 mines first when round 2 scores big buildings and round 1 does not score trading station or big building upgrades), no Economy cap and Economy 4 / Navigation 2 round steps with Gaia 1 / 3 / 4 in rounds 3 / 4 / 5, AI behind the guide tracks from round 4 with Economy 4, standard tiles 2, 5, 10 preferred with 4 credits avoided and 2, 5, 10, 4, 6 good for the prune, no mine to trading station upgrade on the last trading station with institute and lab until the downgrade is used and the lab upgrade first with none left, 2 ore power action first in rounds 1-2 (no per-player power action record) and 2 knowledge power action for the 4th knowledge before a pass, advanced tile 1 released from cut_bad; advanced tile order not coded'},
     'darkanians_rules': {'flag': 'darkanians_rules', 'status': 'trial', 'entry': 'E676', 'hits': True,
                          'what': 'Darkanians rules table (rules/darkanians-code-plan-20261213.md): 1-terraforming booster then instant Gaia booster first with T F Mars near and no Moweyds (instant Gaia counted as terraforming supply), Economy cap 4 and income counted to 4 when Economy 4 pays at once, Terraforming cap 0 lifted, tracks other than Economy / Navigation capped at 3 with an academy and no institute unless 3 to 4 pays, QIC academy once Rebellion is explored else knowledge academy, Economy / Navigation research first under a pass advanced tile, T F Mars action first unless the Moweyds explored it, planet-types pass booster first from round 2 at 4 planet types; advanced tile order not coded'},
+    'moweyds_rules': {'flag': 'moweyds_rules', 'status': 'trial', 'entry': 'E677', 'hits': True,
+                      'what': 'Moweyds rules table (rules/moweyds-code-plan-20261213.md): guide tracks Navigation / Science / AI after a lab opening and Science / AI after a council start, artifact token floor 2 instead of 4 when the tokens left plus the next income tokens (institute 1, ore + 2 tokens booster 2) are 3 or more, the tech federation token first among the tokens of the same federation, rounds 1-3 the Rebellion tech tile action ahead of the T F Mars / Eclipse / Twilight 3 QIC actions and from round 4 behind them; advanced tile order not coded'},
 }
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 
@@ -10667,6 +10679,9 @@ def teacher_current(seed, switches=(), **kwargs):
     if 'darkanians_rules' in switches:
         import darkanians_rules
         darkanians_rules.install()
+    if 'moweyds_rules' in switches:
+        import moweyds_rules
+        moweyds_rules.install()
     return teacher
 
 
