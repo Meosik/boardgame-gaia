@@ -331,12 +331,15 @@ def codex_footer(text):
     return lines[-1].startswith('🧠 ') and '읽기 전용' in lines[-1] and not lines[0].startswith(('🔍', '💭'))
 
 
-def codex_direct_answer(rows):
+def codex_direct_answer(rows, trigger_id=None):
     """(question, answer, id of the newest answer part) of a Codex direct answer, or None.
 
-    rows: (is_self, is_codex, content, message_id, is_owner) newest first. The newest message must be a Codex one with
-    the footer; the answer is the consecutive Codex messages before it (🔍/💭 messages are not direct answers), the
-    question the owner message right before them, minus a leading bot mention or `!codex ` prefix."""
+    rows: (is_self, is_codex, content, message_id, is_owner) newest first. The newest message (or, with trigger_id, the
+    row of that message id; newer rows are skipped, none found = None) must be a Codex one with the footer; the answer
+    is the consecutive Codex messages before it (🔍/💭 messages are not direct answers), the question the owner
+    message right before them, minus a leading bot mention or `!codex ` prefix."""
+    if trigger_id is not None:
+        rows = next((rows[i:] for i, row in enumerate(rows) if row[3] == trigger_id), None)
     if not rows or not rows[0][1] or not codex_footer(rows[0][2]):
         return None
     parts = []
@@ -868,7 +871,7 @@ def main():
         await channel.send('🤖 코덱스 이상 없음 → 추천대로 진행 시작')
         await run_turn(channel, key, proceed_prompt(line))
 
-    async def codex_answer_turn(channel, key):
+    async def codex_answer_turn(channel, key, message_id):
         """The owner asked the Codex bot directly: after CODEX_ANSWER_DELAY, one resumed turn on its answer."""
         waiting[0] += 1
         try:
@@ -877,7 +880,7 @@ def main():
             async for m in channel.history(limit=20):
                 is_self = bool(client.user) and m.author.id == client.user.id
                 rows.append((is_self, is_codex(m), m.content, m.id, m.author.id == owner))
-            found = codex_direct_answer(rows)
+            found = codex_direct_answer(rows, message_id)
             if not found or found[2] in set(state.get(f'{key}:handled') or []):
                 return
             mark_handled(key, [found[2]])
@@ -896,7 +899,7 @@ def main():
         key = str(message.channel.id)
         if codex_footer(message.content):
             if os.environ.get('CODEX_ANSWER_TURNS', '1') != '0':
-                asyncio.create_task(codex_answer_turn(message.channel, key))
+                asyncio.create_task(codex_answer_turn(message.channel, key, message.id))
             return
         pending = debates.get(key)   # (task, (round, rounds)) while the rest of a round is awaited
         round_of = debate_round_of(message.content)

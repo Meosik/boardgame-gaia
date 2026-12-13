@@ -504,6 +504,11 @@ def main():
                 if command:
                     await run_command(message, command)
                     return
+                # A fresh review state: the Claude bot opens a turn on this answer (CODEX_ANSWER_TURNS), and its reply
+                # must get its own review round, not be appended to an old turn that may have used its rounds.
+                cancel_timer(key)
+                turns[key] = {'user': '(코덱스 직접 질문) ' + addressed, 'before': await git('rev-parse', 'HEAD'),
+                              'claude': [], 'exchange': [], 'round': 0, 'skip': False, 'own': None, 'rounds': 1}
                 await message.add_reaction('⏳' if busy else '👀')
                 await track(answer(message, addressed))
                 return
