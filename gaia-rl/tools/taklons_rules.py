@@ -18,12 +18,13 @@ Economy (the Economy cap 2 stays) · A-5 R3-5/R6-1a/R6-2/R6-3/R8-6b no institute
 round scores big buildings, (ㄴ) the big-building booster (4) is held, (ㄷ) a Gaia plan (Gaia 1+ or an idle former),
 (ㄹ) the next federation lacks tokens (_fed_refill_short); with a MostSatellites final tile the institute leads the
 big-building upgrades from round 5 · A-6 R8-1a/R8-1b before the institute: with no Gaia plan no burn that leaves fewer
-than 3 bowl tokens (brainstone included), with a Gaia plan no burn.
+than 3 bowl tokens (brainstone included), with a Gaia plan no burn, except a burn that makes the 3-knowledge power action (cost 7, bowl 3) affordable while
+knowledge < 4 <= knowledge + 3 · A-4 R8-4 when a Pass leads: with knowledge 1-3 the live 3-knowledge power action (id 1)
+goes first if a research step (track < 5, under its cap) would then be affordable; with 4+ knowledge the best live
+ResearchAdvance goes first · A-1 R2-1 the range booster (8) is the second start-booster choice: booster_pref adds +10
+(RANGE_BOOSTER_BONUS) when a target only the range +3 reaches exists (_range_booster_target).
 Not coded: A-3 R5-4 the advanced tile preference order (waits for a separate analysis, owner 12-13); cut_bad
-(BAD_ADVANCED) is unchanged for Taklons (Q-cutbad-1); A-4 R8-4 the round-end 3-knowledge power action (nevlas
-knowledge_four is Nevlas' own power-to-knowledge ability and its wrappers are gated on Nevlas; Taklons' power action 1
-has no such machinery), so the A-6 Gaia-plan burn ban has no 3-knowledge exception; the second-choice range booster (8)
-after the first boosters (the first pick is a flag, not an order).
+(BAD_ADVANCED) is unchanged for Taklons (Q-cutbad-1).
 
 Bot's readings: "가이아 계획" = Gaia track 1+ or an idle Gaia former; "의회 뒤" = a PlanetaryInstitute among our
 structures; the council ban is rounds 1-3 only (4R on is the search's); "이번 라운드 점수가 큰 건물" = the round tile of
@@ -44,6 +45,11 @@ BIG_BOOSTER = 4
 COUNCIL_LAST_ROUND = 3                                           # A-5
 SATELLITE_FINAL, SATELLITE_ROUND = 'MostSatellites', 5           # A-5
 BURN_FLOOR = 3                                                   # A-6
+KNOWLEDGE_ACTION, KNOWLEDGE_ACTION_GAIN = 1, 3                   # A-4 power action 1 = 3 knowledge (POWER_ACTION_KNOWLEDGE)
+KNOWLEDGE_ACTION_COST = 7                                        # engine power_action_cost(1) = 7
+RESEARCH_COST = 4                                                # knowledge per research step
+RESEARCH_TRACKS = ('terraforming', 'navigation', 'ai', 'gaia', 'economy', 'science')
+RANGE_BOOSTER_BONUS = 10.0                                       # A-1: 8 = 9.0 + 1 target + 10 clears 9.4 + pass-count terms
 
 
 def _tp():
@@ -207,12 +213,74 @@ def burn_scores(snapshot, scores, player):
     plan = gaia_plan(player)
     held = tp._bowl_tokens(player)
     act = [c['action'] for c in snapshot['candidates']]
+    bowl3 = ((player.get('resources') or {}).get('power') or {}).get('bowl3', 0)
+
+    def action_burn(a):      # A-6 exception: the burn makes the 3-knowledge power action affordable (bowl 3 = 7)
+        return _knowledge_short(player) and bowl3 < KNOWLEDGE_ACTION_COST <= bowl3 + a.get('count', 1)
     out = {i for i in _live(scores) if tp._free_kind(act[i], 'BurnPower')
-           and (plan or held - act[i].get('count', 1) < BURN_FLOOR)}
+           and (plan or held - act[i].get('count', 1) < BURN_FLOOR)
+           and not (plan and action_burn(act[i]))}
     result = tp._block_out(scores, out, 'taklons_rules R8-1: burns before the institute keep 3 tokens, none with a Gaia plan')
     if result is not scores:
         _hit(snapshot)
     return result
+
+
+# ── A-4 R8-4: the round-end 3-knowledge power action ──────────────────────────────────────────────────────────────
+def _knowledge(player):
+    return (player.get('resources') or {}).get('knowledge', 0)
+
+
+def _knowledge_short(player):
+    """Fewer than 4 knowledge, but 4+ after the 3-knowledge power action."""
+    k = _knowledge(player)
+    return k < RESEARCH_COST <= k + KNOWLEDGE_ACTION_GAIN
+
+
+def _step_open(state, player):
+    """A research track below 5 and not at its cap."""
+    caps, levels = _tp()._track_caps(player, state=state), _levels(player)
+    return any(levels.get(t, 0) < min(caps.get(t, 5), 5) for t in RESEARCH_TRACKS)
+
+
+def research_scores(snapshot, scores, player):
+    import bescods_rules
+    state = snapshot['state']
+    if not _acting(state):
+        return scores
+    act = [c['action'] for c in snapshot['candidates']]
+    live = _live(scores)
+    if not live:
+        return scores
+    best = bescods_rules._best(scores, live)
+    if act[best].get('type') != 'Pass':
+        return scores
+    if _knowledge_short(player):
+        power = [i for i in live if act[i].get('type') == 'PowerAction' and act[i].get('id') == KNOWLEDGE_ACTION]
+        if power and _step_open(state, player):
+            _hit(snapshot)
+            return bescods_rules._swap_to(scores, bescods_rules._best(scores, power), best,
+                                          'taklons_rules R8-4: 3 knowledge before the pass opens a research step')
+    elif _knowledge(player) >= RESEARCH_COST:
+        steps = [i for i in live if act[i].get('type') == 'ResearchAdvance']
+        if steps:
+            _hit(snapshot)
+            return bescods_rules._swap_to(scores, bescods_rules._best(scores, steps), best,
+                                          'taklons_rules R8-4: the research step before the pass')
+    return scores
+
+
+# ── A-1 R2-1: the range booster second ────────────────────────────────────────────────────────────────────────────
+def booster_pref(snapshot, player, booster, pref):
+    """The range booster (8) leads the other non-first boosters when a target only it reaches exists (the bonus
+    exceeds BOOSTER_CHARGES 9.4 at most plus the pass-count terms)."""
+    tp = _tp()
+    if booster != tp.RANGE_BOOSTER:
+        return pref
+    state = snapshot['state']
+    if not tp._range_booster_target(state, player, tp._gaia_one_in_round_one(state, player)):
+        return pref
+    return pref + RANGE_BOOSTER_BONUS
 
 
 def scores_adjust(env, snapshot, scores):
@@ -222,6 +290,7 @@ def scores_adjust(env, snapshot, scores):
         return scores
     scores = council_scores(snapshot, scores, player)
     scores = burn_scores(snapshot, scores, player)
+    scores = research_scores(snapshot, scores, player)
     return pass_scores(snapshot, scores)
 
 

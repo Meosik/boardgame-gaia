@@ -14,7 +14,7 @@ BOARD_MINE_ECO = [11, 12, 19, 9, 4, 1]          # advanced tile 4 on Economy
 
 
 def player(faction='Taklons', structures=('Mine',), hexes=None, eco=0, sci=0, gaia=0, nav=0, bowls=(4, 4, 0),
-           booster=None, formers=0):
+           booster=None, formers=0, knowledge=4):
     hexes = hexes or [f'{n},0' for n in range(len(structures))]
     return {'faction': faction, 'player_id': 0, 'booster': booster,
             'research_tracks': {'navigation': nav, 'gaia': gaia, 'ai': 0, 'terraforming': 0, 'economy': eco,
@@ -24,7 +24,7 @@ def player(faction='Taklons', structures=('Mine',), hexes=None, eco=0, sci=0, ga
             'passed': False, 'explored_ships': [], 'gaiaformers_total': formers, 'gaiaformers_deployed': 0,
             'gaiaformers_in_gaia_area': 0,
             'resources': {'power': dict(zip(('bowl1', 'bowl2', 'bowl3'), bowls)), 'qic': 1, 'credits': 10, 'ore': 4,
-                          'knowledge': 4, 'spent_gaia_formers': 0}}
+                          'knowledge': knowledge, 'spent_gaia_formers': 0}}
 
 
 def snap(actions, me=None, rnd=2, slots=None, board=None, round_tiles=None, finals=None, hexes=None):
@@ -197,6 +197,72 @@ class TaklonsRulesTest(unittest.TestCase):
         built = player(structures=('PlanetaryInstitute',), bowls=(2, 2, 0), gaia=1)
         self.assertIs(kr.burn_scores(snap(actions), scores, built), scores)
 
+    # A-6 exception: the burn that opens the 3-knowledge power action
+    def test_burn_exception_for_knowledge_action(self):
+        actions = [{'type': 'FreeAction', 'kind': 'BurnPower', 'count': 1}, {'type': 'Pass'}]
+        scores = [(9.0, 'b'), (1.0, 'p')]
+        me = player(bowls=(0, 6, 6), gaia=1, knowledge=2)          # bowl 3 = 6, burn 1 -> 7 = the action cost
+        self.assertIs(kr.burn_scores(snap(actions), scores, me), scores)
+        me = player(bowls=(0, 6, 6), gaia=1, knowledge=4)          # knowledge condition fails
+        self.assertTrue(blocked(kr.burn_scores(snap(actions), scores, me)[0]))
+        me = player(bowls=(0, 6, 5), gaia=1, knowledge=2)          # 5 + 1 < 7
+        self.assertTrue(blocked(kr.burn_scores(snap(actions), scores, me)[0]))
+        me = player(bowls=(0, 6, 7), gaia=1, knowledge=2)          # already affordable
+        self.assertTrue(blocked(kr.burn_scores(snap(actions), scores, me)[0]))
+        me = player(bowls=(2, 2, 0), knowledge=2)                  # no Gaia plan: floor 3 stays
+        self.assertIs(kr.burn_scores(snap(actions), scores, me), scores)
+        me = player(bowls=(1, 2, 0), knowledge=2)
+        self.assertTrue(blocked(kr.burn_scores(snap(actions), scores, me)[0]))
+
+    # A-4 R8-4 round-end research
+    def test_knowledge_action_before_pass(self):
+        actions = [{'type': 'Pass'}, {'type': 'PowerAction', 'id': 1}, {'type': 'PowerAction', 'id': 3}]
+        scores = [(9.0, 'pass'), (5.0, 'k'), (6.0, 'ore')]
+        out = kr.scores_adjust(None, snap(actions, me=player(knowledge=2)), scores)
+        self.assertEqual(values(out), [5.0, 9.0, 6.0])
+        self.assertEqual(tp.SWITCH_HITS[-1][0], 'taklons_rules')
+        self.assertIs(kr.research_scores(snap(actions, me=player(knowledge=0)), scores, player(knowledge=0)), scores)
+        top_k = [(5.0, 'pass'), (9.0, 'k'), (6.0, 'ore')]
+        self.assertIs(kr.research_scores(snap(actions, me=player(knowledge=2)), top_k, player(knowledge=2)), top_k)
+        blocked_k = tp._block_out(scores, {1}, 'x')
+        self.assertTrue(blocked(blocked_k[1]))
+        self.assertIs(kr.research_scores(snap(actions, me=player(knowledge=2)), blocked_k, player(knowledge=2)), blocked_k)
+        full = player(knowledge=2, eco=5, sci=5, nav=5, gaia=5)
+        full['research_tracks']['ai'] = full['research_tracks']['terraforming'] = 5
+        self.assertIs(kr.research_scores(snap(actions, me=full), scores, full), scores)
+
+    def test_research_step_before_pass(self):
+        actions = [{'type': 'Pass'}, {'type': 'ResearchAdvance', 'track': 'Economy'},
+                   {'type': 'ResearchAdvance', 'track': 'Science'}]
+        scores = [(9.0, 'pass'), (3.0, 'e'), (5.0, 's')]
+        me = player(knowledge=4)
+        out = kr.scores_adjust(None, snap(actions, me=me), scores)
+        self.assertEqual(values(out), [5.0, 3.0, 9.0])
+        step_top = [(5.0, 'pass'), (9.0, 'e'), (3.0, 's')]
+        self.assertIs(kr.research_scores(snap(actions, me=me), step_top, me), step_top)
+        poor = player(knowledge=3)
+        self.assertIs(kr.research_scores(snap(actions, me=poor), scores, poor), scores)
+
+    # A-1 range booster second
+    def test_range_booster_bonus(self):
+        snapshot = snap([])
+        me = snapshot['state']['players'][0]
+        with mock.patch.object(tp, '_range_booster_target', return_value=True):
+            self.assertEqual(kr.booster_pref(snapshot, me, 8, 0.5), 0.5 + kr.RANGE_BOOSTER_BONUS)
+            self.assertEqual(kr.booster_pref(snapshot, me, 9, 0.5), 0.5)
+            base = tp.booster_tier_value(snapshot, 8)
+            tp._guide['taklons_rules'] = False
+            self.assertEqual(tp.booster_tier_value(snapshot, 8) + kr.RANGE_BOOSTER_BONUS, base)
+            tp._guide['taklons_rules'] = True
+            others = max(tp.booster_tier_value(snapshot, b) for b in (2, 3, 5, 7, 9, 12, 13))
+            self.assertGreater(base, others)
+        with mock.patch.object(tp, '_range_booster_target', return_value=False):
+            self.assertEqual(kr.booster_pref(snapshot, me, 8, 0.5), 0.5)
+        key = tp.booster_tier_key(snapshot, 4)
+        self.assertEqual(key[1], 1)                                  # a first booster still sorts ahead of 8
+        with mock.patch.object(tp, '_range_booster_target', return_value=True):
+            self.assertGreater(key[:3], tp.booster_tier_key(snapshot, 8)[:3])
+
     def test_scores_adjust_off(self):
         actions = [upgrade('PlanetaryInstitute'), upgrade('ResearchLab')]
         scores = [(9.0, 'pi'), (2.0, 'rl')]
@@ -207,6 +273,15 @@ class TaklonsRulesTest(unittest.TestCase):
         other = snap(actions, me=player('Geodens'), rnd=2)
         tp._guide['taklons_rules'] = True
         self.assertIs(kr.scores_adjust(None, other, scores), scores)
+        research = snap([{'type': 'Pass'}, {'type': 'PowerAction', 'id': 1}], me=player(knowledge=2))
+        pair = [(9.0, 'pass'), (5.0, 'k')]
+        self.assertEqual(values(kr.scores_adjust(None, research, pair)), [5.0, 9.0])
+        tp._guide['taklons_rules'] = False
+        self.assertIs(kr.scores_adjust(None, research, pair), pair)
+        snapshot = snap([])
+        with mock.patch.object(tp, '_range_booster_target', return_value=True):
+            self.assertEqual(tp.booster_tier_value(snapshot, 8), tp.BOOSTER_CHARGES[8] + tp.RANGE_TARGET
+                             + tp.FACTION_BOOSTER_PREFS.get('Taklons', {}).get(8, 0.0))
 
     def test_switch_entry(self):
         entry = tp.SWITCHES['taklons_rules']

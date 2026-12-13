@@ -7025,6 +7025,9 @@ def booster_tier_value(snapshot, booster):
     if _guide.get('lantids_rules') and player['faction'] == 'Lantids':          # R2-2 big-building booster (E670)
         import lantids_rules
         pref = lantids_rules.booster_pref(booster, pref)
+    if _guide.get('taklons_rules') and player['faction'] == 'Taklons':          # R2-1 range booster second (E671)
+        import taklons_rules
+        pref = taklons_rules.booster_pref(snapshot, player, booster, pref)
     return value + pref
 
 
@@ -10428,7 +10431,7 @@ SWITCHES = {
     'lantids_rules': {'flag': 'lantids_rules', 'status': 'trial', 'entry': 'E670', 'hits': True,
                       'what': 'Lantids rules table (rules/lantids-code-plan-20261213.md): round targets by a neighbour within 1 (Economy 2 then Science, or Economy 3 with a good advanced tile on Economy; without one Navigation 1, Economy 2, Navigation 2 after the institute), guide tracks economy/science/ai, Economy cap 3 with that tile, big-building start booster unpenalised, charge-4 tile with 6 tokens or a sure 7-credit action, first 4-credit tile kept by the prune, every round-1 charge taken, round-1 power actions 7 credits/2 ore then 2 knowledge, at most 6 cohabiting mines in rounds 1-5, no own-planet mine in a federation, satellites 2 (first federation 1), first token tech tile/credits/2 ore, QIC academy only, token replay compared first; advanced tile order not coded'},
     'taklons_rules': {'flag': 'taklons_rules', 'status': 'trial', 'entry': 'E671', 'hits': True,
-                      'what': 'Taklons rules table (rules/taklons-code-plan-20261213.md): guide tracks economy/science/terraforming, round targets Science 3 then Economy 2 (Economy 2 then Science 3 with the charge-4 tile under Economy or the mine 3 VP advanced tile on it), charge-4 tile under Gaia when a Gaia-1 former can be thrown in rounds 1-2, power 4 + big buildings and 1 knowledge + lab start boosters first, credits/Gaia, trading-station and mine pass boosters behind, no institute in rounds 1-3 except a big-building round or booster, a Gaia plan or a short federation, institute first from round 5 with a satellites final tile, burns before the institute keep 3 tokens and none with a Gaia plan; advanced tile order not coded'},
+                      'what': 'Taklons rules table (rules/taklons-code-plan-20261213.md): guide tracks economy/science/terraforming, round targets Science 3 then Economy 2 (Economy 2 then Science 3 with the charge-4 tile under Economy or the mine 3 VP advanced tile on it), charge-4 tile under Gaia when a Gaia-1 former can be thrown in rounds 1-2, power 4 + big buildings and 1 knowledge + lab start boosters first, credits/Gaia, trading-station and mine pass boosters behind, no institute in rounds 1-3 except a big-building round or booster, a Gaia plan or a short federation, institute first from round 5 with a satellites final tile, burns before the institute keep 3 tokens and none with a Gaia plan (except one that opens the 7-power 3-knowledge action), range booster second after the first boosters, round-end 3-knowledge power action or research step before a pass; advanced tile order not coded'},
 }
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 
