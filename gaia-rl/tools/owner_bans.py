@@ -103,10 +103,69 @@ def fed_sat_limit(state, actor):
 
 
 def fed_sat_ok(state, actor, action):
-    """False for a FormFederation over the satellite cap; also used by conservation's QIC follow-up proof (E693)."""
+    """False for a FormFederation over the satellite cap; also used by capped_critical_paths (E693)."""
     if action.get('type') != 'FormFederation':
         return True
     return len(action.get('satellite_hexes') or []) <= fed_sat_limit(state, actor)
+
+
+def capped_critical_paths(env, snapshot, index):
+    """conservation.critical_paths minus over-cap federations (fed_sat5 leak, lab 184b Xenos R3, E693).
+
+    The QIC-to-ore follow-up proof could still name a federation over the satellite cap and so unblock the
+    QIC conversion. The baseline teacher is frozen (FROZEN.json), so install() patches it from here.
+    Same logic as the original, with fed_sat_ok filters on the after-candidates loop and the ore->power branch.
+    """
+    import json
+    from current_actions import conservation
+    critical = conservation.critical
+    identity = conservation.identity
+    construction_cost = conservation.construction_cost
+    if env is None:
+        return {}
+    action = snapshot['candidates'][index]['action']
+    count = action.get('count', 1)
+    actor = snapshot['player']
+    before = snapshot['state']['players'][actor]
+    branch = env.fork(snapshot['decision_id'], index)
+    after = json.loads(branch.snapshot_json())
+    if after['player'] != actor:
+        return {}
+    resources = after['state']['players'][actor]['resources']
+    if (resources['ore'] - before['resources']['ore'] != count or
+            before['resources']['qic'] - resources['qic'] != count):
+        return {}
+    already = {identity(c['action']) for c in snapshot['candidates']}
+    paths = {}
+    targets = set()
+    for candidate in after['candidates']:
+        target = candidate['action']
+        if not critical(target) or identity(target) in already:
+            continue
+        if not fed_sat_ok(snapshot['state'], actor, target):
+            continue
+        cost = construction_cost(snapshot['state'], before, target)
+        if cost and cost.ore - before['resources']['ore'] == count:
+            targets.add(identity(target))
+    has_federation = any(c['action']['type'] == 'FormFederation' for c in snapshot['candidates'])
+    if not has_federation:
+        for j, candidate in enumerate(after['candidates']):
+            token = candidate['action']
+            if (token['type'] != 'FreeAction' or token.get('kind') != 'OreToPowerBowl3'
+                    or token.get('count', 1) != count or before['resources']['ore'] != 0):
+                continue
+            last = json.loads(branch.fork(after['decision_id'], j).snapshot_json())
+            if last['player'] != actor:
+                continue
+            federations = {identity(c['action']) for c in last['candidates']
+                           if c['action']['type'] == 'FormFederation'
+                           and fed_sat_ok(last['state'], actor, c['action'])}
+            if federations:
+                targets.add(identity(token))
+                paths[identity(last)] = federations
+    if targets:
+        paths[identity(after)] = targets
+    return paths
 
 
 def fed_sat5_scores(env, snapshot, scores):
@@ -134,7 +193,7 @@ def install():
     tp._guide['nav_first'] = True
     tp._guide['fed_sat5'] = True
     from current_actions import conservation
-    conservation.FEDERATION_OK = fed_sat_ok
+    conservation.critical_paths = capped_critical_paths
     tp._wrap_rank('_fed_sat5', fed_sat5_scores)
     tp._wrap_rank('_ts_cheap', ts_cheap_scores)
     tp._wrap_rank('_nav_first', nav_first_scores)

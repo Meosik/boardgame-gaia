@@ -198,10 +198,10 @@ class ConservationFollowUpTests(unittest.TestCase):
     def setUp(self):
         from current_actions import conservation
         self.conservation = conservation
-        self.saved = conservation.FEDERATION_OK
+        self.saved = conservation.critical_paths
 
     def tearDown(self):
-        self.conservation.FEDERATION_OK = self.saved
+        self.conservation.critical_paths = self.saved
 
     def build(self, satellites):
         def player(ore, qic):
@@ -220,20 +220,21 @@ class ConservationFollowUpTests(unittest.TestCase):
         env = _Branch(None, {('d0', 0): _Branch(after, {('d1', 0): _Branch(last)})})
         return env, start
 
-    def test_over_cap_follow_up_is_no_path_with_hook(self):
+    def test_over_cap_follow_up_is_no_path_when_capped(self):
         env, start = self.build(10)
-        self.conservation.FEDERATION_OK = owner_bans.fed_sat_ok
-        self.assertEqual(self.conservation.critical_paths(env, start, 0), {})
+        self.assertEqual(owner_bans.capped_critical_paths(env, start, 0), {})
 
-    def test_over_cap_follow_up_is_a_path_without_hook(self):
+    def test_over_cap_follow_up_is_a_path_in_the_unchanged_baseline(self):
         env, start = self.build(10)
-        self.conservation.FEDERATION_OK = None
         self.assertEqual(len(self.conservation.critical_paths(env, start, 0)), 2)
 
-    def test_in_cap_follow_up_kept_with_hook(self):
+    def test_in_cap_follow_up_kept_when_capped(self):
         env, start = self.build(3)
-        self.conservation.FEDERATION_OK = owner_bans.fed_sat_ok
-        self.assertEqual(len(self.conservation.critical_paths(env, start, 0)), 2)
+        self.assertEqual(len(owner_bans.capped_critical_paths(env, start, 0)), 2)
+
+    def test_install_replaces_critical_paths(self):
+        owner_bans.install()
+        self.assertIs(self.conservation.critical_paths, owner_bans.capped_critical_paths)
 
 
 class SatelliteLimitTests(unittest.TestCase):

@@ -16,15 +16,6 @@ def identity(value):
     return json.dumps(value, sort_keys=True, separators=(',', ':'))
 
 
-FEDERATION_OK = None  # (state, actor, action) -> bool; set by owner_bans.install (fed_sat5). None = all allowed.
-
-
-def _federation_ok(state, actor, action):
-    if FEDERATION_OK is None or action.get('type') != 'FormFederation':
-        return True
-    return FEDERATION_OK(state, actor, action)
-
-
 def critical(action):
     return action['type'] == 'FormFederation' or (action['type'] == 'Upgrade' and
         (action.get('to') == 'PlanetaryInstitute' or isinstance(action.get('to'), dict)
@@ -58,8 +49,6 @@ def critical_paths(env, snapshot, index):
         target = candidate['action']
         if not critical(target) or identity(target) in already:
             continue
-        if not _federation_ok(snapshot['state'], actor, target):
-            continue
         cost = construction_cost(snapshot['state'], before, target)
         if cost and cost.ore - before['resources']['ore'] == count:
             targets.add(identity(target))
@@ -75,8 +64,7 @@ def critical_paths(env, snapshot, index):
             if last['player'] != actor:
                 continue
             federations = {identity(c['action']) for c in last['candidates']
-                           if c['action']['type'] == 'FormFederation'
-                           and _federation_ok(last['state'], actor, c['action'])}
+                           if c['action']['type'] == 'FormFederation'}
             if federations:
                 targets.add(identity(token))
                 paths[identity(last)] = federations

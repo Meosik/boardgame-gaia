@@ -12,10 +12,8 @@ for i, r in enumerate(rows):
         s = json.loads(env.snapshot_json())
         idx = [j for j, c in enumerate(s['candidates']) if c['action'].get('type') == 'FreeAction' and c['action'].get('kind') == 'QicToOre']
         for j in idx:
-            conservation.FEDERATION_OK = None
             before = conservation.critical_paths(env, s, j)
-            conservation.FEDERATION_OK = owner_bans.fed_sat_ok
-            after = conservation.critical_paths(env, s, j)
+            after = owner_bans.capped_critical_paths(env, s, j)
             print('QicToOre', s['candidates'][j]['action'].get('count'), 'paths without cap', sum(len(v) for v in before.values()), 'with cap', sum(len(v) for v in after.values()), 'chosen' if j == r['index'] else '')
         break
     env.step(r['decision_id'], r['index'])
