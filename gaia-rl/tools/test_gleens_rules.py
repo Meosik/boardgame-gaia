@@ -158,6 +158,21 @@ class GleensRulesTest(unittest.TestCase):
         out, _ = self.burn_case({'candidates': []})
         self.assertTrue(blocked(out[0]))
 
+    def test_burn_blocked_when_power_action_was_legal_but_blocked(self):
+        from current_actions.conservation import BLOCKED, PREFIX
+        power = {'type': 'PowerAction', 'id': 4}
+        actions = [BURN, power, BUILD]
+        scores = [(5.0, 'burn'), (BLOCKED, PREFIX + 'teacher ban'), (3.0, 'b')]
+        out = self.run_rules(snap(actions, rnd=3), scores, env=FakeEnv({'candidates': [{'action': power}]}))
+        self.assertTrue(blocked(out[0]))
+
+    def test_off_track_tile_variant_not_blocked(self):
+        actions = [upgrade('ResearchLab', tile=5), upgrade('ResearchLab', tile=9)]
+        actions[1]['tech_tile_choice']['advance_track'] = 'Navigation'
+        self.assertEqual(gr._variant_track(snap(actions)['state'], actions[0]['tech_tile_choice']), 'Economy')
+        out = self.one_blocked(actions, {'rnd': 3, 'me': player(navigation=1)})
+        self.assertEqual(out, [False, False])
+
     def test_burn_kept_when_fork_fails(self):
         out, scores = self.burn_case(RuntimeError('no fork'))
         self.assertFalse(blocked(out[0]))

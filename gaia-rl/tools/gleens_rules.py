@@ -126,8 +126,9 @@ def ban_scores(snapshot, scores, player):
             choice = act[i].get('tech_tile_choice')
             if isinstance(choice, dict) and choice.get('kind') in ('Standard', 'Advanced'):
                 groups.setdefault(json.dumps({**act[i], 'tech_tile_choice': None}, sort_keys=True), []).append(i)
+        tile_tracks = banned_tracks & {'GaiaProject'}       # off tracks ban paid research only, not tiles (debate 1/1)
         for group in groups.values():
-            bad = {i for i in group if _variant_track(state, act[i]['tech_tile_choice']) in banned_tracks}
+            bad = {i for i in group if _variant_track(state, act[i]['tech_tile_choice']) in tile_tracks}
             if bad and len(bad) < len(group):
                 out |= bad
         if levels.get('gaia', 0) == 0:
@@ -158,7 +159,7 @@ def burn_scores(env, snapshot, scores):
     burns = [i for i in live if tp._free_kind(cands[i]['action'], 'BurnPower')]
     if not burns:
         return scores
-    now = _power_ids(cands, live)
+    now = _power_ids(cands, range(len(cands)))          # all legal moves before and after (debate 1/1)
     out = set()
     for i in burns:
         try:
