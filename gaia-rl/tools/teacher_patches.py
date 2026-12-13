@@ -1375,7 +1375,8 @@ def _guide_opening_labels(faction, snapshot=None):
     if snapshot is not None and _part({'faction': faction}, 'opening_res'):
         if faction == 'Darkanians':
             return DARKANIAN_OPENINGS[darkanian_terraforming(snapshot) >= DARKANIAN_TERRA_RICH]
-        if faction in TECH_FEDERATION_OPENINGS and tech_federation_reachable(snapshot):
+        xenos = faction == 'Xenos' and _guide.get('xenos_rules')          # R6-1/R6-3 no institute branch (E669)
+        if faction in TECH_FEDERATION_OPENINGS and not xenos and tech_federation_reachable(snapshot):
             return TECH_FEDERATION_OPENINGS[faction]
         if faction in RESOLVED_OPENINGS:
             return RESOLVED_OPENINGS[faction]
@@ -3100,6 +3101,9 @@ def track_set_scores(env, snapshot, scores):
     if player['faction'] == 'Xenos' and _part(player, 'mj01') and \
             state['research_board']['advanced_tech_tiles'][AI_SLOT] in GOOD_ADVANCED:
         tracks += ('ai',)      # X4 (base-factions.md:65): a good advanced tile on AI makes early AI worth it
+    if _guide.get('xenos_rules') and player['faction'] == 'Xenos':                    # R4-2/R4-6 AI, Science (E669)
+        import xenos_rules
+        tracks += tuple(t for t in xenos_rules.extra_tracks(state, actor) if t not in tracks)
     if 'gaia' not in tracks and _asteroid_gaia(state, player):
         tracks += ('gaia',)
     candidates = snapshot['candidates']
@@ -3254,6 +3258,9 @@ def _track_caps(player, table=True, state=None):
     if state is not None and _guide.get('itars_rules') and player['faction'] == 'Itars':   # R4-8b (E668)
         import itars_rules
         caps = itars_rules.gaia_cap(state, player, caps)
+    if _guide.get('xenos_rules') and player['faction'] == 'Xenos':                 # R4-7 Navigation 2 (E669)
+        import xenos_rules
+        caps = xenos_rules.track_caps(caps)
     return caps
 
 
@@ -4260,6 +4267,13 @@ XENOS_GAIA_LEVEL = 2
 XENOS_GAIA_LAST_ROUND = 3
 
 
+def _xenos_gaia_lead(state, actor, others):
+    if _guide.get('xenos_rules'):        # R4-8/R4-9: Ivits not Gleens, no opponent at Gaia 1+, Transdim near (E669)
+        import xenos_rules
+        return xenos_rules.gaia_lead(state, actor)
+    return not any(p['faction'] in GAIA_FACTIONS for p in others)
+
+
 def niche_tracks_scores(env, snapshot, scores):
     from current_actions.conservation import blocked
     state, actor = snapshot['state'], snapshot.get('player')
@@ -4287,7 +4301,7 @@ def niche_tracks_scores(env, snapshot, scores):
             least = min(crowd(i) for i in niche)
             lead, why = [i for i in niche if crowd(i) == least], 'HadschHallas track the others leave (niche_tracks)'
     elif (player['faction'] == 'Xenos' and state['round'] <= XENOS_GAIA_LAST_ROUND
-          and levels['gaia'] < XENOS_GAIA_LEVEL and not any(p['faction'] in GAIA_FACTIONS for p in others)):
+          and levels['gaia'] < XENOS_GAIA_LEVEL and _xenos_gaia_lead(state, actor, others)):
         lead = [i for i in research if candidates[i]['action'].get('track') == 'GaiaProject']
         why = 'Xenos Gaia with no Gaia faction in the game (niche_tracks)'
     if not lead:
@@ -5188,6 +5202,10 @@ def _plan_tracks(state, actor):
     tracks = list(_faction_tracks(player))
     if faction == 'Terrans' and not _part(player, 'mj01'):    # T2 (conflicts/base-factions.md); mj01: MJ01-23
         tracks = ['navigation', 'gaia' if gaia_rival else 'science', 'economy']
+    elif faction == 'Xenos' and _guide.get('xenos_rules'):     # R4-9 the Xenos Gaia set (E669)
+        import xenos_rules
+        if xenos_rules.gaia_rival(state, actor):
+            tracks = [t for t in tracks if t != 'gaia']
     elif faction == 'Xenos' and gaia_rival:                    # X3 / B15-02 (niche_tracks' reading)
         tracks = [t for t in tracks if t != 'gaia']
     if faction == 'Taklons' and _part(player, 'mj01') and TFMARS_SHIP in (player.get('explored_ships') or ()):
@@ -6851,6 +6869,9 @@ def _faction_first_boosters(snapshot, player):
     if _guide.get('nevlas_rules') and player['faction'] == 'Nevlas':          # R2-1: power 4 + big buildings (E664)
         import nevlas_rules
         return nevlas_rules.first_boosters(player)
+    if _guide.get('xenos_rules') and player['faction'] == 'Xenos':            # R2-1: QIC, 4th seat step/range (E669)
+        import xenos_rules
+        return xenos_rules.first_boosters(snapshot, player)
     return ()
 
 
@@ -6990,6 +7011,11 @@ def booster_tier_pick(snapshot):
         return None
     picks = {i: c['action']['booster_id'] for i, c in enumerate(snapshot['candidates'])
              if c['action'].get('type') == 'SelectStartingBooster'}
+    player = snapshot['state']['players'][snapshot['player']]
+    if _guide.get('xenos_rules') and player['faction'] == 'Xenos':            # R2-1: no trading-station booster (E669)
+        import xenos_rules
+        kept = {i: b for i, b in picks.items() if b not in xenos_rules.banned_boosters(player)}
+        picks = kept or picks
     return max(picks, key=lambda i: (booster_tier_key(snapshot, picks[i]), -i)) if picks else None
 
 
@@ -7071,7 +7097,11 @@ def place_pref(state, actor, coord, home):
         from economy.teacher import RING
         return _planets_near(state, coord, set(RING) - {home}, 1)
     if faction == 'Xenos':                                      # PG03-S27 many yellow within QIC distance
-        return _planets_near(state, coord, {home}, _base_reach(state['players'][actor]) + QIC_RANGE)
+        count = _planets_near(state, coord, {home}, _base_reach(state['players'][actor]) + QIC_RANGE)
+        if _guide.get('xenos_rules'):                           # R1-1 third mine beside an orange / brown rival (E669)
+            import xenos_rules
+            count = xenos_rules.third_mine_pref(state, actor, coord, count)
+        return count
     return 0
 
 
@@ -7441,10 +7471,18 @@ def prune_tracks(player, state=None, actor=None):
         tracks = itars_rules.guide_tracks(player)
         if state is not None:
             caps = itars_rules.gaia_cap(state, player, caps)
+    xenos = _guide.get('xenos_rules') and player['faction'] == 'Xenos'
+    if xenos:                                                                         # R4-7 Navigation 2 (E669)
+        import xenos_rules
+        caps = xenos_rules.track_caps(caps)
     attack = [t for t in tracks
               if levels.get(t, 0) < caps.get(t, 5)][:2]
     if levels.get('navigation', 0) < 2:
         attack.append('navigation')
+    if xenos and state is not None:                                                   # R4-2/R4-6 AI, Science (E669)
+        seat = actor if actor is not None else next((n for n, p in enumerate(state['players']) if p is player), None)
+        if seat is not None:
+            attack += [t for t in xenos_rules.extra_tracks(state, seat) if t not in attack]
     if ambas and state is not None:                                                   # R4-4/R10-3 (E667)
         attack = ambas_rules.with_gaia(state, player, attack)
     if state is not None and actor is not None and _nevlas_gaia_ok(state, actor):
@@ -7499,6 +7537,9 @@ def _tile_class(state, player, tile):
         import ambas_rules
         good = set(ambas_rules.prune_good(state)) | {13}
         avoid = set(ambas_rules.PRUNE_AVOID)
+    if _guide.get('xenos_rules') and player['faction'] == 'Xenos':          # R4-8 tile 8, R5-3 tile 6 (E669)
+        import xenos_rules
+        good, avoid = xenos_rules.prune_tiles(state, player, good, avoid)
     kinds = [_kind_of(s) for s in player['structures']]
     labs, rnd = kinds.count('ResearchLab'), state['round']
     slots = (state.get('research_board') or {}).get('tech_tile_slots') or ()
@@ -7561,6 +7602,10 @@ def _prune_mine(state, player, action):
         owner = hexes[coord]['planet'].get('owner')
         if owner is not None and owner == player.get('player_id'):
             return False
+        if _guide.get('xenos_rules') and player['faction'] == 'Xenos':      # R8-4a no 2 QIC on a Gaia planet (E669)
+            import xenos_rules
+            if xenos_rules.natural_gaia_ban(hexes[coord]['planet'], qic):
+                return True
         # P4: no QIC to pay the Gaia QIC (Gleens pay ore)
         return player['resources']['qic'] < qic+1 and player['faction'] != 'Gleens'
     if qic >= 2:
@@ -10316,6 +10361,8 @@ SWITCHES = {
                     'what': 'Ambas rules table (rules/ambas-code-plan-20261213.md): guide tracks navigation/terraforming/science, trading-station opening 1TS+6M, Gaia cap 3 with no cheap planet in reach or Gaia round scoring, Navigation 2 in round 1 on every plan, standard tile order and prune (4 credits at the first lab/academy), institute due round 3 with the power-4 tile else 4, power-4 tile not covered, last trading station kept in rounds 2-5, power actions 7 credits/2 knowledge, knowledge academy only and none in round 6; advanced tile order not coded'},
     'itars_rules': {'flag': 'itars_rules', 'status': 'trial', 'entry': 'E668', 'hits': True,
                     'what': 'Itars rules table (rules/itars-code-plan-20261213.md): one opening pair by round tiles or a round-1 Gaia formation, guide tracks by plan (institute gaia/science, academy economy/science), Gaia 1 from round 2 on the academy plan, Gaia cap 1 with BalTaks, institute tile 8 first then charge-4/4 credits (BalTaks the only Gaia rival), round-1 academy tile 8, knowledge + credit tile late with the knowledge academy, no paid research below an untaken column tile, a 5th institute tile after finishing, burns keep the next formation + 2 tokens, cut_bad keeps 2 VP per Gaia planet; advanced tile order not coded'},
+    'xenos_rules': {'flag': 'xenos_rules', 'status': 'trial', 'entry': 'E669', 'hits': True,
+                    'what': 'Xenos rules table (rules/xenos-code-plan-20261213.md): Gaia factions Terrans/Itars/Ivits/BalTaks and the niche Gaia lead only with no opponent at Gaia 1+ and a Transdim within range + 1, Gaia mine tile after the first tile with Gaia 1+, power-4 tile before the 2nd federation on a federation game, no tech-federation institute opening, no 2 QIC on a natural Gaia planet, third start mine beside an orange/brown rival, QIC booster first (4th seat step/range) and no trading-station booster, round-1 tech QIC action before a Gaia mine, AI with the Rebellion and Science with the research-step tile on AI, Navigation cap 2, standard tile order by plan, no institute before round 6 (round 3 on a federation game), burns only when they open a move; advanced tile order not coded'},
 }
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 
@@ -10372,6 +10419,9 @@ def teacher_current(seed, switches=(), **kwargs):
     if 'itars_rules' in switches:
         import itars_rules
         itars_rules.install()
+    if 'xenos_rules' in switches:
+        import xenos_rules
+        xenos_rules.install()
     return teacher
 
 
