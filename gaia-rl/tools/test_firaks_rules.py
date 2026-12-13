@@ -150,6 +150,11 @@ class FiraksRulesTest(unittest.TestCase):
         self.assertEqual(fr.guide_tracks(player(economy=3), snap([], rnd=4)['state']), base)
         self.assertEqual(fr.guide_tracks(player(economy=4), snap([], rnd=4)['state']), (*base, 'ai'))
 
+    def test_prune_tracks_keeps_ai_past_two_track_cut(self):
+        me = player(economy=4, navigation=2)                        # first two guide tracks below cap (E675, same cut)
+        self.assertIn('ai', tp.prune_tracks(me, snap([], me=me, rnd=4)['state'], 0))
+        self.assertNotIn('ai', tp.prune_tracks(me, snap([], me=me, rnd=3)['state'], 0))
+
     def test_prune_and_plan_tracks_hook(self):
         me = player(economy=4, navigation=2, gaia=5)
         state = snap([], me=me, rnd=4)['state']

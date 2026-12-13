@@ -107,6 +107,11 @@ class TinkeroidsRulesTest(unittest.TestCase):
             tp._guide['tinkeroids_rules'] = False
             self.assertEqual(tp.prune_tracks(me, snap([], me=me, rnd=4)['state'], 0), {'science'})
 
+    def test_prune_tracks_keeps_ai_past_two_track_cut(self):
+        me = player(levels={'navigation': 2})                       # Science and Terraforming both below cap (E679 debate 1/1)
+        self.assertIn('ai', tp.prune_tracks(me, snap([], me=me, rnd=4)['state'], 0))
+        self.assertNotIn('ai', tp.prune_tracks(me, snap([], me=me, rnd=3)['state'], 0))
+
     # D-2 good tiles
     def test_prune_good(self):
         good = {6, 11}

@@ -7682,6 +7682,12 @@ def prune_tracks(player, state=None, actor=None):
         tracks = tinkeroids_rules.with_ai(state, player, tracks)
     attack =[t for t in tracks
               if levels.get(t, 0) < caps.get(t, 5)][:2]
+    if _guide.get('tinkeroids_rules') and player['faction'] == 'Tinkeroids' and 'ai' in tracks \
+            and levels.get('ai', 0) < caps.get('ai', 5) and 'ai' not in attack:       # AI past the two-track cut (E679 debate 1/1)
+        attack.append('ai')
+    if _guide.get('firaks_rules') and player['faction'] == 'Firaks' and 'ai' in tracks \
+            and levels.get('ai', 0) < caps.get('ai', 5) and 'ai' not in attack:       # AI past the two-track cut (E675, same cut)
+        attack.append('ai')
     if levels.get('navigation', 0) < 2 and not ivits:                                 # Ivits: no Navigation (E674)
         attack.append('navigation')
     if xenos and state is not None:                                                   # R4-2/R4-6 AI, Science (E669)
