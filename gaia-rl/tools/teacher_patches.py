@@ -938,7 +938,11 @@ def _track_income_excess(state, player):
     level = player['research_tracks']['economy']
     counted = level if tracks[:1] == ('economy',) else min(level, ECONOMY_COUNTED.get(faction, ECONOMY_SWEET))
     if _part(player, 'mj01'):
-        counted = min(counted, MJ_ECONOMY_CAP)
+        cap = MJ_ECONOMY_CAP
+        if _guide.get('darkanians_rules') and faction == 'Darkanians':           # R4-1 Economy 4 when it pays (E676)
+            import darkanians_rules
+            cap = darkanians_rules.economy_counted(state, player, cap)
+        counted = min(counted, cap)
     excess = [a-b for a, b in zip(economy[level], economy[counted])]
     if 'science' not in tracks:
         excess = [a+b for a, b in zip(excess, INCOME['science'][player['research_tracks']['science']])]
@@ -1216,6 +1220,9 @@ def darkanian_terraforming(snapshot):
     state = snapshot['state']
     player = state['players'][snapshot['player']]
     supply = int(player.get('booster') == TERRAFORM_BOOSTER)
+    if _guide.get('darkanians_rules') and player['faction'] == 'Darkanians':     # R2-1 the instant Gaia booster counts too (E676)
+        import darkanians_rules
+        supply = int(player.get('booster') in darkanians_rules.supply_boosters())
     mars = (state['board'].get('spaceship_tiles') or {}).get('TFMars')
     if mars is not None and any(distance(s['hex'], mars) <= SHIP_SETUP_RANGE for s in player['structures']):
         supply += 1
@@ -3309,6 +3316,9 @@ def _track_caps(player, table=True, state=None):
     if _guide.get('firaks_rules') and player['faction'] == 'Firaks':               # R4-3/R6-1a no Economy cap (E675)
         import firaks_rules
         caps = firaks_rules.track_caps(caps)
+    if state is not None and _guide.get('darkanians_rules') and player['faction'] == 'Darkanians':   # R4-1/R4-2/R4-3 (E676)
+        import darkanians_rules
+        caps = darkanians_rules.track_caps(state, player, caps)
     return caps
 
 
@@ -3872,6 +3882,9 @@ def academy_kind_scores(env, snapshot, scores):
     elif _guide.get('terrans_rules') and player['faction'] == 'Terrans':           # R3-8 knowledge academy (E672)
         import terrans_rules
         allowed = terrans_rules.academy_only(player)
+    elif _guide.get('darkanians_rules') and player['faction'] == 'Darkanians':     # R5-1b Rebellion: QIC, else knowledge (E676)
+        import darkanians_rules
+        allowed = darkanians_rules.academy_only(player)
     elif allowed is None or not _part(player, 'academy_kind'):
         return scores
 
@@ -6994,6 +7007,9 @@ def _faction_first_boosters(snapshot, player):
     if _guide.get('taklons_rules') and player['faction'] == 'Taklons':        # R2-1: power 4 + big buildings, 1 knowledge + lab (E671)
         import taklons_rules
         return taklons_rules.first_boosters(player)
+    if _guide.get('darkanians_rules') and player['faction'] == 'Darkanians':   # R2-1: 1-terraforming booster, instant Gaia (E676)
+        import darkanians_rules
+        return darkanians_rules.first_boosters(snapshot, player)
     return ()
 
 
@@ -7118,6 +7134,9 @@ def booster_tier_value(snapshot, booster):
     if _guide.get('geodens_rules') and player['faction'] == 'Geodens':          # R2-1/R2-3 range booster, not terraforming (E673)
         import geodens_rules
         pref = geodens_rules.booster_pref(booster, pref)
+    if _guide.get('darkanians_rules') and player['faction'] == 'Darkanians':    # R2-1 12 before 5 among the first boosters (E676)
+        import darkanians_rules
+        pref = darkanians_rules.booster_pref(snapshot, player, booster, pref)
     return value + pref
 
 
@@ -7630,6 +7649,9 @@ def prune_tracks(player, state=None, actor=None):
     if _guide.get('firaks_rules') and player['faction'] == 'Firaks':                  # R4-5 AI from round 4 (E675)
         import firaks_rules
         tracks = firaks_rules.guide_tracks(player, state)
+    if state is not None and _guide.get('darkanians_rules') and player['faction'] == 'Darkanians':   # R4-3b caps (E676)
+        import darkanians_rules
+        caps = darkanians_rules.track_caps(state, player, caps)
     attack =[t for t in tracks
               if levels.get(t, 0) < caps.get(t, 5)][:2]
     if levels.get('navigation', 0) < 2 and not ivits:                                 # Ivits: no Navigation (E674)
@@ -10563,6 +10585,8 @@ SWITCHES = {
                     'what': 'Ivits rules table (rules/ivits-code-plan-20261213.md): openings with a mine only, Navigation cap 0 and no Navigation 2 added by the prune, guide tracks Science/Economy/AI until Science 5 then Terraforming/Economy/AI with Gaia in front from round 3 at Gaia 0, Gaia cap lifted with no Gaia rival and 3 free Transdim planets in reach, AI one step a round in rounds 2-4, standard tiles 4, 3, 10, 2, 5, 9 (all good for the prune) and the power-4 tile behind as the first tile and ahead with the second academy, no burn in round 1 until our first power action (the engine per-player power_actions_this_round; a state without the key keeps the ban for all of round 1), the academy with the federation 3 VP advanced tile first from the end of round 2; advanced tile order not coded'},
     'firaks_rules': {'flag': 'firaks_rules', 'status': 'trial', 'entry': 'E675', 'hits': True,
                      'what': 'Firaks rules table (rules/firaks-code-plan-20261213.md): council + trading station opening needs the credits + QIC or an ore income booster, round-1 opening order by the round tiles (lab + trading station + 2 mines first when round 2 scores big buildings and round 1 does not score trading station or big building upgrades), no Economy cap and Economy 4 / Navigation 2 round steps with Gaia 1 / 3 / 4 in rounds 3 / 4 / 5, AI behind the guide tracks from round 4 with Economy 4, standard tiles 2, 5, 10 preferred with 4 credits avoided and 2, 5, 10, 4, 6 good for the prune, no mine to trading station upgrade on the last trading station with institute and lab until the downgrade is used and the lab upgrade first with none left, 2 ore power action first in rounds 1-2 (no per-player power action record) and 2 knowledge power action for the 4th knowledge before a pass, advanced tile 1 released from cut_bad; advanced tile order not coded'},
+    'darkanians_rules': {'flag': 'darkanians_rules', 'status': 'trial', 'entry': 'E676', 'hits': True,
+                         'what': 'Darkanians rules table (rules/darkanians-code-plan-20261213.md): 1-terraforming booster then instant Gaia booster first with T F Mars near and no Moweyds (instant Gaia counted as terraforming supply), Economy cap 4 and income counted to 4 when Economy 4 pays at once, Terraforming cap 0 lifted, tracks other than Economy / Navigation capped at 3 with an academy and no institute unless 3 to 4 pays, QIC academy once Rebellion is explored else knowledge academy, Economy / Navigation research first under a pass advanced tile, T F Mars action first unless the Moweyds explored it, planet-types pass booster first from round 2 at 4 planet types; advanced tile order not coded'},
 }
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 
@@ -10640,6 +10664,9 @@ def teacher_current(seed, switches=(), **kwargs):
     if 'firaks_rules' in switches:
         import firaks_rules
         firaks_rules.install()
+    if 'darkanians_rules' in switches:
+        import darkanians_rules
+        darkanians_rules.install()
     return teacher
 
 
