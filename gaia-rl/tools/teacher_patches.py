@@ -7576,6 +7576,11 @@ def _prune_tile(state, player, action):
         return None
     slots = (state.get('research_board') or {}).get('tech_tile_slots') or []
     tile = choice.get('tile')
+    if _guide.get('ambas_rules') and player['faction'] == 'Ambas':
+        import ambas_rules
+        # A-2 R5-2: 4 credits first at the first lab/academy beats the prune (E667 debate 1/1)
+        if ambas_rules.first_building_credit_tile(player, action, tile):
+            return 0
     on_track = list(slots[:len(TRACK_ORDER)])
     track = TRACK_KEYS.get(TRACK_ORDER[on_track.index(tile)] if tile in on_track else choice.get('advance_track'))
     actor = next((n for n, p in enumerate(state['players']) if p is player), None)

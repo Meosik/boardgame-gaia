@@ -120,6 +120,31 @@ class AmbasRulesTest(unittest.TestCase):
         out = ar.standard_tile_scores(snap(actions), [(2.0, '6'), (9.0, '3')], player(structures=('ResearchLab',)))
         self.assertEqual(values(out), [9.0, 2.0])                                  # later lab: power 4 first
 
+    def prune_state(self, structures):
+        # slots follow TRACK_ORDER: tile 6 under Navigation, tile 3 under Economy
+        me = player(structures=structures)
+        actions = [upgrade('ResearchLab', 6), upgrade('ResearchLab', 3)]
+        actions[0]['tech_tile_choice']['advance_track'] = 'Navigation'
+        snapshot = snap(actions, me=me)
+        snapshot['state']['research_board']['tech_tile_slots'] = [5, 6, 7, 9, 3, 2, 4, 8, 10]
+        return snapshot, me
+
+    def test_first_lab_credit_tile_beats_prune(self):
+        snapshot, me = self.prune_state(('Mine', 'TradingStation'))
+        state, (six, three) = snapshot['state'], [c['action'] for c in snapshot['candidates']]
+        self.assertEqual(tp._prune_tile(state, me, six), 0)
+        self.assertEqual(tp._prune_tile(state, me, three), 0)
+        out = ar.standard_tile_scores(snapshot, [(9.0, '6'), (2.0, '3')], me)
+        self.assertEqual(values(out), [2.0, 9.0])                                  # tile 3 ranked first
+        with mock.patch.object(ar, 'first_building_credit_tile', return_value=False):
+            self.assertEqual(tp._prune_tile(state, me, three), 1)                  # the old tier without the hook
+
+    def test_second_lab_credit_tile_keeps_prune_tier(self):
+        snapshot, me = self.prune_state(('Mine', 'ResearchLab', 'TradingStation'))
+        state, (six, three) = snapshot['state'], [c['action'] for c in snapshot['candidates']]
+        self.assertEqual(tp._prune_tile(state, me, six), 0)
+        self.assertEqual(tp._prune_tile(state, me, three), 1)
+
     def test_tile_order_avoid_and_round_five(self):
         actions = [upgrade('ResearchLab', 2), upgrade('ResearchLab', 7)]
         me = player(structures=('ResearchLab',))

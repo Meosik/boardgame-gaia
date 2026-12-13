@@ -164,13 +164,23 @@ def academy_only(player):
 
 
 # ── A-2 R5-2/R5-3/R5-4: standard tile order ──────────────────────────────────────────────────────────────────────
+def _first_building(player, action):
+    """True when the action upgrades to the first ResearchLab or Academy."""
+    building = _tp()._upgrade_target(action)
+    return building in ('ResearchLab', 'Academy') and building not in _kinds(player)
+
+
+def first_building_credit_tile(player, action, tile):
+    """A-2 R5-2: the 4-credit tile at the first lab / academy (the prune keeps it at tier 0)."""
+    return tile == CREDIT_TILE and _first_building(player, action)
+
+
 def standard_tile_scores(snapshot, scores, player):
     import bescods_rules
     tp = _tp()
     state = snapshot['state']
     if not _acting(state):
         return scores
-    kinds = _kinds(player)
     late = (state.get('round') or 0) >= PLANET_TYPE_ROUND
     cands = snapshot['candidates']
     groups, tiles = {}, {}
@@ -184,8 +194,7 @@ def standard_tile_scores(snapshot, scores, player):
     for members in groups.values():
         if len({tiles[i] for i in members}) < 2:
             continue
-        building = tp._upgrade_target(cands[members[0]]['action'])
-        first = building in ('ResearchLab', 'Academy') and building not in kinds
+        first = _first_building(player, cands[members[0]]['action'])
         prefer = PREFER_FIRST if first else PREFER_STANDARD
         if late and not first:
             prefer = (PLANET_TYPE_TILE, *prefer)
