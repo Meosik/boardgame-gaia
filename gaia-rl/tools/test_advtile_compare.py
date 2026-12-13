@@ -51,9 +51,26 @@ class AdvtileCompareTest(unittest.TestCase):
         steps = [ac.step_record(10, STATE, cands, 0), ac.step_record(20, STATE, cands, 1)]
         summary = ac.summarize(steps, parsed)
         self.assertEqual(summary['decisions'], 2)
+        self.assertEqual(summary['eligible_decisions'], 2)
         self.assertEqual(summary['decisions_with_2plus_advanced_compared'], 1)
         self.assertEqual(summary['comparisons_completed_per_decision'], [3, 1])
+        self.assertEqual(summary['verdict'], 'not_compared')
         self.assertEqual(steps[0]['advanced_tiles_compared'], ['3', '5'])
+
+    def test_single_tile_decision_not_eligible(self):
+        parsed = ac.parse_explain(EXPLAIN)
+        two = [cand('Advanced', 'Terraforming'), cand('Advanced', 'Navigation')]
+        one = [cand('Advanced', 'Terraforming'), cand('Standard', 'Economy')]
+        steps = [ac.step_record(10, STATE, two, 0), ac.step_record(20, STATE, one, 0)]
+        summary = ac.summarize(steps, parsed)
+        self.assertEqual(summary['decisions'], 2)
+        self.assertEqual(summary['eligible_decisions'], 1)
+        self.assertEqual(summary['decisions_with_2plus_advanced_compared'], 1)
+        self.assertEqual(summary['verdict'], 'compared')
+        self.assertFalse(steps[1]['eligible'])
+        hold = ac.summarize([ac.step_record(20, STATE, one, 0)], parsed)
+        self.assertEqual(hold['eligible_decisions'], 0)
+        self.assertEqual(hold['verdict'], 'hold')
 
 
 if __name__ == '__main__':

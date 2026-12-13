@@ -55,6 +55,11 @@ def main():
     teacher = getattr(import_module(module), attribute)(
         result['seed'], target_seconds=adaptive.target_seconds, maximum_seconds=adaptive.long_seconds,
         adaptive_clock=adaptive, **spec['kwargs'])
+    # The replay must match the game's process count: max_seconds caps how many comparisons complete.
+    parallel = int(spec.get('parallel') or os.environ.get('GAIA_AB_PARALLEL') or 0)
+    if parallel >= 2:
+        import parallel_search
+        parallel_search.install(parallel)
     env = Environment(result['seed'], 2000)
     teacher.bind(env)
     snapshot = json.loads(env.snapshot_json())

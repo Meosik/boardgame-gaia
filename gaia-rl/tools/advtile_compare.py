@@ -6,6 +6,7 @@
 Run with cwd = gaia-rl. Replays the game, finds the BalTaks decisions with an advanced-tile candidate,
 runs explain_ab_decisions.py on all of them once, and counts per step the completed comparisons
 (lines "  <goal> first=[i] <action> {extra}" under "-- comparisons") that start with an advanced tile.
+Only decisions whose legal candidates offer 2+ distinct advanced tiles are eligible; the verdict's denominator is that count.
 """
 import argparse
 import gzip
@@ -87,9 +88,11 @@ def parse_explain(text):
 
 def summarize(steps, parsed):
     """Fills each step record with comparison counts and returns the summary dict."""
-    two_plus = 0
+    two_plus = eligible_count = 0
     completed = []
     for rec in steps:
+        rec['eligible'] = len(rec['advanced_candidate_tiles']) >= 2
+        eligible_count += rec['eligible']
         adv = {int(i): t for i, t in rec['advanced_by_index'].items()}
         comps = parsed.get(rec['step'], [])
         adv_comps = [c for c in comps if c['first'] in adv]
@@ -97,10 +100,12 @@ def summarize(steps, parsed):
         rec['comparisons_completed'] = len(comps)
         rec['comparisons_advanced_first'] = len(adv_comps)
         rec['advanced_tiles_compared'] = tiles
-        two_plus += len(tiles) >= 2
+        two_plus += rec['eligible'] and len(tiles) >= 2
         completed.append(len(comps))
-    return {'decisions': len(steps), 'decisions_with_2plus_advanced_compared': two_plus,
-            'comparisons_completed_per_decision': completed}
+    verdict = 'hold' if eligible_count == 0 else 'compared' if two_plus*2 > eligible_count else 'not_compared'
+    return {'decisions': len(steps), 'eligible_decisions': eligible_count,
+            'decisions_with_2plus_advanced_compared': two_plus,
+            'comparisons_completed_per_decision': completed, 'verdict': verdict}
 
 
 def find_steps(game_dir):
@@ -146,7 +151,9 @@ def main():
     args.out.write_text(json.dumps({'steps': steps, 'explain_text': text, 'summary': summary},
                                    ensure_ascii=False, indent=1))
     print(f"BalTaks advanced-tile decisions: {summary['decisions']}; "
+          f"eligible (2+ distinct advanced tiles legal): {summary['eligible_decisions']}; "
           f"with 2+ advanced tiles compared: {summary['decisions_with_2plus_advanced_compared']}; "
+          f"verdict: {summary['verdict']}; "
           f"completed comparisons per decision: {summary['comparisons_completed_per_decision']}")
 
 
