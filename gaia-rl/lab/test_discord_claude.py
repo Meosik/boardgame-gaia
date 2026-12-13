@@ -124,6 +124,23 @@ class DebateTests(unittest.TestCase):
             finally:
                 os.environ.pop('DEBATE_ROUNDS')
 
+    def test_codex_direct_answer(self):
+        """Owner 2026-12-13: a question put to the Codex bot directly is seen by the Claude bot at once."""
+        foot = '🧠 gpt-6 · 읽기 전용'
+        rows = [(False, True, f'둘째 부분\n{foot}', 5, False), (False, True, '첫 부분', 4, False),
+                (False, False, '<@!123> 왜 그랬어?', 3, True), (True, False, '이전 답', 2, False)]
+        self.assertEqual(bot.codex_direct_answer(rows), ('왜 그랬어?', '첫 부분\n둘째 부분', 5))
+        rows[2] = (False, False, '!codex 왜?', 3, True)
+        self.assertEqual(bot.codex_direct_answer(rows)[0], '왜?')
+        # no footer, a 🔍/💭 message, or a newest message that is not Codex's: no direct answer
+        self.assertIsNone(bot.codex_direct_answer([(False, True, '답', 5, False), rows[2]]))
+        self.assertIsNone(bot.codex_direct_answer([(False, True, f'🔍 코덱스 토론 1/1\n{foot}', 5, False), rows[2]]))
+        self.assertIsNone(bot.codex_direct_answer([(False, True, f'💭 답\n{foot}', 5, False), rows[2]]))
+        self.assertIsNone(bot.codex_direct_answer([(True, False, '답', 6, False), (False, True, f'답\n{foot}', 5, False), rows[2]]))
+        prompt = bot.codex_answer_prompt('왜?', '이래서')
+        self.assertIn('## 사용자 질문\n왜?', prompt)
+        self.assertIn('## 코덱스 답\n이래서', prompt)
+
     def test_a_clean_codex_round_carries_out_the_proceed_line_of_the_last_reply(self):
         """User 2026-11-13 "앞으로 codex 이상 없으면 추천대로 진행해. 내가 수치 조절할게 있을 때만."."""
         self.assertTrue(bot.clean_round('🔍 코덱스(gpt-6-astra) 토론 1/1: 이상 없음'))

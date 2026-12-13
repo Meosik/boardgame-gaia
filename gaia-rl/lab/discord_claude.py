@@ -30,7 +30,8 @@ see lab/discord_claude.env.example):
   CLAUDE_SESSION_TURNS (default 10), CLAUDE_QUICK_MODEL (default claude-sonnet-5-5, for `!q`),
   DEBATE_ROUNDS (default 1; 0 = watch only, both bots read it), DEBATE_DELAY (seconds to wait for the
   rest of a multi-part Codex round, default 3), CODEX_BOT_ID (optional but recommended: only this bot's
-  🔍 messages open debate turns or count as objections; default: any other bot that is not a webhook);
+  🔍 messages open debate turns or count as objections; default: any other bot that is not a webhook),
+  CODEX_ANSWER_TURNS (default 1; 0 = a Codex direct answer to the owner opens no Claude turn), CODEX_ANSWER_DELAY (s, default 3);
   the Codex bot's variables (CODEX_*) live in the same file; see lab/discord_codex.py.
 """
 import asyncio
@@ -322,6 +323,40 @@ def proceed_line(rows):
             if line.strip().startswith(PROCEED):
                 return line.strip(), message_id
     return '', None
+
+
+def codex_footer(text):
+    """True when a Codex message ends with its direct-answer footer line (`🧠 <model> · 읽기 전용`)."""
+    lines = (text or '').strip().split('\n')
+    return lines[-1].startswith('🧠 ') and '읽기 전용' in lines[-1] and not lines[0].startswith(('🔍', '💭'))
+
+
+def codex_direct_answer(rows):
+    """(question, answer, id of the newest answer part) of a Codex direct answer, or None.
+
+    rows: (is_self, is_codex, content, message_id, is_owner) newest first. The newest message must be a Codex one with
+    the footer; the answer is the consecutive Codex messages before it (🔍/💭 messages are not direct answers), the
+    question the owner message right before them, minus a leading bot mention or `!codex ` prefix."""
+    if not rows or not rows[0][1] or not codex_footer(rows[0][2]):
+        return None
+    parts = []
+    for _, other, content, _, is_owner in rows:
+        if not other or (content or '').startswith(('🔍', '💭')):
+            if is_owner and parts:
+                question = re.sub(r'^\s*(?:<@!?\d+>\s*)+|^\s*!codex\s+', '', content or '').strip()
+                lines = '\n'.join(reversed(parts)).split('\n')
+                return question, '\n'.join(lines[:-1]).strip(), rows[0][3]
+            return None
+        parts.append(content.strip())
+    return None
+
+
+def codex_answer_prompt(question, answer):
+    """What Claude gets in the turn a Codex direct answer opens."""
+    return ('(코덱스 직접 답: 사용자가 Codex에게 직접 물었고 Codex가 아래처럼 답했다. 질문·답을 읽고 맞는 부분은 받아들이고'
+            '(필요하면 고쳐 커밋·푸시), 틀린 부분은 근거(파일:줄, 숫자, 명령)로 반박한다 — 반박이 있으면 첫 줄 "불일치 — ". '
+            '직접 진행할 수 있는 추천은 마지막 줄 ⏩. 짧게.)\n'
+            f'## 사용자 질문\n{question}\n\n## 코덱스 답\n{answer[:6000]}\n')
 
 
 def proceed_prompt(line):
@@ -833,10 +868,36 @@ def main():
         await channel.send('🤖 코덱스 이상 없음 → 추천대로 진행 시작')
         await run_turn(channel, key, proceed_prompt(line))
 
+    async def codex_answer_turn(channel, key):
+        """The owner asked the Codex bot directly: after CODEX_ANSWER_DELAY, one resumed turn on its answer."""
+        waiting[0] += 1
+        try:
+            await asyncio.sleep(float(os.environ.get('CODEX_ANSWER_DELAY') or 3))
+            rows = []
+            async for m in channel.history(limit=20):
+                is_self = bool(client.user) and m.author.id == client.user.id
+                rows.append((is_self, is_codex(m), m.content, m.id, m.author.id == owner))
+            found = codex_direct_answer(rows)
+            if not found or found[2] in set(state.get(f'{key}:handled') or []):
+                return
+            mark_handled(key, [found[2]])
+            await channel.send('🤖 코덱스 직접 답 → Claude 검토 시작')
+            await run_turn(channel, key, codex_answer_prompt(found[0], found[1]))
+        except discord.DiscordException as error:
+            print(f'codex answer history failed: {error!r}', flush=True)
+        finally:
+            waiting[0] -= 1
+            restart_if_changed()
+
     async def other_bot_message(message):
         """A Codex `🔍 … 토론 r/N` round with objections opens a debate turn (debate mode only, r within the rounds).
-        A clean round (`이상 없음`) opens a turn that carries out the `⏩` line of this bot's last reply, when there is one."""
+        A clean round (`이상 없음`) opens a turn that carries out the `⏩` line of this bot's last reply, when there is one.
+        A direct answer (footer `🧠 … 읽기 전용`) opens a turn on the owner's question and that answer (CODEX_ANSWER_TURNS)."""
         key = str(message.channel.id)
+        if codex_footer(message.content):
+            if os.environ.get('CODEX_ANSWER_TURNS', '1') != '0':
+                asyncio.create_task(codex_answer_turn(message.channel, key))
+            return
         pending = debates.get(key)   # (task, (round, rounds)) while the rest of a round is awaited
         round_of = debate_round_of(message.content)
         if round_of is None:
