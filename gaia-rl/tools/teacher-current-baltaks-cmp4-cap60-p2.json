@@ -1,0 +1,15 @@
+{
+ "description": "teacher_patches:teacher_current (E606) + switches place_rules (E635), own3 (E629) and baltaks_rules (E666: the decided BalTaks rules as bans and orders), 4 comparisons. 60 s cap, comparisons in 2 processes. For the 182 diagnostic (do other advanced tiles enter the search comparisons when BalTaks takes an advanced tile).",
+ "source": "gaia-rl/baseline-teacher-20260917",
+ "factory": "teacher_patches:teacher_current",
+ "kwargs": {
+  "bgg_openings": true,
+  "shared_factions": true,
+  "switches": ["place_rules", "own3", "baltaks_rules"]
+ },
+ "comparisons": 4,
+ "horizon_incomes": 1,
+ "frozen": true,
+ "max_seconds": 60,
+ "parallel": 2
+}
