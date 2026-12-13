@@ -6928,6 +6928,10 @@ BOOSTER_PASS_COUNTS = {3: ('M', 1), 7: ('TS', 2), 1: ('RL', 3), 4: ('big', 4)}  
 # Debate 1/1: LF02's 1.5 charges a VP is the round 4-5 rate and "1–4R은 충전이 점수보다 좋다" (lf01-lf02-value-table.md
 # :20-26), so a round-1 pass VP is discounted. 1.0 is the bot's reading (the source gives no round-1 number).
 VP_CHARGES = 1.0
+# bigbooster_value (owner 2026-12-14, E707): share of round-1 PI / academy openings in lab 183 that held the building at the
+# round-1 pass (lab/scratch_booster4_pick.py); the bot's measured reading, owner may change
+BIG_PI_REALIZED = 11 / 17
+BIG_AC_REALIZED = 7 / 18
 PLANET_TYPES_BOOSTER = 10
 PLANET_TYPES_R1 = 2                # planet types held after a round-1 opening (home + one expansion type)
 FORMER_BOOSTER = 6
@@ -7009,6 +7013,8 @@ def booster_tier_key(snapshot, booster):
     player = state['players'][snapshot['player']]
     tiles = state.get('round_tiles') or []
     required = int(booster == BIG_BUILDING_BOOSTER and bool(tiles) and tiles[0].get('condition') == BIG_BUILDING_ROUND)
+    if required and _guide.get('bigbooster_value'):      # E707: round-tile priority only with a planned big building
+        required = int(_opening_counts(snapshot, player).get('big', 0) >= 1)
     first = int(booster in _faction_first_boosters(snapshot, player))
     needed = int(booster in opening_needs_boosters(snapshot))          # opening_needs (E486), 0 while it is off
     return (required, first, needed, booster_tier_value(snapshot, booster))
@@ -7126,7 +7132,10 @@ def booster_tier_value(snapshot, booster):
     reach = _reach(player)
     value = BOOSTER_CHARGES.get(booster, 0.0)
     counts = _opening_counts(snapshot, player)
-    if booster in BOOSTER_PASS_COUNTS:
+    if _guide.get('bigbooster_value') and booster == BIG_BUILDING_BOOSTER:
+        value += VP_CHARGES * BOOSTER_PASS_COUNTS[booster][1] * (
+            BIG_PI_REALIZED * counts.get('PI', 0) + BIG_AC_REALIZED * counts.get('AC', 0))
+    elif booster in BOOSTER_PASS_COUNTS:
         kind, vp = BOOSTER_PASS_COUNTS[booster]
         value += VP_CHARGES * vp * counts.get(kind, 0)
     elif booster == PLANET_TYPES_BOOSTER:
@@ -10664,6 +10673,8 @@ SWITCHES = {
                   'what': 'a comparison identical to an earlier one in the same decision reuses its result (same slot, no new rollout)'},
     'own3': {'flag': 'own3', 'status': 'trial', 'entry': 'E628', 'hits': True,
              'what': 'rounds 1-3: a comparison ends after the root seat finished 3 of its own turns (charge leaf there), not at the start of round 4'},
+    'bigbooster_value': {'flag': 'bigbooster_value', 'status': 'trial', 'entry': 'E707', 'hits': False,
+                         'what': "starting booster: the big-building booster counts the opening's planned PI/academy pass VP at the round-1 realization rate (PI 11/17, academy 7/18); round-tile priority only with a planned big building; Taklons/Nevlas first boosters unchanged"},
     'place_rules': {'flag': 'place_rules', 'status': 'trial', 'entry': 'E635', 'hits': True,
                     'what': 'starting structures by the placement rules table, no search or rollout (boosters already by tier)'},
     'bescods_rules': {'flag': 'bescods_rules', 'status': 'trial', 'entry': 'E653', 'hits': True,

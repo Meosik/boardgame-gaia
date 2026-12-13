@@ -3648,6 +3648,28 @@ class BoosterTierTests(unittest.TestCase):
             self.assertGreater(tp.booster_tier_key(snapshot, tp.BIG_BUILDING_BOOSTER),
                                tp.booster_tier_key(snapshot, tp.CREDIT_QIC_BOOSTER))
 
+    def test_bigbooster_value_switch(self):
+        snapshot = json.loads(json.dumps(self.snapshot))
+        big = tp.BIG_BUILDING_BOOSTER
+        ac = {'AC': 1, 'M': 2, 'big': 1}
+        pi = {'PI': 1, 'M': 2, 'big': 1}
+        none = {'M': 4, 'big': 0}
+        with self.flags(), mock.patch.object(tp, '_opening_counts', return_value=ac):
+            off = tp.booster_tier_value(snapshot, big)
+            with mock.patch.dict(tp._guide, {'bigbooster_value': True}):
+                on = tp.booster_tier_value(snapshot, big)
+        self.assertAlmostEqual(off - on, tp.VP_CHARGES * 4 * (1 - tp.BIG_AC_REALIZED))
+        with self.flags(), mock.patch.object(tp, '_opening_counts', return_value=pi), \
+                mock.patch.dict(tp._guide, {'bigbooster_value': True}):
+            pi_on = tp.booster_tier_value(snapshot, big)
+        self.assertAlmostEqual(pi_on - on, tp.VP_CHARGES * 4 * (tp.BIG_PI_REALIZED - tp.BIG_AC_REALIZED))
+        snapshot['state']['round_tiles'][0] = {'id': 6, 'condition': 'UpgradeLargeBuilding', 'vp_per_unit': 5}
+        for counts, off_req, on_req in ((none, 1, 0), (pi, 1, 1), (ac, 1, 1)):
+            with self.flags(), mock.patch.object(tp, '_opening_counts', return_value=counts):
+                self.assertEqual(tp.booster_tier_key(snapshot, big)[0], off_req)
+                with mock.patch.dict(tp._guide, {'bigbooster_value': True}):
+                    self.assertEqual(tp.booster_tier_key(snapshot, big)[0], on_req)
+
     def test_situations_raise_the_qic_and_power_token_boosters(self):
         """User second pass: Rebellion in reach lifts 2 credits + QIC, the Twilight ship lifts 2 power tokens + ore."""
         with self.flags(), mock.patch.object(tp, '_ship_in_reach', return_value=False):

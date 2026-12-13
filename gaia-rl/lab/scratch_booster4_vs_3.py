@@ -50,3 +50,4 @@ for b in (4, 3):
         v = byr[rd]
         print(f'  R{rd}: n {len(v)} mean VP {sum(x[0] for x in v)/len(v):.1f} vs other {sum(x[1] for x in v)/len(v):.1f}')
     print('  factions', collections.Counter(x[0] for x in L).most_common())
+    print('  R1-R3 holds:', [(f, rd, vp, o) for f, rd, vp, o in L if rd <= 3])
