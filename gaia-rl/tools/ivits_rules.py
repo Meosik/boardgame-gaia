@@ -12,7 +12,7 @@ rules) · D-2 R2-4/R2-5/R5-10 the standard tile preference 4, 3, 10, 2, 5, 9 and
 4, 3, 2, 5, 10, 6, 9 (TILE_PREFS, prune_tiles) · D-3 R3-3 the opening without a mine ('1PI+1RL') leaves the list
 (openings) · D-4 R8-4 the Gaia cap 1 is lifted with no other Gaia faction and three free Transdim planets in reach
 (gaia_cap).
-A items: A-1 R3-2 no BurnPower in round 1 before the first power action (burn_scores) · A-2 R4-5/R8-3/R8-7 the guide
+A items: A-1 R3-2 no BurnPower in round 1 (burn_scores) · A-2 R4-5/R8-3/R8-7 the guide
 tracks Science, Economy, AI until Science 5, then Terraforming, Economy, AI; Gaia in front from round 3 with Gaia 0
 (guide_tracks) · A-3 R4-6 AI 1 in round 2, 2 in round 3, 3 in round 4 as round steps (track_steps) · A-5 R5-3/R5-4 the
 lab to academy upgrade with the federation 3 VP advanced tile over Science leads from the end of round 2 with a
@@ -22,7 +22,8 @@ Not coded: A-4 R5-5..R5-8 the advanced tile preference order (owner 12-13: not c
 for Ivits); A-2 (ㄹ) the track under a wanted advanced tile (it hangs on A-4); A-5 "another track's top tile with the lab
 and academy builds" (no tile named); R5-3 first federation in rounds 1-2 (the search's).
 
-Bot's readings: "첫 파워 행동" = state used_power_actions empty (the list is not per player); "2R 끝 또는 3R 첫 행동" =
+Bot's readings: "첫 파워 행동" = no per-player power action record exists (used_power_actions is a global list of
+action ids, no player index; no history in the state), so the burn ban holds for all of round 1; "2R 끝 또는 3R 첫 행동" =
 round 2 once every rival has passed, or round 3 on; "중반" of A-2 (ㄷ) = round 3, one Gaia step (the plan cap stays 1);
 the AI steps are order only (the first unmet of the three); "1R 첫 타일" = round 1 with no tech tile of ours yet;
 "두 번째 아카데미" = an academy upgrade while an academy stands; D-4 the Gaia cap lifts with no other seat among
@@ -159,7 +160,7 @@ def target_steps(state, player, steps):
 def burn_scores(snapshot, scores):
     tp = _tp()
     state = snapshot['state']
-    if not _acting(state) or (state.get('round') or 0) != 1 or state.get('used_power_actions'):
+    if not _acting(state) or (state.get('round') or 0) != 1:
         return scores
     act = [c['action'] for c in snapshot['candidates']]
     out = {i for i in _live(scores) if tp._free_kind(act[i], 'BurnPower')}
