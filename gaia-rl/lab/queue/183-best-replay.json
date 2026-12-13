@@ -1,0 +1,22 @@
+{
+ "kind": "command",
+ "note": "사용자 「그냥 가장 잘 나온판 하나 골라서 리플레이 올려봐」(2026-12-13): 183 12판 중 연방 합 최다(9, 3연방 제노스) · 최고점 132인 pair-005/game-0-A03(쿼텟 c Ambas/HadschHallas/Xenos/Terrans)을 183 엔진 사본으로 리플레이 내보내기, 초점 좌석 2 제노스. 게임 없음, 판정 없음. 게시는 결과 턴에 봇이 publish_replays.py로. 예상 1–3분, 제한 30분.",
+ "run": [
+  "{python}",
+  "lab/scratch_183_replay.py",
+  "--engine",
+  "runs/lab-183-allrules-fed3-observe-engine",
+  "--game",
+  "runs/lab-183-allrules-fed3-observe/pair-005/game-0-A03",
+  "--output",
+  "runs/lab-183-best-replay/ab-lab-183-allrules-fed3-observe-pair-005",
+  "--focus",
+  "2",
+  "--jobs",
+  "{jobs}",
+  "--out",
+  "runs/lab-183-best-replay/metrics.json"
+ ],
+ "metrics": "runs/lab-183-best-replay/metrics.json",
+ "timeout_hours": 0.5
+}
