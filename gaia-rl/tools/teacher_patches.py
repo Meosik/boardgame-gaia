@@ -1378,6 +1378,9 @@ def _guide_opening_labels(faction, snapshot=None):
     if snapshot is not None and faction == 'Geodens' and _guide.get('geodens_rules'):   # R3-1/R3-2/R6-3a (E673)
         import geodens_rules
         return geodens_rules.openings(snapshot)
+    if snapshot is not None and faction == 'Ivits' and _guide.get('ivits_rules'):   # R3-3 no opening without a mine (E674)
+        import ivits_rules
+        return ivits_rules.openings(snapshot)
     if snapshot is not None and _part({'faction': faction}, 'opening_res'):
         if faction == 'Darkanians':
             return DARKANIAN_OPENINGS[darkanian_terraforming(snapshot) >= DARKANIAN_TERRA_RICH]
@@ -3263,6 +3266,9 @@ def _faction_tracks(player):
     if _guide.get('taklons_rules') and player['faction'] == 'Taklons':               # R4-1/R5-1 (E671)
         import taklons_rules
         return taklons_rules.guide_tracks(player)
+    if _guide.get('ivits_rules') and player['faction'] == 'Ivits':                   # R4-5/R8-3 (E674)
+        import ivits_rules
+        return ivits_rules.guide_tracks(player)
     if _part(player, 'mj01') and player['faction'] in MJ_FACTION_TRACKS:
         return MJ_FACTION_TRACKS[player['faction']]
     return FACTION_TRACKS.get(player['faction'], ())
@@ -3287,6 +3293,9 @@ def _track_caps(player, table=True, state=None):
     if state is not None and _guide.get('terrans_rules') and player['faction'] == 'Terrans':   # R4-4/R4-1 (E672)
         import terrans_rules
         caps = terrans_rules.track_caps(state, player, caps)
+    if _guide.get('ivits_rules') and player['faction'] == 'Ivits':                 # R4-1/R4-3 Navigation 0, R8-4 Gaia (E674)
+        import ivits_rules
+        caps = ivits_rules.track_caps(state, player, caps)
     return caps
 
 
@@ -3459,6 +3468,9 @@ def track_step_targets(state, actor):
         steps = SCIENCE_WHEN[player['faction']][0 if science_first(state, player) else 1]
     else:
         steps = TRACK_STEPS_SRC.get(player['faction'], ()) if src else _track_steps_table(player)
+    if _guide.get('ivits_rules') and player['faction'] == 'Ivits':          # R4-6 AI one step a round (E674)
+        import ivits_rules
+        steps = ivits_rules.target_steps(state, player, steps)
     return [TRACK_NAMES[t] for start, t, level in steps if start <= state['round'] and levels.get(t, 0) < level]
 
 
@@ -4227,6 +4239,9 @@ def tile_prefs_scores(env, snapshot, scores):
     if terrans:                                                              # R5-1 tile 10 over 9 (E672)
         import terrans_rules
         prefs = terrans_rules.TILE_PREFS
+    if prefs and _guide.get('ivits_rules') and player['faction'] == 'Ivits':        # R2-4/R2-5/R5-10 (E674)
+        import ivits_rules
+        prefs = ivits_rules.TILE_PREFS
     if 'ActionPhase' not in phase and not ('GaiaDecisionPending' in phase and prefs is not None
                                            and prefs.get('only') == 'ability'):
         return scores
@@ -5271,6 +5286,9 @@ def _plan_tracks(state, actor):
     if _guide.get('terrans_rules') and faction == 'Terrans':                          # R4-1/R4-2/R4-6/R4-7 (E672)
         import terrans_rules
         tracks = list(terrans_rules.guide_tracks(state, player))
+    if _guide.get('ivits_rules') and faction == 'Ivits':                              # R4-5/R8-3/R8-7 (E674)
+        import ivits_rules
+        tracks = list(ivits_rules.guide_tracks(player, state))
     if faction == 'Taklons' and _part(player, 'mj01') and TFMARS_SHIP in (player.get('explored_ships') or ()):
         tracks.append('gaia')      # user 10-24: T F Mars forms at once, no tokens locked — Gaia 1 for the former only
     if 'gaia' not in tracks and _asteroid_gaia(state, player):
@@ -5292,6 +5310,9 @@ def _plan_tracks(state, actor):
         steps = geodens_rules.track_steps(state, player, steps)
     if _guide.get('plan_menu'):
         steps = _menu_track_steps(state, actor, steps)
+    if _guide.get('ivits_rules') and faction == 'Ivits':                             # R4-6 AI one step a round (E674)
+        import ivits_rules
+        steps = ivits_rules.track_steps(state, player, steps)
     plan = list(steps)
     for t in tracks:
         if levels.get(t, 0) < min(caps.get(t, 5), 5) and all(t != s for s, _ in plan):
@@ -7578,9 +7599,14 @@ def prune_tracks(player, state=None, actor=None):
         tracks = terrans_rules.guide_tracks(state, player)
         if state is not None:
             caps = terrans_rules.track_caps(state, player, caps)
+    ivits = _guide.get('ivits_rules') and player['faction'] == 'Ivits'
+    if ivits:                                                                         # R4-1/R4-3/R4-5/R8-4 (E674)
+        import ivits_rules
+        tracks = ivits_rules.guide_tracks(player, state)
+        caps = ivits_rules.track_caps(state, player, caps)
     attack =[t for t in tracks
               if levels.get(t, 0) < caps.get(t, 5)][:2]
-    if levels.get('navigation', 0) < 2:
+    if levels.get('navigation', 0) < 2 and not ivits:                                 # Ivits: no Navigation (E674)
         attack.append('navigation')
     if xenos and state is not None:                                                   # R4-2/R4-6 AI, Science (E669)
         seat = actor if actor is not None else next((n for n, p in enumerate(state['players']) if p is player), None)
@@ -7649,7 +7675,10 @@ def _tile_class(state, player, tile):
     if _guide.get('terrans_rules') and player['faction'] == 'Terrans':      # R5-1 tiles 10, 8, 3 good, 9 avoided (E672)
         import terrans_rules
         good, avoid = terrans_rules.prune_tiles(good, avoid)
-    kinds = [_kind_of(s) for s in player['structures']]
+    if _guide.get('ivits_rules') and player['faction'] == 'Ivits':          # R2-4/R2-5/R5-10 good tiles (E674)
+        import ivits_rules
+        good, avoid = ivits_rules.prune_tiles(good, avoid)
+    kinds =[_kind_of(s) for s in player['structures']]
     labs, rnd = kinds.count('ResearchLab'), state['round']
     slots = (state.get('research_board') or {}).get('tech_tile_slots') or ()
     seat = next((n for n, p in enumerate(state['players']) if p is player), None) if player['faction'] in ('Nevlas', 'Taklons') else None
@@ -10497,6 +10526,8 @@ SWITCHES = {
                       'what': 'Terrans rules table (rules/terrans-code-plan-20261213.md): council opening only when its condition holds (2 Transdim planets near, both starts beside a rival, 12 tokens) else lab openings by reachable planets and round tile, academy first on a bad map, early Gaia research on a council start, tracks Gaia/AI/Navigation/Economy (+ Science on its tiles) with no Gaia rival and Terraforming cap 1, Terraforming/AI/Navigation/Economy with Gaia cap 1 against BalTaks/Gleens/Itars, knowledge academy only, tiles 10/8/3 good and 9 avoided, ore + 2 tokens booster no longer avoided, credits/Gaia pass booster first and instant Gaia last with the council, no institute from round 2 without a former, burns only when they open a move, no former on an Asteroid in rounds 1-4, advanced tile 9 released from cut_bad; advanced tile order not coded'},
     'geodens_rules': {'flag': 'geodens_rules', 'status': 'trial', 'entry': 'E673', 'hits': True,
                       'what': 'Geodens rules table (rules/geodens-code-plan-20261213.md): openings academy + 2 mines, lab + trading station + 2 mines, institute + trading station + 2 mines, range +3 booster up and terraforming booster down, Terraforming 3 / Navigation 2 targets only from the institute (first with a planet-types final tile), knowledge-per-type tile late from round 6, mine pass booster first from round 2, no mine on a new planet type before the institute (from round 2), institute round 2 with a big-building tile in rounds 1-2, round 3 with one in round 3, else round 3 after an academy and round 2 after a lab; advanced tile order not coded'},
+    'ivits_rules': {'flag': 'ivits_rules', 'status': 'trial', 'entry': 'E674', 'hits': True,
+                    'what': 'Ivits rules table (rules/ivits-code-plan-20261213.md): openings with a mine only, Navigation cap 0 and no Navigation 2 added by the prune, guide tracks Science/Economy/AI until Science 5 then Terraforming/Economy/AI with Gaia in front from round 3 at Gaia 0, Gaia cap lifted with no Gaia rival and 3 free Transdim planets in reach, AI one step a round in rounds 2-4, standard tiles 4, 3, 10, 2, 5, 9 (all good for the prune) and the power-4 tile behind as the first tile and ahead with the second academy, no burn in round 1 before the first power action, the academy with the federation 3 VP advanced tile first from the end of round 2; advanced tile order not coded'},
 }
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 
@@ -10568,6 +10599,9 @@ def teacher_current(seed, switches=(), **kwargs):
     if 'geodens_rules' in switches:
         import geodens_rules
         geodens_rules.install()
+    if 'ivits_rules' in switches:
+        import ivits_rules
+        ivits_rules.install()
     return teacher
 
 
