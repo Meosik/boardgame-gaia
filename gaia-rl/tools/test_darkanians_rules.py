@@ -121,6 +121,16 @@ class DarkaniansRulesTest(unittest.TestCase):
         self.assertEqual(kr.track_caps(later, player(), base)['economy'], 2)
         self.assertNotIn('economy', kr.track_caps(state, player(), {}))
 
+    def test_economy_counted_reached_level(self):
+        empty = snap([])['state']                      # tile slot empty, no research round
+        self.assertEqual(kr.economy_counted(empty, player(levels={'economy': 4}), 2), 4)
+        self.assertEqual(kr.economy_counted(empty, player(levels={'economy': 3}), 2), 3)
+        self.assertEqual(kr.economy_counted(empty, player(levels={'economy': 5}), 2), 4)
+        self.assertEqual(kr.economy_counted(empty, player(levels={'economy': 2}), 2), 2)
+        self.assertEqual(kr.economy_counted(empty, player(levels={'economy': 1}), 2), 2)
+        self.assertEqual(kr.economy_counted(snap([], board=BOARD_ECO7)['state'], player(), 2), 4)
+        self.assertEqual(kr.track_caps(empty, player(levels={'economy': 4}), {'economy': 2})['economy'], 2)
+
     def test_caps_through_hooks_and_off(self):
         me = player()
         state = snap([], me=me, board=BOARD_ECO7)['state']
@@ -144,7 +154,8 @@ class DarkaniansRulesTest(unittest.TestCase):
         unpaid['research_board']['economy_research_tile_side'] = 'Power'
         with mock.patch.object(tp, '_part', return_value=True):
             self.assertEqual(sum(tp._track_income_excess(paid, me)), 0)
-            self.assertGreater(sum(tp._track_income_excess(unpaid, me)), 0)
+            self.assertEqual(sum(tp._track_income_excess(unpaid, me)), 0)     # Economy 4 reached: counted although the slot is empty
+            self.assertNotEqual(tp._track_income_excess(unpaid, player(eco=5)), tp._track_income_excess(unpaid, me))
             tp._guide['darkanians_rules'] = False
             self.assertGreater(sum(tp._track_income_excess(paid, me)), 0)
 

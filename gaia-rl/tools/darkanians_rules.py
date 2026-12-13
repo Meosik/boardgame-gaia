@@ -128,8 +128,13 @@ def track_caps(state, player, caps):
 
 
 def economy_counted(state, player, cap):
-    """D-1: the Economy level the income counts to under the mj01 cap `cap`."""
-    return max(cap, ECONOMY_CAP) if pays(state, 'economy') else cap
+    """D-1: the Economy level the income counts to under the mj01 cap `cap`: 4 while Economy 4 still pays at once (track_caps
+    raises the research cap on that condition); a level already reached above `cap` counts up to min(level, 4) even when
+    the tile slot is empty (taking the tile empties it)."""
+    if pays(state, 'economy'):
+        return max(cap, ECONOMY_CAP)
+    level = (player.get('research_tracks') or {}).get('economy', 0)
+    return max(cap, min(level, ECONOMY_CAP)) if level > cap else cap
 
 
 # ── A-1 R2-1: starting boosters ─────────────────────────────────────────────────────────────────────────────────────

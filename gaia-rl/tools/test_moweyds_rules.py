@@ -91,7 +91,8 @@ class MoweydsRulesTest(unittest.TestCase):
         self.assertEqual(self.run_artifact(player(bowls=(5, 4, 0))), [9.0, 5.0])     # 3 left, 3 + 0 = 3? no income: 3 left
         self.assertEqual(self.run_artifact(player(bowls=(4, 4, 0), structures=('PlanetaryInstitute', 'Mine'))), [9.0, 5.0])
         self.assertEqual(self.run_artifact(player(bowls=(4, 4, 0))), [5.0, 9.0])     # 2 left, no income: 2 < 3
-        self.assertEqual(self.run_artifact(player(bowls=(4, 4, 0), booster=2)), [9.0, 5.0])   # 2 + 2 booster tokens
+        self.assertEqual(self.run_artifact(player(bowls=(4, 4, 0), booster=2)), [5.0, 9.0])   # booster tokens are not sure income
+        self.assertEqual(self.run_artifact(player(bowls=(4, 4, 0), booster=2, structures=('PlanetaryInstitute',))), [9.0, 5.0])  # 2 + 1
         self.assertEqual(self.run_artifact(player(bowls=(3, 4, 0), structures=('PlanetaryInstitute',))), [5.0, 9.0])  # 1 left
         self.assertEqual(self.run_artifact(player(bowls=(6, 4, 0))), [9.0, 5.0])     # 4 left: the usual floor
 

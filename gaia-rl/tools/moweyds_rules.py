@@ -17,8 +17,8 @@ Not coded: A-1 R5-1/R5-2 the advanced tile preference order (LEAD_ADVANCED, owne
 as it is for Moweyds; the order among T F Mars, Eclipse and Twilight ("good federation" condition); class B and C items.
 
 Bot's readings: "연구소 스타트" = a Research Lab or Academy of ours stands and no Planetary Institute (the guide tracks fall
-back to the council start once an institute is built); "다음 수입 토큰" of D-2 = 1 for a built Planetary Institute plus 2
-for the ore + 2 tokens booster; "4R 이후" = round 4 included; the round-1-3 rule has no exemption, the round limit is
+back to the council start once an institute is built); "다음 수입 토큰" of D-2 = 1 for a built Planetary Institute only
+(the held booster is returned at pass, so its tokens are not sure income); "4R 이후" = round 4 included; the round-1-3 rule has no exemption, the round limit is
 round >= 4 for the order behind. Power actions per player this round are not needed here.
 
 Engine ids: federation token 12 = the tech tile token; booster 2 = ore + 2 power tokens; GameAction names
@@ -32,7 +32,7 @@ LAB_KINDS = frozenset({'ResearchLab', 'Academy'})              # D-1
 INSTITUTE = 'PlanetaryInstitute'
 ARTIFACT_DISCARD_FLOOR = 2                                     # D-2
 ARTIFACT_TOKENS_NEEDED = 3                                     # D-2 bowl tokens left + next income tokens
-INSTITUTE_TOKEN_INCOME, TOKEN_BOOSTER, TOKEN_BOOSTER_INCOME = 1, 2, 2   # D-2
+INSTITUTE_TOKEN_INCOME = 1                                     # D-2
 TECH_FED_TOKEN = 12                                            # A-2
 REBELLION = 'RebellionGainTechTile'                            # A-3
 OTHER_SHIPS = frozenset({'TFMarsTechBonus', 'EclipsePlanetTypeBonus', 'TwilightReplayFederationToken'})
@@ -86,10 +86,9 @@ def guide_tracks(player):
 
 # ── D-2 R9-3a/R9-4: the artifact token floor ────────────────────────────────────────────────────────────────────────
 def next_income_tokens(player):
-    income = INSTITUTE_TOKEN_INCOME if INSTITUTE in _kinds(player) else 0
-    if player.get('booster') == TOKEN_BOOSTER:
-        income += TOKEN_BOOSTER_INCOME
-    return income
+    """Sure next-income tokens only: the Planetary Institute's. The held booster does not count - at pass it is returned
+    and a new one chosen (engine.rs pass), so its tokens are not guaranteed."""
+    return INSTITUTE_TOKEN_INCOME if INSTITUTE in _kinds(player) else 0
 
 
 def artifact_ok(player, left):
