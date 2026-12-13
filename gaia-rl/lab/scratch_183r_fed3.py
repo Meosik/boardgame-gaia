@@ -72,15 +72,29 @@ def main():
                 end_state.append({'game': gname, 'seat': seat, 'faction': p['faction'], 'federations': formed[seat],
                                   'federation_tokens': p['federation_tokens'], 'bowls': bowls_of(pw), 'power': pw})
                 formed_dist[formed[seat]] += 1
+            for r in at_two[marks[1]:]:
+                r['final_feds'] = formed[r['seat']]
             games += 1
         except Exception as e:        # record and go on; a failed game is reported, not hidden
             del fed_events[marks[0]:], at_two[marks[1]:], end_state[marks[2]:]
             errors.append({'game': gname, 'error': repr(e)[:200]})
             print('error', g, e, flush=True)
     # summary
-    seats_two = {(r['game'], r['seat']) for r in at_two}
-    seats_two_legal = {(r['game'], r['seat']) for r in at_two if r['n_legal_fed'] > 0}
-    legal = [r for r in at_two if r['n_legal_fed'] > 0]
+    def two_block(recs):
+        legal = [r for r in recs if r['n_legal_fed'] > 0]
+        return {'seats_ever_two': len({(r['game'], r['seat']) for r in recs}),
+                'seats_with_legal_fed': len({(r['game'], r['seat']) for r in legal}),
+                'decisions_with_legal_fed': len(legal), 'played_fed': sum(r['played_fed'] for r in legal),
+                'played_instead': dict(Counter(r['played'] for r in legal if not r['played_fed'])),
+                'legal_by_round': dict(sorted(Counter(r['round'] for r in legal).items()))}
+    stayed = [r for r in at_two if r['final_feds'] == 2]
+    reached3 = [r for r in at_two if r['final_feds'] >= 3]
+    last_chance = {}
+    for r in stayed:
+        if r['n_legal_fed'] > 0:
+            last_chance[(r['game'], r['seat'])] = r      # at_two is in step order, so the last one wins
+    stayed_last_chance = [{k: r[k] for k in ('game', 'step', 'round', 'seat', 'faction', 'n_legal_fed', 'min_satellites', 'played')}
+                          for r in last_chance.values()]
     by_idx = {}
     for i in sorted({e['fed_index'] for e in fed_events}):
         es = [e for e in fed_events if e['fed_index'] == i]
@@ -89,10 +103,8 @@ def main():
         'games_replayed': games, 'errors': len(errors),
         'federations_formed_per_seat': dict(sorted(formed_dist.items())),
         'total_federations': sum(k*v for k, v in formed_dist.items()),
-        'at_two': {'seats_ever_two': len(seats_two), 'seats_with_legal_fed': len(seats_two_legal),
-                   'decisions_with_legal_fed': len(legal), 'played_fed': sum(r['played_fed'] for r in legal),
-                   'played_instead': dict(Counter(r['played'] for r in legal if not r['played_fed'])),
-                   'legal_by_round': dict(sorted(Counter(r['round'] for r in legal).items()))},
+        'at_two_stayed': two_block(stayed), 'at_two_reached3': two_block(reached3),
+        'stayed_last_chance': stayed_last_chance,
         'fed_events_bowls_lt2': sum(e['bowls'] < 2 for e in fed_events), 'fed_events_bowls_lt2_by_fed_index': by_idx,
         'end_n_tokens': dict(sorted(Counter(len(e['federation_tokens']) for e in end_state).items())),
     }
