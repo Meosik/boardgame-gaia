@@ -1,0 +1,18 @@
+{
+ "description": "teacher_patches:teacher_current (E606) + switches place_rules (E635), own3 (E629), all 18 faction rules switches (E652-E679) and advanced_lead (E682: faction advanced tile order, B grade and above only), 4 comparisons. 60 s cap, comparisons in 2 processes. For 183 (3-federation observation, 6R).",
+ "source": "gaia-rl/baseline-teacher-20260917",
+ "factory": "teacher_patches:teacher_current",
+ "kwargs": {
+  "bgg_openings": true,
+  "shared_factions": true,
+  "switches": ["place_rules", "own3", "bescods_rules", "hadschhallas_rules", "gleens_rules", "nevlas_rules",
+               "baltaks_rules", "ambas_rules", "itars_rules", "xenos_rules", "lantids_rules", "taklons_rules",
+               "terrans_rules", "geodens_rules", "ivits_rules", "firaks_rules", "darkanians_rules", "moweyds_rules",
+               "spacegiants_rules", "tinkeroids_rules", "advanced_lead"]
+ },
+ "comparisons": 4,
+ "horizon_incomes": 1,
+ "frozen": true,
+ "max_seconds": 60,
+ "parallel": 2
+}

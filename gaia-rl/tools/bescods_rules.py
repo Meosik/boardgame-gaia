@@ -239,7 +239,7 @@ def _advanced_tile(state, choice):
 
 def advanced_tile_scores(snapshot, scores, player):
     state = snapshot['state']
-    if not _acting(state):
+    if not _acting(state) or _tp()._guide.get('advanced_lead'):   # advanced_lead applies the order (E682)
         return scores
     cands = snapshot['candidates']
     groups, tiles = {}, {}

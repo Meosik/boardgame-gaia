@@ -10630,6 +10630,8 @@ SWITCHES = {
                           'what': 'Space Giants rules table (rules/spacegiants-code-plan-20261213.md): mj01 Terraforming cap 0 lifted and guide tracks Navigation / Terraforming / Gaia, round 1 the Rebellion tech tile action first with 3 QIC in hand, the Eclipse research boost on a guide track first every round and the Eclipse planet type action first in rounds 5-6, no pass while the council mine action is unused and legal; advanced tile order not coded'},
     'tinkeroids_rules': {'flag': 'tinkeroids_rules', 'status': 'trial', 'entry': 'E679', 'hits': True,
                          'what': 'Tinkeroids rules table (rules/tinkeroids-code-plan-20261213.md): AI joins the guide tracks Science / Terraforming from round 4, standard tiles 2, 3, 5, 11 good for the prune in rounds 2-3, with the opening goal 1PI+4M the 1-terraforming booster then the instant Gaia booster (at an instant Gaia spot) first, round 1 the Tinkering tile 1 first, the Tinkering tile 5 first in the round of 4-6 that scores 2 VP per terraforming step and not on top before it (unless the advanced tile 17 is held), the tech federation token first among the tokens of the same federation; advanced tile order not coded'},
+    'advanced_lead': {'flag': 'advanced_lead', 'status': 'trial', 'entry': 'E682', 'hits': True,
+                      'what': 'advanced tile preference order (LEAD_ADVANCED / AVOID_ADVANCED) of every faction rules table, B grade and above only (LF02 grades; C tiles 1, 5, 6, 9, 12, 15, 16 and 14 without Eclipse never lifted, avoided or picked), immediate-VP tiles 2, 10, 13 lead only from round 5, column conditions of Ambas and Tinkeroids; the Bescods, Nevlas, Gleens and HadschHallas tile hooks step aside (advanced_lead.py)'},
 }
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 
@@ -10719,6 +10721,9 @@ def teacher_current(seed, switches=(), **kwargs):
     if 'tinkeroids_rules' in switches:
         import tinkeroids_rules
         tinkeroids_rules.install()
+    if 'advanced_lead' in switches:
+        import advanced_lead
+        advanced_lead.install()
     return teacher
 
 

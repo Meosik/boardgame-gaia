@@ -185,7 +185,7 @@ def mine_first_scores(snapshot, scores):
 def advanced_tile_scores(snapshot, scores):
     import bescods_rules
     state = snapshot['state']
-    if not _acting(state):
+    if not _acting(state) or _tp()._guide.get('advanced_lead'):   # advanced_lead applies the order (E682)
         return scores
     cands = snapshot['candidates']
     groups, tiles = {}, {}
