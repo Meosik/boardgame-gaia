@@ -30,6 +30,13 @@ def _acting(snapshot):
     return state, actor
 
 
+def _remember(tp, snapshot, result, out):
+    """The ban wrapper sits outside fed_remember_scores: keep the ranking federation-N goals read banned too (184 Ambas R3)."""
+    remembered = tp._fed_scores.get(id(snapshot))
+    if remembered is not None and len(remembered) == len(result):
+        tp._fed_scores[id(snapshot)] = [result[i] if i in out else s for i, s in enumerate(remembered)]
+
+
 def ts_cheap_scores(env, snapshot, scores):
     found = _acting(snapshot)
     if not found:
@@ -50,6 +57,7 @@ def ts_cheap_scores(env, snapshot, scores):
     result = tp._block_out(scores, out, 'owner 2026-12-13: no 6-credit trading station (no neighbour within 2)')
     if result is not scores:
         tp.switch_hit('ts_cheap', snapshot)
+        _remember(tp, snapshot, result, out)
     return result
 
 
@@ -85,6 +93,7 @@ def nav_first_scores(env, snapshot, scores):
     result = tp._block_out(scores, out, 'owner 2026-12-13: Navigation first, not QIC for range (knowledge >= 4)')
     if result is not scores:
         tp.switch_hit('nav_first', snapshot)
+        _remember(tp, snapshot, result, out)
     return result
 
 
@@ -105,6 +114,7 @@ def fed_sat5_scores(env, snapshot, scores):
     result = tp._block_out(scores, out, 'owner 2026-12-13: federation satellites at most 3 (first) / 5')
     if result is not scores:
         tp.switch_hit('fed_sat5', snapshot)
+        _remember(tp, snapshot, result, out)
     return result
 
 

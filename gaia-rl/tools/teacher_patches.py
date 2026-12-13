@@ -9957,6 +9957,7 @@ def fed_queue_hold(env, snapshot, scores, memory):
     if _guide.get('big_first'):     # before the queue leaves one move, as in round_queue_hold
         scores = big_first_hold(env, snapshot, scores, memory)
     scores = keep_token_scores(env, snapshot, scores)
+    scores = _owner_ban_scores(env, snapshot, scores)
     now = {i for i in fed_queue.open_now(env, snapshot, goal_from_dict(saved)) if not blocked(scores[i])}
     if not now:
         return scores
@@ -10072,6 +10073,14 @@ def install_big_first():
 ROUND_QUEUE_WHY = 'round_queue: the moves of this round are fixed (E537)'
 
 
+def _owner_ban_scores(env, snapshot, scores):
+    """owner_bans.fed_sat5 before a queue leaves one move (184 Xenos R3: a 10-satellite first federation was the round queue's fixed move)."""
+    if not _guide.get('fed_sat5'):
+        return scores
+    import owner_bans
+    return owner_bans.fed_sat5_scores(env, snapshot, scores)
+
+
 def round_queue_hold(env, snapshot, scores, memory):
     import round_queue
     from current_actions.conservation import blocked
@@ -10081,6 +10090,7 @@ def round_queue_hold(env, snapshot, scores, memory):
     if _guide.get('big_first'):     # before the queue leaves one move: a ban cannot empty the menu afterwards
         scores = big_first_hold(env, snapshot, scores, memory)
     scores = keep_token_scores(env, snapshot, idle_credit_scores(env, snapshot, scores))
+    scores = _owner_ban_scores(env, snapshot, scores)
     live = {i for i, s in enumerate(scores) if not blocked(s)}
     index = round_queue.next_index(env, snapshot, saved, live)
     if index is not None and _guide.get('fed_queue') and str(snapshot['player']) not in (memory.get('_fed_queue') or {}):

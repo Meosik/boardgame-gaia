@@ -136,6 +136,33 @@ class FedSat5Tests(unittest.TestCase):
         scores = [(1.0, 'a'), (0.9, 'b')]
         self.assertIs(owner_bans.fed_sat5_scores(None, s, scores), scores)
 
+    def test_remembered_federation_ranking_banned_too(self):
+        import teacher_patches as tp
+        s = fed_snap([fed(6), PASS], 1)
+        scores = [(1.0, 'a'), (0.5, 'b')]
+        tp._fed_scores[id(s)] = list(scores)
+        try:
+            owner_bans.fed_sat5_scores(None, s, scores)
+            self.assertEqual(live(tp._fed_scores[id(s)]), [False, True])
+        finally:
+            tp._fed_scores.pop(id(s), None)
+
+    def test_owner_ban_scores_helper_follows_guide(self):
+        import teacher_patches as tp
+        s = fed_snap([fed(6), PASS], 1)
+        scores = [(1.0, 'a'), (0.5, 'b')]
+        saved = tp._guide.get('fed_sat5')
+        try:
+            tp._guide['fed_sat5'] = True
+            self.assertEqual(live(tp._owner_ban_scores(None, s, scores)), [False, True])
+            tp._guide['fed_sat5'] = False
+            self.assertIs(tp._owner_ban_scores(None, s, scores), scores)
+        finally:
+            if saved is None:
+                tp._guide.pop('fed_sat5', None)
+            else:
+                tp._guide['fed_sat5'] = saved
+
 
 class SatelliteLimitTests(unittest.TestCase):
     def limit(self, formed, round_=3):
