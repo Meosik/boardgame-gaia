@@ -195,7 +195,16 @@ class GeodensRulesTest(unittest.TestCase):
         out = gr.new_type_scores(snap(actions, rnd=2, hexes=hexes), scores, player())
         self.assertEqual([blocked(s) for s in out], [False, True, True, False])
         self.assertEqual(tp.SWITCH_HITS[-1][0], 'geodens_rules')
-        self.assertIs(gr.new_type_scores(snap(actions, rnd=1, hexes=hexes), scores, player()), scores)
+        round_one = gr.new_type_scores(snap(actions, rnd=1, hexes=hexes), scores, player())
+        self.assertEqual([blocked(s) for s in round_one], [False, True, True, False])
+        shapes = [{'type': 'PowerAction', 'id': 6, 'coord': '6,5'}, {'type': 'PowerAction', 'id': 2, 'coord': '5,5'},
+                  {'type': 'PowerAction', 'id': 1, 'coord': None}, {'type': 'RoundBoosterTerraformBuild', 'coord': '6,5'},
+                  {'type': 'RoundBoosterRangeBuild', 'coord': '6,5'}, {'type': 'SpaceshipCreditTerraform', 'coord': '6,5'}]
+        out = gr.new_type_scores(snap(shapes, rnd=3, hexes=hexes), [(9.0, str(n)) for n in range(6)], player())
+        self.assertEqual([blocked(s) for s in out], [True, False, False, True, True, True])
+        setup = snap(actions, rnd=1, hexes=hexes)
+        setup['state']['phase'] = {'SetupPlacement': {}}
+        self.assertIs(gr.new_type_scores(setup, scores, player()), scores)
         council = player(structures=('PlanetaryInstitute', 'Mine'))
         self.assertIs(gr.new_type_scores(snap(actions, rnd=2, hexes=hexes), scores, council), scores)
 

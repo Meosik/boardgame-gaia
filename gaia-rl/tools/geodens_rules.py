@@ -19,11 +19,11 @@ Terraforming 3 then Navigation 2 as the track plan order, no cap added (track_st
 the round tiles: a big-building tile in round 1 or 2 institute in round 2 (due), in round 3 institute in round 3 (due
 and the ban of rounds 1-2 in institute_scores), else academy opening round 3 and lab opening round 2 (institute_due).
 Not coded: A-3 R5-4/R5-5 the advanced tile preference order (owner 12-13: not coded; cut_bad BAD_ADVANCED unchanged
-for Geodens); the track step targets of track_step_targets (the plan hook only); the terraforming power action and
-booster terraforming of a new type (only Build actions); the round-1 mines of the opening.
+for Geodens); the track step targets of track_step_targets (the plan hook only); A-4 covers the bundled-coord mine
+actions (Build, range and terraform booster builds, credit terraform, power actions 2/6) in every round.
 
 Bot's readings: "새 유형" = a planet type (a formed Gaia planet counts as the Gaia type) under none of our buildings
-(the home type is ours from the start); rounds <= 1 are left to the fixed opening; "큰 건물 타일" = round tile condition
+(the home type is ours from the start); only non-ActionPhase placement is exempt; "큰 건물 타일" = round tile condition
 UpgradeLargeBuilding; the track plan order is Terraforming 3, Navigation 2, appended after the other steps, in front of
 them with a MostPlanetTypes final tile; "의회가 있을 때" = a PlanetaryInstitute among our structures.
 
@@ -42,7 +42,9 @@ STEPS = (('terraforming', 3), ('navigation', 2))                # A-2 / A-5
 BIG_BUILDING_ROUND = 'UpgradeLargeBuilding'                     # A-6
 INSTITUTE = 'PlanetaryInstitute'
 DUE_ACADEMY_OPENING, DUE_LAB_OPENING, DUE_BIG_TILE = 3, 2, 2    # A-6
-LAST_NEW_TYPE_ROUND = 1                                         # A-4: round 1 is the fixed opening
+MINE_ACTIONS = frozenset({'Build', 'TwilightRangeBuild', 'RoundBoosterRangeBuild', 'RoundBoosterTerraformBuild',
+                          'SpaceshipCreditTerraform', 'EclipseAsteroidMine'})   # A-4: one-step actions that bundle a coord
+TERRAFORM_POWER_ACTIONS = frozenset({2, 6})                     # A-4: PowerAction ids that build a mine with free steps
 
 
 def _tp():
@@ -175,21 +177,23 @@ def own_types(state, actor):
 
 
 def new_type_scores(snapshot, scores, player):
-    tp = _tp()
     state, actor = snapshot['state'], snapshot['player']
-    if not _acting(state) or institute(player) or (state.get('round') or 0) <= LAST_NEW_TYPE_ROUND:
+    if not _acting(state) or institute(player):
         return scores
     hexes = (state.get('board') or {}).get('hexes', {})
     have = own_types(state, actor)
     act = [c['action'] for c in snapshot['candidates']]
 
     def new_type(action):
-        if action.get('type') not in tp.ASTEROID_FORMER_BUILDS:
+        kind = action.get('type')
+        if kind not in MINE_ACTIONS and not (kind == 'PowerAction' and action.get('id') in TERRAFORM_POWER_ACTIONS):
+            return False
+        if action.get('coord') is None:
             return False
         planet = (hexes.get(str(action.get('coord'))) or {}).get('planet')
         return bool(planet) and _type_key(planet) not in have
     out = {i for i in _live(scores) if new_type(act[i])}
-    result = tp._block_out(scores, out, 'geodens_rules R6-1: no mine on a new planet type before the institute')
+    result = _tp()._block_out(scores, out, 'geodens_rules R6-1: no mine on a new planet type before the institute')
     if result is not scores:
         _hit(snapshot)
     return result
