@@ -7395,6 +7395,22 @@ def place_required(state, actor, coord, home):
     return 1                                                    # no required condition in the sources
 
 
+PLACE_STEPS = ('near', 'room_ok', 'required', 'pref', 'room_ship', 'ship_tie')   # the six place_rules_key elements in order
+
+
+def place_rules_split(keys, index):
+    """Name of the first step where the pick's key differs from the best other candidate's key ('index' when equal,
+    None without another candidate). keys: {candidate index: key tuple}."""
+    others = [i for i in keys if i != index]
+    if not others:
+        return None
+    best = keys[max(others, key=lambda i: (keys[i], -i))]
+    for name, mine, other in zip(PLACE_STEPS, keys[index], best):
+        if mine != other:
+            return name
+    return 'index'
+
+
 def place_rules_key(state, actor, coord):
     from faction_teachers.profiles import profiles
     from strategy_teacher import distance
@@ -7440,8 +7456,11 @@ def install_place_rules_choose():
         started = time.monotonic()
         switch_hit('place_rules', snapshot)
         coord = snapshot['candidates'][index]['action']['coord']
-        key = place_rules_key(snapshot['state'], snapshot['player'], coord)
-        self.last_scores = [(0.0, f'place rules pick {key}' if i == index else 'place rules')
+        keys = {i: place_rules_key(snapshot['state'], snapshot['player'], c['action']['coord'])
+                for i, c in enumerate(snapshot['candidates']) if c['action'].get('type') == 'PlaceStartingStructure'}
+        key = keys[index]
+        self.last_scores = [(0.0, f'place rules pick {key}' if i == index else
+                             f'place rules {keys[i]}' if i in keys else 'place rules')
                             for i in range(len(snapshot['candidates']))]
         elapsed = time.monotonic() - started
         self.times[str(snapshot['player'])].append(elapsed)
@@ -7449,6 +7468,10 @@ def install_place_rules_choose():
                            'selected': f'place-rules-{coord}', 'plans': [], 'ranking_mode': 'place_rules',
                            'value_model': 'control', 'comparison_budget': 0, 'completed_comparisons': 0,
                            'budget_stopped': False, 'time_capped': False, 'place_rules_key': list(key),
+                           'place_rules_steps': list(PLACE_STEPS),
+                           'place_rules_keys': {str(snapshot['candidates'][i]['action']['coord']): [list(e) if isinstance(e, tuple) else e for e in k]
+                                                for i, k in keys.items()},
+                           'place_rules_split': place_rules_split(keys, index),
                            'timing': {'seconds': elapsed, 'quick_fallback_used': False}}
         return snapshot['decision_id'], index
     choose._place_rules = True

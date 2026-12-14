@@ -3655,6 +3655,13 @@ class PlaceRulesTests(unittest.TestCase):
         self.assertEqual(score[0], 2)
         self.assertEqual(tp.place_rules_key(state, actor, coord)[4], tp.expansion_room(state, actor, coord) + 2)
 
+    def test_place_rules_split_names_the_deciding_step(self):
+        self.assertEqual(tp.place_rules_split({0: (1, 1, 1, 2, 3, (0, 0, 0)), 1: (1, 1, 1, 1, 9, (0, 0, 0))}, 0), 'pref')
+        k = (1, 1, 1, 1, 3, (0, 0, 0))
+        self.assertEqual(tp.place_rules_split({0: k, 1: k}, 0), 'index')
+        self.assertIsNone(tp.place_rules_split({0: k}, 0))
+        self.assertEqual(tp.place_rules_split({0: (0, 1, 1, 1, 3, (0, 0, 0)), 1: (1, 0, 0, 0, 0, (0, 0, 0))}, 1), 'near')
+
 
 class BoosterTierTests(unittest.TestCase):
     @classmethod
