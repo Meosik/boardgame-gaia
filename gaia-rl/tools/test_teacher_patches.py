@@ -4953,7 +4953,7 @@ class FedSeedTests(unittest.TestCase):
             return tp._fed_token_limit(state, {'resources': {'power': power}})
         capped = tp._fed_satellite_limit({'round': 3, 'research_board': {'federation_tokens': [3]}},
                                          {'resources': {'power': {'bowl1': 4, 'bowl2': 1, 'bowl3': 1}}})
-        self.assertEqual(capped, 3)                                                  # owner cap, first federation (E691)
+        self.assertEqual(capped, 4)                                                  # owner cap, first federation (E733)
         self.assertEqual(limit(bowl1=4, bowl2=1, bowl3=1), 6)                        # 2 left from the reward
         self.assertEqual(limit(bowl1=4, bowl2=1, bowl3=1, supply=(1, 2)), 4)         # no token reward in the supply
         self.assertEqual(limit(bowl1=1, gaia_forming=5), 6)                          # back from the Gaia area

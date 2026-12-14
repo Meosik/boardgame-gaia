@@ -738,7 +738,7 @@ def _fed_token_limit(state, player):
 
 def _fed_sat_caps(player, state=None):
     """The most satellites of each federation still to form, by position (owner 2026-12-13, E691: first 3, later 5;
-    E732: first 4 from round 4 when `state` is given)."""
+    E733: first 4 in every round)."""
     import owner_bans
     if _federations_formed(player) == 0:
         first = owner_bans.first_sat_max(state) if state is not None else owner_bans.FED_SAT_FIRST_MAX
@@ -748,7 +748,7 @@ def _fed_sat_caps(player, state=None):
 
 def _fed_satellite_limit(state, player):
     """Satellites the next federation may use: what the tokens pay (_fed_token_limit), capped by the owner limit
-    (owner_bans: first federation 3, 4 from round 4 (E732), later 5; E691)."""
+    (owner_bans: first federation 4 (E733), later 5)."""
     return min(_fed_sat_caps(player, state)[0], _fed_token_limit(state, player))
 
 

@@ -129,14 +129,14 @@ class FedSat5Tests(unittest.TestCase):
         scores = [(1.0, 'a'), (0.5, 'b')]
         self.assertIs(owner_bans.fed_sat5_scores(None, s, scores), scores)
 
-    def test_first_federation_four_satellites_blocked(self):
-        s = fed_snap([fed(4), PASS], 0)
+    def test_first_federation_five_satellites_blocked(self):
+        s = fed_snap([fed(5), PASS], 0)
         scores = [(1.0, 'a'), (0.5, 'b')]
         out = owner_bans.fed_sat5_scores(None, s, scores)
         self.assertEqual(live(out), [False, True])
 
-    def test_first_federation_three_satellites_kept(self):
-        s = fed_snap([fed(3), PASS], 0)
+    def test_first_federation_four_satellites_kept(self):
+        s = fed_snap([fed(4), PASS], 0)
         scores = [(1.0, 'a'), (0.5, 'b')]
         self.assertIs(owner_bans.fed_sat5_scores(None, s, scores), scores)
 
@@ -179,8 +179,8 @@ class FedSatOkTests(unittest.TestCase):
         return owner_bans.fed_sat_ok(s['state'], 0, fed(n))
 
     def test_first_federation(self):
-        self.assertTrue(self.ok(3, 0))
-        self.assertFalse(self.ok(4, 0))
+        self.assertTrue(self.ok(4, 0))
+        self.assertFalse(self.ok(5, 0))
 
     def test_later_federation(self):
         self.assertTrue(self.ok(5, 1))
@@ -272,16 +272,18 @@ class SatelliteLimitTests(unittest.TestCase):
                   'resources': {'power': {'bowl1': 10, 'bowl2': 10, 'bowl3': 10}}}
         return tp._fed_satellite_limit({'round': round_, 'research_board': {}}, player)
 
-    def test_first_federation_capped_at_3(self):
-        self.assertEqual(self.limit(0), 3)
+    def test_first_federation_capped_at_4(self):
+        self.assertEqual(self.limit(0), 4)
         self.assertEqual(self.limit(0, round_=4), 4)
         self.assertEqual(self.limit(0, round_=6), 4)
 
-    def test_fed_sat_ok_first_federation_by_round(self):
+    def test_fed_sat_ok_first_federation(self):
         player = {'faction': 'Xenos', 'structures': [], 'research_tracks': {}, 'federation_tokens': []}
-        action = {'type': 'FormFederation', 'hexes': ['0,0'], 'satellite_hexes': ['1,0', '2,0', '3,0', '4,0']}
-        self.assertTrue(owner_bans.fed_sat_ok({'round': 4, 'players': [player]}, 0, action))
-        self.assertFalse(owner_bans.fed_sat_ok({'round': 3, 'players': [player]}, 0, action))
+        four = {'type': 'FormFederation', 'hexes': ['0,0'], 'satellite_hexes': ['1,0', '2,0', '3,0', '4,0']}
+        five = dict(four, satellite_hexes=four['satellite_hexes'] + ['5,0'])
+        self.assertTrue(owner_bans.fed_sat_ok({'round': 3, 'players': [player]}, 0, four))
+        self.assertFalse(owner_bans.fed_sat_ok({'round': 3, 'players': [player]}, 0, five))
+        self.assertFalse(owner_bans.fed_sat_ok({'round': 6, 'players': [player]}, 0, five))
 
     def test_later_federation_capped_at_5(self):
         self.assertEqual(self.limit(1), 5)
