@@ -1930,8 +1930,18 @@ def expansion_room(state, actor, coord):
     if not profile:
         return 0
     base = _base_reach(player)
-    cheap = [c for c, cell in state['board']['hexes'].items()
-             if c != coord and _free_planet(cell) and _cheap_planet(profile.home, cell['planet']['planet_type'])]
+    # Lost Fleet p.7/p.13, owner 2026-12-14 "확장 종족은 테라포밍 1 행성 기준이 다르다": cheap = the faction's real terraforming
+    # steps (_terraform_steps) within max(FAR_START_TERRAFORM_STEPS, its cheapest ring type); SpaceGiants use their cheapest (2).
+    from economy.teacher import RING
+    lowest = min(_terraform_steps(state, player, k) for k in RING)
+    limit = max(FAR_START_TERRAFORM_STEPS, lowest)
+    cheap = []
+    for c, cell in state['board']['hexes'].items():
+        if c == coord or not _free_planet(cell):
+            continue
+        steps = _terraform_steps(state, player, cell['planet']['planet_type'])
+        if steps is not None and steps <= limit:
+            cheap.append(c)
     inside = {c for c in cheap if distance(coord, c) <= base}
     landing = 0
     if (player.get('resources') or {}).get('qic', 0) >= 1:

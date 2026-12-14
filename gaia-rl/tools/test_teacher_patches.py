@@ -3574,6 +3574,31 @@ class PlaceRulesTests(unittest.TestCase):
     def test_switch_is_registered(self):
         self.assertIn('place_rules', tp.SWITCHES)
 
+    @staticmethod
+    def room_state(faction, kinds):
+        planet = lambda kind: {'planet': {'planet_type': kind, 'owner': None}, 'structures': []}
+        hexes = {'0,0': {'planet': None, 'structures': []}}
+        for i, kind in enumerate(kinds):
+            hexes[f'{i+1},0'] = planet(kind)
+        return {'board': {'hexes': hexes}, 'players': [{'faction': faction, 'structures': [], 'resources': {}}]}
+
+    def test_expansion_room_counts_lost_fleet_cheap_planets_by_terraform_steps(self):
+        from economy.teacher import RING
+        kinds = [*RING, 'Gaia', 'Transdim']
+        for faction in ('Darkanians', 'SpaceGiants'):
+            state = self.room_state(faction, kinds)
+            with mock.patch.object(tp, '_reach', return_value=9):
+                self.assertEqual(tp.expansion_room(state, 0, '0,0'), 7, faction)    # Gaia and Transdim are off the ring
+
+    def test_expansion_room_base_faction_matches_cheap_planet_count(self):
+        from faction_teachers.profiles import profiles
+        from economy.teacher import RING
+        state = self.room_state('Geodens', list(RING))
+        home = profiles()['Geodens'].home
+        expected = sum(1 for kind in RING if tp._cheap_planet(home, kind))
+        with mock.patch.object(tp, '_reach', return_value=9):
+            self.assertEqual(tp.expansion_room(state, 0, '0,0'), expected)
+
     def test_required_is_one_per_faction_table(self):
         snapshot = self.snapshots[0]
         actor = snapshot['player']
