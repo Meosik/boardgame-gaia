@@ -320,5 +320,49 @@ class ArtifactRefillTests(unittest.TestCase):
         self.assertEqual(self.run_(art_snap([art(3), PASS], (5, 2, 1), round_=6)), [True, True])
 
 
+class FedByR3Tests(unittest.TestCase):
+    """Owner 2026-12-14 (E720): first federation by round 3."""
+    def setUp(self):
+        import teacher_patches
+        from four_factions.preparation import Goal
+        self.tp, self.saved = teacher_patches, teacher_patches.fed_plan_goals
+        self.plan = [Goal('federation-plan-up1', 'ordered', steps=(Goal('colony@2,0', 'colony', '2,0'),
+                                                                    Goal('TradingStation@0,0', 'upgrade', '0,0', 'TradingStation')))]
+        teacher_patches.fed_plan_goals = lambda snapshot, menu=(): self.plan
+
+    def tearDown(self):
+        self.tp.fed_plan_goals = self.saved
+
+    def run_(self, actions, round_=3, formed=0):
+        s = art_snap(actions, (2, 2, 2), formed=formed, round_=round_)
+        return live(owner_bans.fed_by_r3_scores(None, s, [(1.0 - 0.1*i, 'x') for i in range(len(actions))]))
+
+    def test_capped_federation_formed_now(self):
+        acts = [fed(2), {'type': 'Build', 'coord': '2,0'}, {'type': 'FreeAction', 'kind': 'BurnPower'}, PASS]
+        self.assertEqual(self.run_(acts), [True, False, True, False])
+
+    def test_over_cap_federation_does_not_force(self):
+        acts = [fed(5), {'type': 'Build', 'coord': '2,0'}, PASS]
+        self.assertEqual(self.run_(acts)[1:], [True, False])
+
+    def test_off_plan_building_and_artifact_banned(self):
+        acts = [{'type': 'Build', 'coord': '4,0'}, {'type': 'Upgrade', 'coord': '0,0', 'to': 'ResearchLab'},
+                {'type': 'Upgrade', 'coord': '0,0', 'to': 'TradingStation'}, art(3), {'type': 'ResearchAdvance', 'track': 'Gaia'}, PASS]
+        self.assertEqual(self.run_(acts), [False, False, True, False, True, False])
+
+    def test_pass_kept_without_plan_move(self):
+        acts = [{'type': 'Build', 'coord': '4,0'}, {'type': 'ResearchAdvance', 'track': 'Gaia'}, PASS]
+        self.assertEqual(self.run_(acts), [False, True, True])
+
+    def test_round_1_plan_not_forced(self):
+        acts = [{'type': 'Build', 'coord': '4,0'}, PASS]
+        self.assertEqual(self.run_(acts, round_=1), [True, True])
+
+    def test_round_4_and_after_first_free(self):
+        acts = [{'type': 'Build', 'coord': '4,0'}, PASS]
+        self.assertEqual(self.run_(acts, round_=4), [True, True])
+        self.assertEqual(self.run_(acts, formed=1), [True, True])
+
+
 if __name__ == '__main__':
     unittest.main()

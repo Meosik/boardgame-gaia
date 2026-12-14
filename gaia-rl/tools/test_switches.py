@@ -31,7 +31,7 @@ def state(factory, **kwargs):
     if done.returncode:
         raise AssertionError(done.stderr[-2000:])
     result = json.loads(done.stdout.strip().splitlines()[-1])
-    for name in ('ts_cheap', 'nav_first', 'fed_sat5', 'artifact_refill'):      # owner_bans (E688, E719) are always on in teacher_current, not in the old factories
+    for name in ('ts_cheap', 'nav_first', 'fed_sat5', 'artifact_refill', 'fed_by_r3'):      # owner_bans (E688, E719) are always on in teacher_current, not in the old factories
         result['guide'].pop(name, None)
     return result
 

@@ -10191,9 +10191,11 @@ def _owner_ban_scores(env, snapshot, scores):
     import owner_bans
     if _guide.get('artifact_refill'):        # E719: a queued artifact is stopped like any other move
         scores = owner_bans.artifact_refill_scores(env, snapshot, scores)
-    if not _guide.get('fed_sat5'):
-        return scores
-    return owner_bans.fed_sat5_scores(env, snapshot, scores)
+    if _guide.get('fed_sat5'):
+        scores = owner_bans.fed_sat5_scores(env, snapshot, scores)
+    if _guide.get('fed_by_r3'):              # E720: after the cap, so only capped federations force the queue
+        scores = owner_bans.fed_by_r3_scores(env, snapshot, scores)
+    return scores
 
 
 def round_queue_hold(env, snapshot, scores, memory):
