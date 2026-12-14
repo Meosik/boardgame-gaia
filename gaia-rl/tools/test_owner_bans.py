@@ -377,9 +377,15 @@ def faction_snap(actions, faction, bowls=(3, 2, 1), round_=2, structures=()):
 
 
 class BurnFloorTests(unittest.TestCase):
-    def run_(self, count, faction='Xenos', bowls=(3, 2, 1), round_=2):
+    def run_(self, count, faction='Xenos', bowls=(3, 1, 2), round_=2):
         s = faction_snap([burn(count), PASS], faction, bowls, round_)
         return live(owner_bans.burn_floor_scores(None, s, [(1.0, 'a'), (0.5, 'b')]))
+
+    def test_burn_leaving_bowl3_below_three_banned(self):
+        self.assertEqual(self.run_(1, bowls=(3, 2, 1)), [False, True])
+
+    def test_burn_leaving_bowl3_three_kept(self):
+        self.assertEqual(self.run_(1, bowls=(2, 2, 2)), [True, True])
 
     def test_six_tokens_burn_one_kept(self):
         self.assertEqual(self.run_(1), [True, True])

@@ -27,6 +27,8 @@
    Ivits and Itars exempt). Owner 2026-12-14 「자료대로 따라」 (E725); sources B02-S03 (adequate tokens about 5, start 6, keep or
    burn one), B8-01 (Nevlas 6-7), B10-S02 / B18-S53 (Taklons burn freely until about 4 incl. brainstone), PG22-S02 (Ivits need
    not save), B18-S32 / PG23-S02 (Itars burn). Round 6 is free: tokens have no later refill value.
+   A burn must also leave at least 3 power in bowl III (the cheapest power action), so no first burn waits on a second one
+   the floor bans (lab 188 HadschHallas R1).
 7. hh_pi_r4: HadschHallas without a Planetary Institute from round 4: when a live institute upgrade is open, every other
    move except free actions is banned. Owner 2026-12-14 「하드쉬 4라 의회로 해」 (E725); lab 188 HadschHallas: institute legal in
    5 round-5 decisions, scored 42 vs 58-63, never compared, never built, 76 VP.
@@ -335,6 +337,7 @@ BURN_FLOOR = 5
 BURN_FLOOR_BY_FACTION = {'Nevlas': 6, 'Taklons': 4}
 BURN_EXEMPT = frozenset({'Ivits', 'Itars'})
 BURN_LAST_ROUND = 5
+BURN_MIN_BOWL3 = 3
 
 
 def burn_floor_ok(state, actor, action):
@@ -348,7 +351,12 @@ def burn_floor_ok(state, actor, action):
     if faction in BURN_EXEMPT:
         return True
     floor = BURN_FLOOR_BY_FACTION.get(faction, BURN_FLOOR)
-    return _tp()._bowl_tokens(player) - (action.get('count') or 1) >= floor
+    count = action.get('count') or 1
+    if _tp()._bowl_tokens(player) - count < floor:
+        return False
+    power = player['resources']['power']
+    bowl3 = (power.get('bowl3') or 0) + (3 if power.get('brainstone') == 'Area3' else 0)
+    return bowl3 + count >= BURN_MIN_BOWL3
 
 
 def burn_floor_scores(env, snapshot, scores):
