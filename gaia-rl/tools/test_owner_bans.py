@@ -1,4 +1,5 @@
 """owner_bans: no 6-credit trading station, Navigation first instead of QIC range (owner 2026-12-13, E688)."""
+import json
 import os
 import sys
 import unittest
@@ -455,6 +456,63 @@ class HhPiR4Tests(unittest.TestCase):
 
     def test_institute_not_legal(self):
         self.assertEqual(self.run_(blocked_pi=True), [True, True, False, True])
+
+
+TS_OUT = {'type': 'Upgrade', 'coord': '-6,5', 'to': {'TradingStation': {}}}
+TS_FED = {'type': 'Upgrade', 'coord': '-9,8', 'to': 'TradingStation'}
+
+
+class FakeFork:
+    def __init__(self, resources):
+        self.resources = resources
+
+    def snapshot_json(self):
+        return json.dumps({'state': {'players': [{'resources': self.resources}]}})
+
+
+class FakeEnv:
+    def __init__(self, after):
+        self.after = after       # candidate index -> resources after the move
+
+    def fork(self, decision_id, index):
+        return FakeFork(self.after[index])
+
+
+class HhOutsideTsTests(unittest.TestCase):
+    """E728: no live institute, no trading station outside the federations -> a fitting outside TS is forced."""
+
+    def run_(self, after, faction='HadschHallas', round_=4, owned=('-9,8',), actions=None):
+        actions = actions or [BUILD, CONVERT, TS_FED, TS_OUT, PASS]
+        s = faction_snap(actions, faction, round_=round_)
+        me = s['state']['players'][0]
+        me['structures'] = [{'kind': 'TradingStation', 'hex': h} for h in owned] + [{'kind': 'Mine', 'hex': '-6,5'}]
+        me['federated_hexes'] = ['-9,8']
+        scores = [(1.0 - 0.1 * i, str(i)) for i in range(len(actions))]
+        s['decision_id'] = 7
+        return live(owner_bans.hh_pi_r4_scores(FakeEnv(after), s, scores))
+
+    OK = {'ore': 5, 'credits': 8}
+
+    def test_forced_when_affordable(self):
+        self.assertEqual(self.run_({3: self.OK}), [False, True, False, True, False])
+
+    def test_not_forced_when_ore_short(self):
+        self.assertEqual(self.run_({3: {'ore': 3, 'credits': 20}}), [True] * 5)
+
+    def test_not_forced_when_credits_short(self):
+        self.assertEqual(self.run_({3: {'ore': 9, 'credits': 5}}), [True] * 5)
+
+    def test_not_forced_when_outside_ts_exists(self):
+        self.assertEqual(self.run_({3: self.OK}, owned=('-9,8', '1,1')), [True] * 5)
+
+    def test_not_before_round_4(self):
+        self.assertEqual(self.run_({3: self.OK}, round_=3), [True] * 5)
+
+    def test_other_faction(self):
+        self.assertEqual(self.run_({3: self.OK}, faction='Xenos'), [True] * 5)
+
+    def test_federated_ts_upgrade_not_forced(self):
+        self.assertEqual(self.run_({2: self.OK}, actions=[BUILD, CONVERT, TS_FED, PASS]), [True] * 4)
 
 
 if __name__ == '__main__':

@@ -8443,7 +8443,10 @@ def _fed_up_out(state, actor, candidates):
     """fed_up_cap (user 2026-12-01 「연방 업그레이드는 교역소 > 연구소만 허용. 너무 많이도 안돼 … 전체 2번. 2번까지 하라는게
     아닌거 알지?」): once we have a federation, a federated building may only be upgraded TradingStation→ResearchLab, and
     only while fewer than _guide['fed_up_cap'] such upgrades were played this game (a ceiling, not a target; counted by
-    the observe hook, install_fed_up_cap). Not restored as a family: only the whole-menu guard in prune_indices."""
+    the observe hook, install_fed_up_cap). Not restored as a family: only the whole-menu guard in prune_indices.
+    Owner 2026-12-14 (E728) 「이미 연방 올렸으면 그쪽 건물은 의회뿐만 아니라 연구소도 최대한 안지으려고 해야지. 다른
+    연방할곳은 교역소를 못올리는 상황이었을리가」: while an upgrade-like candidate on a non-federated hex exists, the
+    TradingStation→ResearchLab exception does not apply and every federated upgrade goes out."""
     cap = _guide.get('fed_up_cap')
     if cap is None:
         return set()
@@ -8451,7 +8454,8 @@ def _fed_up_out(state, actor, candidates):
     federated = {str(h) for h in player.get('federated_hexes') or []}
     if not federated:
         return set()
-    room = _fed_up_used.get(str(actor), 0) < cap
+    outside = any(t is not None and t[0] not in federated for t in (_fed_up_target(c['action']) for c in candidates))
+    room = _fed_up_used.get(str(actor), 0) < cap and not outside
     out = set()
     for i, c in enumerate(candidates):
         target = _fed_up_target(c['action'])

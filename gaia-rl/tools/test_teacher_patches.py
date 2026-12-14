@@ -4413,11 +4413,21 @@ class FedUpCapTests(unittest.TestCase):
     def test_only_trading_station_to_lab_inside(self):
         acts = [self.up('0,0', 'ResearchLab'), self.up('0,0', 'PlanetaryInstitute'), self.up('1,0', {'TradingStation': {}}),
                 {'type': 'RebellionFreeTradingStation', 'coord': '1,0'}, {'type': 'TwilightFreeResearchLab', 'coord': '2,0'},
-                self.up('5,5', 'PlanetaryInstitute'), {'type': 'Build', 'coord': '9,9'}]
+                {'type': 'Build', 'coord': '9,9'}]
         self.assertEqual(self.out(self.snap(acts)), {1, 2, 3})
 
+    def test_outside_upgrade_present_blocks_every_federated_upgrade(self):
+        # E728 (owner 2026-12-14): a non-federated upgrade candidate exists -> the TS→RL exception is gone
+        acts = [self.up('0,0', 'ResearchLab'), self.up('0,0', 'PlanetaryInstitute'), self.up('5,5', 'PlanetaryInstitute'),
+                {'type': 'TwilightFreeResearchLab', 'coord': '2,0'}]
+        self.assertEqual(self.out(self.snap(acts)), {0, 1, 3})
+
+    def test_no_outside_upgrade_keeps_cap_room_lab(self):
+        acts = [self.up('0,0', 'ResearchLab'), self.up('0,0', 'PlanetaryInstitute'), {'type': 'Build', 'coord': '9,9'}]
+        self.assertEqual(self.out(self.snap(acts)), {1})
+
     def test_cap_reached_blocks_inside_labs(self):
-        acts = [self.up('0,0', 'ResearchLab'), self.up('5,5', 'ResearchLab')]
+        acts = [self.up('0,0', 'ResearchLab'), {'type': 'Build', 'coord': '5,5'}]
         tp._fed_up_used['0'] = 1
         self.assertEqual(self.out(self.snap(acts)), set())
         tp._fed_up_used['0'] = 2

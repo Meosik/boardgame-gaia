@@ -16,6 +16,7 @@ _, chosen = teacher.choose(snap)
 audit = teacher.last_audit or {}
 scores = audit.get('scores') or getattr(teacher, 'last_scores', None) or []
 print('chosen', chosen, 'switch', audit.get('switch_hits'))
+print(snap['candidates'][chosen]['action'])
 for i, c in enumerate(snap['candidates']):
     a = c['action']
     if a.get('type') == 'Upgrade' and 'Planetary' in str(a.get('to')):

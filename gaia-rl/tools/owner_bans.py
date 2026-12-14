@@ -34,8 +34,14 @@
 7. hh_pi_r4: HadschHallas without a Planetary Institute from round 4: when a live institute upgrade is open, every other
    move except free actions is banned. Owner 2026-12-14 「하드쉬 4라 의회로 해」 (E725); lab 188 HadschHallas: institute legal in
    5 round-5 decisions, scored 42 vs 58-63, never compared, never built, 76 VP.
+   No live institute upgrade and no trading station outside the federations: a live trading station upgrade on a
+   non-federated hex that still leaves 4 ore and 6 credits is forced (everything but free actions banned). Owner
+   2026-12-14 (E728) 「이미 연방 올렸으면 … 다른 연방할곳은 교역소를 못올리는 상황이었을리가」; lab 189 R4: the only
+   trading station was federated, the institute there was pruned by fed_up_cap, an outside mine -> trading station was open.
 
 All are hard bans through teacher_patches._block_out, which never empties the menu."""
+import json
+
 RANGE_TYPES = ('Build', 'RoundBoosterTerraformBuild', 'GaiaFormation', 'EclipseAsteroidMine')
 NAV_COST = 4
 NAV_MAX = 5
@@ -432,6 +438,8 @@ def burn_floor_scores(env, snapshot, scores):
 
 
 HH_PI_ROUND = 4
+HH_PI_ORE = 4                        # standard institute cost
+HH_PI_CREDITS = 6
 
 
 def _is_institute_upgrade(action):
@@ -443,6 +451,34 @@ def _is_institute_upgrade(action):
         return kind(to) == 'PlanetaryInstitute'
     except Exception:
         return to == 'PlanetaryInstitute'
+
+
+def _outside_ts_moves(env, snapshot, state, actor, player, actions, live, tp):
+    """Live trading station moves on a non-federated hex that leave the institute cost (4 ore, 6 credits), when the
+    player owns no trading station outside its federations (owner 2026-12-14, E728)."""
+    federated = {str(h) for h in player.get('federated_hexes') or []}
+    for s in player.get('structures') or []:
+        if tp._structure_kind(s) == 'TradingStation' and str(s['hex']) not in federated:
+            return set()
+    try:
+        from strategy_teacher import kind
+    except Exception:
+        def kind(to):
+            return next(iter(to)) if isinstance(to, dict) else to
+    keep = set()
+    for i in live:
+        action = actions[i]
+        if action.get('type') == 'Upgrade':
+            if kind(action.get('to')) != 'TradingStation':
+                continue
+        elif action.get('type') != 'RebellionFreeTradingStation':
+            continue
+        if not action.get('coord') or str(action['coord']) in federated:
+            continue
+        after = json.loads(env.fork(snapshot['decision_id'], i).snapshot_json())['state']['players'][actor]['resources']
+        if after['ore'] >= HH_PI_ORE and after['credits'] >= HH_PI_CREDITS:
+            keep.add(i)
+    return keep
 
 
 def hh_pi_r4_scores(env, snapshot, scores):
@@ -461,12 +497,18 @@ def hh_pi_r4_scores(env, snapshot, scores):
     from current_actions.conservation import blocked
     actions = [c['action'] for c in snapshot['candidates']]
     live = [i for i in range(len(actions)) if not blocked(scores[i])]
-    if not any(_is_institute_upgrade(actions[i]) for i in live):
-        return scores
-    out = {i for i in live if not _is_institute_upgrade(actions[i]) and actions[i].get('type') != 'FreeAction'}
+    if any(_is_institute_upgrade(actions[i]) for i in live):
+        out = {i for i in live if not _is_institute_upgrade(actions[i]) and actions[i].get('type') != 'FreeAction'}
+        reason = 'owner 2026-12-14: HadschHallas institute from round 4 when legal'
+    else:
+        keep = _outside_ts_moves(env, snapshot, state, actor, player, actions, live, tp)
+        if not keep:
+            return scores
+        out = {i for i in live if i not in keep and actions[i].get('type') != 'FreeAction'}
+        reason = 'owner 2026-12-14: HadschHallas trading station outside federations for the institute (E728)'
     if not out:
         return scores
-    result = tp._block_out(scores, out, 'owner 2026-12-14: HadschHallas institute from round 4 when legal')
+    result = tp._block_out(scores, out, reason)
     if result is not scores:
         tp.switch_hit('hh_pi_r4', snapshot)
         _remember(tp, snapshot, result, out)
