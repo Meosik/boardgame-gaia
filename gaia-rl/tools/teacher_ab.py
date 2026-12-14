@@ -315,6 +315,8 @@ def worker(args):
                    'compared': compared_plans(audit), 'menu': menu_slots(), 'menu_pool': menu_slots('_menu_pool'),
                    'menu_dropped': menu_slots('_menu_dropped'), 'menu_forgot': audit.get('menu_forgot'),
                    'menu_tie': audit.get('menu_tie'),
+                   'place_rules_key': audit.get('place_rules_key'), 'place_rules_keys': audit.get('place_rules_keys'),
+                   'place_rules_split': audit.get('place_rules_split'),
                    'switch_hits': (patches.root_switch_hits(snapshot)
                                    if patches is not None and hasattr(patches, 'root_switch_hits') else []),
                    'blocked_reasons': _blocked_reasons(audit.get('scores'))})
@@ -598,6 +600,8 @@ def play(output, seed, teachers, a_seats, clock, stop_round=None, state=None, ma
                                             'menu_dropped': reply.get('menu_dropped', []),
                                             'menu_forgot': reply.get('menu_forgot'),
                                             'menu_tie': reply.get('menu_tie'),
+                                            **{k: reply[k] for k in ('place_rules_key', 'place_rules_keys', 'place_rules_split')
+                                               if reply.get(k) is not None},
                                             'switch_hits': reply.get('switch_hits', []),
                                             'blocked_reasons': reply.get('blocked_reasons'),
                                             'candidates': len(snapshot['candidates']),
