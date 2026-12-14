@@ -1,5 +1,5 @@
 {
- "description": "teacher_patches:teacher_current (E606) + switches place_rules (E635), own3 (E629), all 18 faction rules switches (E652-E679) and advanced_lead (E682: faction advanced tile order, B grade and above only), 4 comparisons. 60 s cap, comparisons in 2 processes. For 183 (3-federation observation, 6R). + bigbooster_value (E715: big-building booster only with a planned big building, else below the mine 1-VP booster, 4 power as tie-break)",
+ "description": "teacher_patches:teacher_current (E606) + switches place_rules (E635), own3 (E629), all 18 faction rules switches (E652-E679) and advanced_lead (E682: faction advanced tile order, B grade and above only), 4 comparisons. 60 s cap, comparisons in 2 processes. For 183 (3-federation observation, 6R). + bigbooster_value (E715: big-building booster only with a planned big building, else below the mine 1-VP booster, 4 power as tie-break) + needs_per_booster (E710: the planned big building is read from the opening that booster itself allows; Codex debate 12-14)",
  "source": "gaia-rl/baseline-teacher-20260917",
  "factory": "teacher_patches:teacher_current",
  "kwargs": {
@@ -8,7 +8,7 @@
   "switches": ["place_rules", "own3", "bescods_rules", "hadschhallas_rules", "gleens_rules", "nevlas_rules",
                "baltaks_rules", "ambas_rules", "itars_rules", "xenos_rules", "lantids_rules", "taklons_rules",
                "terrans_rules", "geodens_rules", "ivits_rules", "firaks_rules", "darkanians_rules", "moweyds_rules",
-               "spacegiants_rules", "tinkeroids_rules", "advanced_lead", "bigbooster_value"]
+               "spacegiants_rules", "tinkeroids_rules", "advanced_lead", "bigbooster_value", "needs_per_booster"]
  },
  "comparisons": 4,
  "horizon_incomes": 1,
