@@ -1,0 +1,7 @@
+{
+  "kind": "command",
+  "note": "사용자 12-14 「ㄱ ㄴ.」(E721 → E722): 187 재실행 + c81806f(fed_by_r3 창 안(1–3R 첫 연방 전) fed_plan_goals가 그룹 전력 4가 아니라 3부터 계획을 냄 — 187 엠바스는 R3 step 132까지 최대 그룹 전력 3이라 계획 없음 → 금지 무작동, R3 아카데미를 그룹 밖 -5,-2에 짓고 첫 연방 R4). 187과 같은 스펙 · 시드 quartet-c-79300, 1판 6R, 관찰 · 판정 없음. 읽을 것(사전 등록): ① 건강 — 완주, 오류 · 타임아웃 · 폴백 0 ② 주 — 엠바스 첫 연방이 R3 이하인가(187 R4), 네 좌석 첫 연방 라운드 · 연방 수(187: 2 · 3 · 3 · 2, R3 이하 3/4) · 3연방 좌석(187 2/4) ③ 작동 — 엠바스 R2–R3 fed_by_r3 switch_hits(187: 1행), R2부터 그룹 밖 건물 수가 막혔나 ④ 부작용 — R1–3 큰 건물 · 유물, 다른 세 좌석 첫 연방이 늦어지지 않았나 ⑤ 1–3라운드 충전(charge_rounds.py --games) 187(142 · 156 · 180 · 223) 대비 참고. 한 판이라 일반화하지 않음. 예상 ≈40분, 제한 2시간.",
+  "run": ["bash", "-c", "set -e; /home/sohegi/.cargo/bin/cargo build --release --features python --config \"env.PYO3_PYTHON='$0'\"; \"$0\" tools/engine_copy.py runs/lab-188-fedplan3-one-game-engine; export GAIA_ENGINE_FIXES_2=1 GAIA_ENGINE_COPY=\"$PWD/runs/lab-188-fedplan3-one-game-engine\" PYTHONPATH=\"$PWD/runs/lab-188-fedplan3-one-game-engine:baseline-teacher-20260917:tools\"; \"$0\" tools/teacher_ab.py run --teacher-a \"$1\" --teacher-b \"$1\" --games 1 --single --seeds quartet-c-79300 --comparisons 4 --jobs \"$2\" --fast-copy --output runs/lab-188-fedplan3-one-game; exec \"$0\" tools/federation_token_counts.py runs/lab-188-fedplan3-one-game --list", "{python}", "tools/teacher-current-allrules-advlead-bigbooster-cmp4-cap60-p2.json", "{jobs}"],
+  "metrics": "runs/lab-188-fedplan3-one-game/results.json",
+  "timeout_hours": 2
+}
