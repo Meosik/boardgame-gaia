@@ -1,0 +1,7 @@
+{
+  "kind": "command",
+  "note": "사용자 12-15 「ㄱ ㄴ」(E729 → E730): 190과 같은 스펙 · 같은 시드 quartet-c-75715, 단 E728 코드(eee0160 이후: 연방 건물 업그레이드 전부 금지 — 밖 후보가 있으면 연방 안 교역소 → 연구소도 금지, hh_pi_r4 계획 쪽 연방 밖 교역소 강제). 190은 27b23bb2(옛 코드). 1판 6R, 관찰 · 판정 없음. 읽을 것(사전 등록): ① 건강 — 완주, 오류 · 타임아웃 0, 폴백(190 10) · 최대 결정 초(190 100.6) ② 주 — 하드쉬 할라 의회 라운드(190 R6 step 252), R4에 연방 밖 교역소 또는 의회가 생겼는지, 연방 안 건물 업그레이드 수(190: 하드쉬 할라 R4 1,-1 연구소) ③ 작동 — hh_pi_r4 · burn_floor switch_hits, 소각 수(190 6) ④ 부작용 — 연방 합(190 7), 첫 연방 R3 이하(190 2/4), 엠바스 연방(190 0) ⑤ 1–3R 충전(charge_rounds.py --games) 참고. 190과 R1에서 갈리는 첫 결정 위치도 본다. 한 판이라 일반화하지 않음. 예상 ≈75분, 제한 2시간.",
+  "run": ["bash", "-c", "set -e; /home/sohegi/.cargo/bin/cargo build --release --features python --config \"env.PYO3_PYTHON='$0'\"; \"$0\" tools/engine_copy.py runs/lab-190b-burnfloor-hhpi-seed2-e728-one-game-engine; export GAIA_ENGINE_FIXES_2=1 GAIA_ENGINE_COPY=\"$PWD/runs/lab-190b-burnfloor-hhpi-seed2-e728-one-game-engine\" PYTHONPATH=\"$PWD/runs/lab-190b-burnfloor-hhpi-seed2-e728-one-game-engine:baseline-teacher-20260917:tools\"; \"$0\" tools/teacher_ab.py run --teacher-a \"$1\" --teacher-b \"$1\" --games 1 --single --seeds quartet-c-75715 --comparisons 4 --jobs \"$2\" --fast-copy --output runs/lab-190b-burnfloor-hhpi-seed2-e728-one-game; exec \"$0\" tools/federation_token_counts.py runs/lab-190b-burnfloor-hhpi-seed2-e728-one-game --list", "{python}", "tools/teacher-current-allrules-advlead-bigbooster-cmp4-cap60-p2.json", "{jobs}"],
+  "metrics": "runs/lab-190b-burnfloor-hhpi-seed2-e728-one-game/results.json",
+  "timeout_hours": 2
+}
