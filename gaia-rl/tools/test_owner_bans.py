@@ -405,6 +405,23 @@ class BurnFloorTests(unittest.TestCase):
     def test_round_6_not_banned(self):
         self.assertEqual(self.run_(2, round_=6), [True, True])
 
+    def follow_up(self, k, faction, bowls):
+        reason = 'purpose: native-legal follow-up {"coord":null,"id":%d,"type":"PowerAction"}; net=51.600' % k
+        s = faction_snap([burn(1), PASS], faction, bowls, 1)
+        return live(owner_bans.burn_floor_scores(None, s, [(51.6, reason), (0.5, 'b')]))
+
+    def test_follow_up_power_action_needing_more_burns_banned(self):
+        self.assertEqual(self.follow_up(3, 'HadschHallas', (1, 3, 2)), [False, True])
+
+    def test_follow_up_cheap_power_action_kept(self):
+        self.assertEqual(self.follow_up(7, 'HadschHallas', (1, 3, 2)), [True, True])
+
+    def test_follow_up_with_seven_tokens_kept(self):
+        self.assertEqual(self.follow_up(3, 'HadschHallas', (1, 4, 2)), [True, True])
+
+    def test_follow_up_ivits_kept(self):
+        self.assertEqual(self.follow_up(3, 'Ivits', (1, 3, 2)), [True, True])
+
     def test_menu_never_emptied(self):
         s = faction_snap([burn(2)], 'Xenos')
         scores = [(1.0, 'a')]

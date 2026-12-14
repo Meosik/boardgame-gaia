@@ -29,6 +29,8 @@
    not save), B18-S32 / PG23-S02 (Itars burn). Round 6 is free: tokens have no later refill value.
    A burn must also leave at least 3 power in bowl III (the cheapest power action), so no first burn waits on a second one
    the floor bans (lab 188 HadschHallas R1).
+   A burn whose purpose target is a power action that would need further burns below the floor is banned too
+   (lab 188 HadschHallas R1, decision 52).
 7. hh_pi_r4: HadschHallas without a Planetary Institute from round 4: when a live institute upgrade is open, every other
    move except free actions is banned. Owner 2026-12-14 「하드쉬 4라 의회로 해」 (E725); lab 188 HadschHallas: institute legal in
    5 round-5 decisions, scored 42 vs 58-63, never compared, never built, 76 VP.
@@ -340,6 +342,37 @@ BURN_LAST_ROUND = 5
 BURN_MIN_BOWL3 = 3
 
 
+POWER_ACTION_COST = {1: 7, 2: 5, 3: 4, 4: 4, 5: 4, 6: 3, 7: 3}
+FOLLOW_UP_MARK = 'native-legal follow-up '
+
+
+def _burn_floor(player):
+    """The faction's token floor, or None when the faction is exempt."""
+    faction = player.get('faction')
+    if faction in BURN_EXEMPT:
+        return None
+    return BURN_FLOOR_BY_FACTION.get(faction, BURN_FLOOR)
+
+
+def _follow_up_power_action(reason):
+    """The power action id a burn's purpose reason names, or None."""
+    import json
+    start = str(reason).find(FOLLOW_UP_MARK)
+    if start < 0:
+        return None
+    start += len(FOLLOW_UP_MARK)
+    end = str(reason).find('}', start)
+    if end < 0:
+        return None
+    try:
+        obj = json.loads(str(reason)[start:end + 1])
+    except ValueError:
+        return None
+    if not isinstance(obj, dict) or obj.get('type') != 'PowerAction':
+        return None
+    return obj.get('id')
+
+
 def burn_floor_ok(state, actor, action):
     """False for a BurnPower that leaves fewer bowl tokens than the faction's adequate count (item 6)."""
     if action.get('type') != 'FreeAction' or action.get('kind') != 'BurnPower':
@@ -347,10 +380,9 @@ def burn_floor_ok(state, actor, action):
     if not 1 <= (state.get('round') or 0) <= BURN_LAST_ROUND:
         return True
     player = state['players'][actor]
-    faction = player.get('faction')
-    if faction in BURN_EXEMPT:
+    floor = _burn_floor(player)
+    if floor is None:
         return True
-    floor = BURN_FLOOR_BY_FACTION.get(faction, BURN_FLOOR)
     count = action.get('count') or 1
     if _tp()._bowl_tokens(player) - count < floor:
         return False
@@ -359,15 +391,39 @@ def burn_floor_ok(state, actor, action):
     return bowl3 + count >= BURN_MIN_BOWL3
 
 
+def _orphan_burn(state, actor, action, reason, tp):
+    """True when the burn's purpose is a power action that would need further burns below the floor."""
+    cost = POWER_ACTION_COST.get(_follow_up_power_action(reason))
+    if cost is None or not 1 <= (state.get('round') or 0) <= BURN_LAST_ROUND:
+        return False
+    player = state['players'][actor]
+    floor = _burn_floor(player)
+    if floor is None:
+        return False
+    power = player['resources']['power']
+    bowl3 = (power.get('bowl3') or 0) + (3 if power.get('brainstone') == 'Area3' else 0)
+    count = action.get('count') or 1
+    extra = cost - (bowl3 + count)
+    return extra > 0 and tp._bowl_tokens(player) - count - extra < floor
+
+
 def burn_floor_scores(env, snapshot, scores):
     found = _acting(snapshot)
     if not found:
         return scores
     state, actor = found
-    out = {i for i, c in enumerate(snapshot['candidates']) if not burn_floor_ok(state, actor, c['action'])}
+    from current_actions.conservation import blocked
+    tp = _tp()
+    out = set()
+    for i, c in enumerate(snapshot['candidates']):
+        action = c['action']
+        if not burn_floor_ok(state, actor, action):
+            out.add(i)
+        elif (action.get('type') == 'FreeAction' and action.get('kind') == 'BurnPower'
+              and not blocked(scores[i]) and _orphan_burn(state, actor, action, scores[i][1], tp)):
+            out.add(i)
     if not out:
         return scores
-    tp = _tp()
     result = tp._block_out(scores, out, 'owner 2026-12-14: burn only down to the adequate tokens (5, Nevlas 6, Taklons 4)')
     if result is not scores:
         tp.switch_hit('burn_floor', snapshot)
