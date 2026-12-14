@@ -4751,6 +4751,11 @@ def fed_plan_goals(snapshot, menu=()):
     groups = [(sum(_structure_power(s)+gray(s['hex']) for s in g), g) for g in _fed_plan_groups(state, player, touching)]
     group2 = bool(_guide.get('fed_group2'))
     start = FED_GROUP2_START if group2 else FED_PLAN_START
+    if _guide.get('fed_by_r3') and state['round'] <= 3 and _federations_formed(player) == 0:
+        # fed_by_r3 (owner 2026-12-14 「첫 연방 무조건 3라운드 이전」, E722): before the first federation in rounds 1-3 a
+        # group of power FED_PLAN_START already gets plans, so the ban has a plan to hold building moves to (lab 187
+        # Ambas: groups of power 3 only until R3, no plan, academy off any group, first federation R4).
+        start = min(start, FED_PLAN_START)
     groups = [(p, g) for p, g in groups if start <= p < FED_PLAN_POWER]
     if not groups:
         return []

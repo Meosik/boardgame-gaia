@@ -1016,6 +1016,18 @@ class OpeningBudgetTests(unittest.TestCase):
         snapshot['state']['round'] = 6
         self.assertEqual(tp.fed_plan_goals(snapshot), [])                   # round 6 is free
 
+    def test_fed_plan_goals_fed_by_r3_starts_plans_at_power_three_with_group2(self):
+        saved = {k: tp._guide.get(k) for k in ('fed_plan', 'fed_group2', 'fed_by_r3')}
+        self.addCleanup(tp._guide.update, saved)
+        tp._guide.update(fed_plan=True, fed_group2=True)
+        snapshot = self._fed_plan_fixture([('Mine', '0,0'), ('TradingStation', '1,0')], ['-1,0', '0,-1', '-2,0', '2,1'])
+        tp._guide['fed_by_r3'] = False
+        self.assertEqual(tp.fed_plan_goals(snapshot), [])                   # group2 starts at power 4
+        tp._guide['fed_by_r3'] = True
+        self.assertTrue(tp.fed_plan_goals(snapshot))                        # power 3 plans before the first federation
+        snapshot['state']['round'] = 4
+        self.assertEqual(tp.fed_plan_goals(snapshot), [])                   # after round 3 the old start holds
+
     def test_fed_plan_goals_hold_two_power_buildings_to_two_and_offer_ts3_once(self):
         tp._guide['fed_plan'] = True
         two = self._fed_plan_fixture([('TradingStation', '0,0'), ('TradingStation', '1,0')],

@@ -20,6 +20,8 @@
    group, building moves off every plan's coordinates (and upgrades there that add no planned power), artifacts, and
    the pass while a plan move is open are banned. Lab 186: Xenos spent R3 ore on a lab (+0 power) and a far
    asteroid mine with federation-plan-up2 in its menu; Ambas took an artifact.
+   Before the first federation in rounds 1-3 fed_plan_goals starts plans at group power FED_PLAN_START (3) instead of
+   FED_GROUP2_START (4) (lab 187 Ambas, E722).
 
 All are hard bans through teacher_patches._block_out, which never empties the menu."""
 RANGE_TYPES = ('Build', 'RoundBoosterTerraformBuild', 'GaiaFormation', 'EclipseAsteroidMine')
