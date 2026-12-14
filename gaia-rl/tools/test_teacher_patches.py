@@ -3571,6 +3571,16 @@ class PlaceRulesTests(unittest.TestCase):
             with mock.patch.dict(tp._guide, {'place_rules': False}):
                 self.assertIsNone(tp.place_rules_pick(snapshot))
 
+    def test_itars_council_transdim_is_yes_no(self):
+        state = {'players': [{'faction': 'Itars'}]}
+        for within_two, bonus in ((1, 0), (2, 1), (3, 1)):
+            def fake(_state, _coord, kinds, reach, n=within_two):
+                if kinds == {'Transdim'} and reach == 2:
+                    return n
+                return 0
+            with mock.patch.object(tp, '_planets_near', side_effect=fake):
+                self.assertEqual(tp.place_pref(state, 0, (0, 0), 'White'), bonus)
+
     def test_switch_is_registered(self):
         self.assertIn('place_rules', tp.SWITCHES)
 

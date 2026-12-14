@@ -7289,7 +7289,8 @@ def install_booster_tier_choose():
 #   6 ship tie-break: score, fitting ship, closer (place_ship_score).
 # Ties: lower candidate index.
 PLACE_ROOM_MIN = 1   # not boxed in (P4): at least one cheap free planet in expansion_room (base reach or one QIC landing); breadth is compared in step 5; ships do not count (owner 2026-12-14, E711: "퍼질 수만 있으면 길이 하나만 있어도 상관 없다")
-PLACE_BESCODS_GOAL = 6          # PG13-S13: 6 gray is the goal (below 4 fails, 5 good)
+ITARS_COUNCIL_TRANSDIM = 2      # PG23-S20: a council opening wants at least 2 transdim within 2 (yes/no, owner 2026-12-14 E713)
+PLACE_BESCODS_GOAL = 6         # PG13-S13: 6 gray is the goal (below 4 fails, 5 good)
 PLACE_REQUIRED = frozenset({'Firaks', 'Bescods', 'HadschHallas', 'Itars'})   # factions with a required condition (place_required)
 PLACE_NEIGHBOUR_FACTIONS = frozenset({'Lantids', 'Nevlas', 'Taklons'})   # PG03-S44 · B08-S09/PG03-S47 · PG03-S19
 PLACE_GAIA_FACTIONS = frozenset({'Ambas', 'Ivits'})     # sector 7 = two Gaia planets within 2 (PG20-S05 · PG22-S03); HadschHallas has its own branch
@@ -7321,8 +7322,9 @@ def place_pref(state, actor, coord, home):
         return 2*_planets_near(state, coord, {'Transdim'}, 1) + _planets_near(state, coord, {'Transdim'}, 2)
     if faction == 'Gleens':                                     # PG04-S09 yellow and Gaia within 2
         return _planets_near(state, coord, {home, 'Gaia'}, 2)
-    if faction == 'Itars':                                      # PG23-S10 white within 1-2 · PG23-S20 transdim beside
-        return _planets_near(state, coord, {home}, 2) + _planets_near(state, coord, {'Transdim'}, 1)
+    if faction == 'Itars':                                      # PG23-S10 white within 1-2 · PG23-S20 transdim beside, +1 if council-capable (>=2 transdim within 2, yes/no)
+        return (_planets_near(state, coord, {home}, 2) + _planets_near(state, coord, {'Transdim'}, 1)
+                + (1 if _planets_near(state, coord, {'Transdim'}, 2) >= ITARS_COUNCIL_TRANSDIM else 0))
     if faction == 'Geodens':                                    # PG03-S32 terraforming targets right beside
         from economy.teacher import RING
         return _planets_near(state, coord, set(RING) - {home}, 1)
