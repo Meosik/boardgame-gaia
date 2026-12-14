@@ -736,18 +736,20 @@ def _fed_token_limit(state, player):
     return max(0, min(tokens, tokens+gain-_fed_tokens_left(player)))
 
 
-def _fed_sat_caps(player):
-    """The most satellites of each federation still to form, by position (owner 2026-12-13, E691: first 3, later 5)."""
+def _fed_sat_caps(player, state=None):
+    """The most satellites of each federation still to form, by position (owner 2026-12-13, E691: first 3, later 5;
+    E732: first 4 from round 4 when `state` is given)."""
     import owner_bans
     if _federations_formed(player) == 0:
-        return (owner_bans.FED_SAT_FIRST_MAX, owner_bans.FED_SAT_MAX)
+        first = owner_bans.first_sat_max(state) if state is not None else owner_bans.FED_SAT_FIRST_MAX
+        return (first, owner_bans.FED_SAT_MAX)
     return (owner_bans.FED_SAT_MAX,)
 
 
 def _fed_satellite_limit(state, player):
     """Satellites the next federation may use: what the tokens pay (_fed_token_limit), capped by the owner limit
-    (owner_bans: first federation 3, later 5; E691)."""
-    return min(_fed_sat_caps(player)[0], _fed_token_limit(state, player))
+    (owner_bans: first federation 3, 4 from round 4 (E732), later 5; E691)."""
+    return min(_fed_sat_caps(player, state)[0], _fed_token_limit(state, player))
 
 
 def _fed_reach(state, player, power):
@@ -779,7 +781,7 @@ def _fed_next(state, player, power, limit=None, count=FED_PROGRESS_GOAL):
             limit = max(limit, FED_SITE_SATELLITES)
     feds = fed_reach.plan(space, power, limit, _fed_threshold(player),
                           min(count, max(0, FED_PROGRESS_GOAL-_federations_formed(player))),
-                          _fed_two_cap(state, player, power), _fed_sat_caps(player))
+                          _fed_two_cap(state, player, power), _fed_sat_caps(player, state))
     return sum(f[0] for f in feds), sum(f[1] for f in feds), limit
 
 

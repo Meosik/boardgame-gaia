@@ -274,7 +274,14 @@ class SatelliteLimitTests(unittest.TestCase):
 
     def test_first_federation_capped_at_3(self):
         self.assertEqual(self.limit(0), 3)
-        self.assertEqual(self.limit(0, round_=6), 3)
+        self.assertEqual(self.limit(0, round_=4), 4)
+        self.assertEqual(self.limit(0, round_=6), 4)
+
+    def test_fed_sat_ok_first_federation_by_round(self):
+        player = {'faction': 'Xenos', 'structures': [], 'research_tracks': {}, 'federation_tokens': []}
+        action = {'type': 'FormFederation', 'hexes': ['0,0'], 'satellite_hexes': ['1,0', '2,0', '3,0', '4,0']}
+        self.assertTrue(owner_bans.fed_sat_ok({'round': 4, 'players': [player]}, 0, action))
+        self.assertFalse(owner_bans.fed_sat_ok({'round': 3, 'players': [player]}, 0, action))
 
     def test_later_federation_capped_at_5(self):
         self.assertEqual(self.limit(1), 5)

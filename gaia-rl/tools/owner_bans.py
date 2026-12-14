@@ -7,7 +7,7 @@
    would reduce that QIC. Only for factions whose guide tracks include Navigation (owner 2026-12-13 clarification:
    a faction that normally goes Navigation must not pay QIC to reach a place one Navigation step would reach). Lab 183 scan: with knowledge >= 4 and a range-adding Navigation step, 27 of 155 QIC moves.
 
-3. fed_sat5: no federation with more than 5 satellites, the first one more than 3 (owner 2026-12-13, E690 · E691). Lab 183: 20 of 90 federations had 6+ satellites; 18 of 48 first federations had 4+.
+3. fed_sat5: no federation with more than 5 satellites, the first one more than 3 (4 from round 4, E732) (owner 2026-12-13, E690 · E691). Lab 183: 20 of 90 federations had 6+ satellites; 18 of 48 first federations had 4+.
 
 4. artifact_refill: before the seat's first federation (rounds 1-5), no Artifact (6 power tokens discarded) unless the
    tokens left in bowls 1-3 plus the 3 tokens of Gaia Project level 2 (when that step is payable now) are at least 5
@@ -47,6 +47,8 @@ NAV_COST = 4
 NAV_MAX = 5
 FED_SAT_MAX = 5
 FED_SAT_FIRST_MAX = 3
+FED_SAT_FIRST_MAX_LATE = 4           # owner 2026-12-15, E732: first federation 4 satellites from round 4
+FED_SAT_FIRST_LATE_ROUND = 4
 ARTIFACT_DISCARD = 6                 # engine.rs ARTIFACT_EXAMINE_POWER_COST
 ARTIFACT_KEEP = 5                    # owner 2026-12-14: first-federation satellites 3 + bowl floor 2
 ARTIFACT_EXEMPT = frozenset({2})     # +2 tokens to bowl III every income (engine.rs income, artifacts 2)
@@ -138,9 +140,15 @@ def nav_first_scores(env, snapshot, scores):
     return result
 
 
+def first_sat_max(state):
+    """Satellite cap of the first federation: 3 in rounds 1-3, 4 from round 4 (E732)."""
+    late = (state.get('round') or 0) >= FED_SAT_FIRST_LATE_ROUND
+    return FED_SAT_FIRST_MAX_LATE if late else FED_SAT_FIRST_MAX
+
+
 def fed_sat_limit(state, actor):
     first = _tp()._federations_formed(state['players'][actor]) == 0
-    return FED_SAT_FIRST_MAX if first else FED_SAT_MAX
+    return first_sat_max(state) if first else FED_SAT_MAX
 
 
 def fed_sat_ok(state, actor, action):
@@ -227,7 +235,7 @@ def fed_sat5_scores(env, snapshot, scores):
             out.add(i)
     if not out:
         return scores
-    result = tp._block_out(scores, out, 'owner 2026-12-13: federation satellites at most 3 (first) / 5')
+    result = tp._block_out(scores, out, 'owner 2026-12-13/12-15: federation satellites at most 3 (first; 4 from R4) / 5')
     if result is not scores:
         tp.switch_hit('fed_sat5', snapshot)
         _remember(tp, snapshot, result, out)
