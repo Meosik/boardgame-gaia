@@ -364,5 +364,75 @@ class FedByR3Tests(unittest.TestCase):
         self.assertEqual(self.run_(acts, formed=1), [True, True])
 
 
+def burn(n):
+    return {'type': 'FreeAction', 'kind': 'BurnPower', 'count': n}
+
+
+def faction_snap(actions, faction, bowls=(3, 2, 1), round_=2, structures=()):
+    s = art_snap(actions, bowls, round_=round_)
+    me = s['state']['players'][0]
+    me['faction'] = faction
+    me['structures'] = [{'kind': k} for k in structures]
+    return s
+
+
+class BurnFloorTests(unittest.TestCase):
+    def run_(self, count, faction='Xenos', bowls=(3, 2, 1), round_=2):
+        s = faction_snap([burn(count), PASS], faction, bowls, round_)
+        return live(owner_bans.burn_floor_scores(None, s, [(1.0, 'a'), (0.5, 'b')]))
+
+    def test_six_tokens_burn_one_kept(self):
+        self.assertEqual(self.run_(1), [True, True])
+
+    def test_six_tokens_burn_two_banned(self):
+        self.assertEqual(self.run_(2), [False, True])
+
+    def test_nevlas_six_tokens_burn_one_banned(self):
+        self.assertEqual(self.run_(1, 'Nevlas'), [False, True])
+
+    def test_taklons_six_tokens_burn_two_kept(self):
+        self.assertEqual(self.run_(2, 'Taklons'), [True, True])
+
+    def test_ivits_never_banned(self):
+        self.assertEqual(self.run_(3, 'Ivits'), [True, True])
+
+    def test_round_6_not_banned(self):
+        self.assertEqual(self.run_(2, round_=6), [True, True])
+
+    def test_menu_never_emptied(self):
+        s = faction_snap([burn(2)], 'Xenos')
+        scores = [(1.0, 'a')]
+        self.assertIs(owner_bans.burn_floor_scores(None, s, scores), scores)
+
+
+UPGRADE_PI = {'type': 'Upgrade', 'coord': '0,0', 'to': 'PlanetaryInstitute'}
+BUILD = {'type': 'Build', 'coord': '2,0'}
+CONVERT = {'type': 'FreeAction', 'kind': 'BurnPower', 'count': 1}
+
+
+class HhPiR4Tests(unittest.TestCase):
+    def run_(self, faction='HadschHallas', round_=4, structures=('Mine',), blocked_pi=False):
+        s = faction_snap([BUILD, CONVERT, UPGRADE_PI, PASS], faction, round_=round_, structures=structures)
+        scores = [(1.0, 'a'), (0.9, 'b'), (0.8, 'c'), (0.7, 'd')]
+        if blocked_pi:
+            scores[2] = (BLOCKED, PREFIX + 'x')
+        return live(owner_bans.hh_pi_r4_scores(None, s, scores))
+
+    def test_round_4_others_banned(self):
+        self.assertEqual(self.run_(), [False, True, True, False])
+
+    def test_round_3_nothing(self):
+        self.assertEqual(self.run_(round_=3), [True, True, True, True])
+
+    def test_already_has_institute(self):
+        self.assertEqual(self.run_(structures=('Mine', 'PlanetaryInstitute')), [True, True, True, True])
+
+    def test_other_faction(self):
+        self.assertEqual(self.run_(faction='Xenos'), [True, True, True, True])
+
+    def test_institute_not_legal(self):
+        self.assertEqual(self.run_(blocked_pi=True), [True, True, False, True])
+
+
 if __name__ == '__main__':
     unittest.main()

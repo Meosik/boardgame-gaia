@@ -23,6 +23,14 @@
    Before the first federation in rounds 1-3 fed_plan_goals starts plans at group power FED_PLAN_START (3) instead of
    FED_GROUP2_START (4) (lab 187 Ambas, E722).
 
+6. burn_floor: in rounds 1-5, no BurnPower that leaves fewer bowl tokens than the adequate count (5; Nevlas 6, Taklons 4;
+   Ivits and Itars exempt). Owner 2026-12-14 「자료대로 따라」 (E725); sources B02-S03 (adequate tokens about 5, start 6, keep or
+   burn one), B8-01 (Nevlas 6-7), B10-S02 / B18-S53 (Taklons burn freely until about 4 incl. brainstone), PG22-S02 (Ivits need
+   not save), B18-S32 / PG23-S02 (Itars burn). Round 6 is free: tokens have no later refill value.
+7. hh_pi_r4: HadschHallas without a Planetary Institute from round 4: when a live institute upgrade is open, every other
+   move except free actions is banned. Owner 2026-12-14 「하드쉬 4라 의회로 해」 (E725); lab 188 HadschHallas: institute legal in
+   5 round-5 decisions, scored 42 vs 58-63, never compared, never built, 76 VP.
+
 All are hard bans through teacher_patches._block_out, which never empties the menu."""
 RANGE_TYPES = ('Build', 'RoundBoosterTerraformBuild', 'GaiaFormation', 'EclipseAsteroidMine')
 NAV_COST = 4
@@ -323,8 +331,90 @@ def fed_by_r3_scores(env, snapshot, scores):
     return result
 
 
+BURN_FLOOR = 5
+BURN_FLOOR_BY_FACTION = {'Nevlas': 6, 'Taklons': 4}
+BURN_EXEMPT = frozenset({'Ivits', 'Itars'})
+BURN_LAST_ROUND = 5
+
+
+def burn_floor_ok(state, actor, action):
+    """False for a BurnPower that leaves fewer bowl tokens than the faction's adequate count (item 6)."""
+    if action.get('type') != 'FreeAction' or action.get('kind') != 'BurnPower':
+        return True
+    if not 1 <= (state.get('round') or 0) <= BURN_LAST_ROUND:
+        return True
+    player = state['players'][actor]
+    faction = player.get('faction')
+    if faction in BURN_EXEMPT:
+        return True
+    floor = BURN_FLOOR_BY_FACTION.get(faction, BURN_FLOOR)
+    return _tp()._bowl_tokens(player) - (action.get('count') or 1) >= floor
+
+
+def burn_floor_scores(env, snapshot, scores):
+    found = _acting(snapshot)
+    if not found:
+        return scores
+    state, actor = found
+    out = {i for i, c in enumerate(snapshot['candidates']) if not burn_floor_ok(state, actor, c['action'])}
+    if not out:
+        return scores
+    tp = _tp()
+    result = tp._block_out(scores, out, 'owner 2026-12-14: burn only down to the adequate tokens (5, Nevlas 6, Taklons 4)')
+    if result is not scores:
+        tp.switch_hit('burn_floor', snapshot)
+        _remember(tp, snapshot, result, out)
+    return result
+
+
+HH_PI_ROUND = 4
+
+
+def _is_institute_upgrade(action):
+    if action.get('type') != 'Upgrade':
+        return False
+    to = action.get('to')
+    try:
+        from strategy_teacher import kind
+        return kind(to) == 'PlanetaryInstitute'
+    except Exception:
+        return to == 'PlanetaryInstitute'
+
+
+def hh_pi_r4_scores(env, snapshot, scores):
+    found = _acting(snapshot)
+    if not found:
+        return scores
+    state, actor = found
+    if (state.get('round') or 0) < HH_PI_ROUND:
+        return scores
+    player = state['players'][actor]
+    if player.get('faction') != 'HadschHallas':
+        return scores
+    tp = _tp()
+    if any(tp._structure_kind(s) == 'PlanetaryInstitute' for s in player.get('structures') or []):
+        return scores
+    from current_actions.conservation import blocked
+    actions = [c['action'] for c in snapshot['candidates']]
+    live = [i for i in range(len(actions)) if not blocked(scores[i])]
+    if not any(_is_institute_upgrade(actions[i]) for i in live):
+        return scores
+    out = {i for i in live if not _is_institute_upgrade(actions[i]) and actions[i].get('type') != 'FreeAction'}
+    if not out:
+        return scores
+    result = tp._block_out(scores, out, 'owner 2026-12-14: HadschHallas institute from round 4 when legal')
+    if result is not scores:
+        tp.switch_hit('hh_pi_r4', snapshot)
+        _remember(tp, snapshot, result, out)
+    return result
+
+
 def install():
     tp = _tp()
+    tp._guide['burn_floor'] = True
+    tp._guide['hh_pi_r4'] = True
+    tp._wrap_rank('_burn_floor', burn_floor_scores)
+    tp._wrap_rank('_hh_pi_r4', hh_pi_r4_scores)
     tp._guide['fed_by_r3'] = True
     tp._wrap_rank('_fed_by_r3', fed_by_r3_scores)
     tp._guide['ts_cheap'] = True
