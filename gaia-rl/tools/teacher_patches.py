@@ -10188,9 +10188,11 @@ ROUND_QUEUE_WHY = 'round_queue: the moves of this round are fixed (E537)'
 
 def _owner_ban_scores(env, snapshot, scores):
     """owner_bans.fed_sat5 before a queue leaves one move (184 Xenos R3: a 10-satellite first federation was the round queue's fixed move)."""
+    import owner_bans
+    if _guide.get('artifact_refill'):        # E719: a queued artifact is stopped like any other move
+        scores = owner_bans.artifact_refill_scores(env, snapshot, scores)
     if not _guide.get('fed_sat5'):
         return scores
-    import owner_bans
     return owner_bans.fed_sat5_scores(env, snapshot, scores)
 
 

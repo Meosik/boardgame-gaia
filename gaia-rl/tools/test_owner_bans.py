@@ -280,5 +280,45 @@ class SatelliteLimitTests(unittest.TestCase):
         self.assertEqual(self.limit(1, round_=6), 5)
 
 
+def art(n):
+    return {'type': 'ExamineArtifact', 'artifact': n}
+
+
+def art_snap(actions, bowls, gaia=1, knowledge=0, formed=0, round_=2):
+    me = {'player_id': 0, 'faction': 'Ambas', 'structures': [], 'federation_tokens': [1]*formed,
+          'research_tracks': {'gaia': gaia, 'terraforming': 0},
+          'resources': {'knowledge': knowledge, 'power': dict(zip(('bowl1', 'bowl2', 'bowl3'), bowls))}}
+    return {'player': 0, 'steps': 1, 'state': {'phase': 'ActionPhase', 'round': round_, 'players': [me]},
+            'candidates': [{'action': a} for a in actions]}
+
+
+class ArtifactRefillTests(unittest.TestCase):
+    """Owner 2026-12-14 (E719): lab 186 Ambas R2 decision 105, bowls 5/2/1, Gaia 1, knowledge 0 -> 2 tokens left."""
+    def run_(self, s):
+        return live(owner_bans.artifact_refill_scores(None, s, [(1.0, 'a'), (0.5, 'b')]))
+
+    def test_186_ambas_blocked(self):
+        self.assertEqual(self.run_(art_snap([art(3), PASS], (5, 2, 1))), [False, True])
+
+    def test_eleven_tokens_kept(self):
+        self.assertEqual(self.run_(art_snap([art(3), PASS], (5, 4, 2))), [True, True])
+
+    def test_gaia2_refill_counts(self):
+        # 8 - 6 = 2 left, Gaia 1 -> 2 payable with 4 knowledge: 2 + 3 = 5
+        self.assertEqual(self.run_(art_snap([art(3), PASS], (5, 2, 1), knowledge=4)), [True, True])
+
+    def test_gaia2_unpayable_from_zero(self):
+        self.assertEqual(self.run_(art_snap([art(3), PASS], (5, 2, 1), gaia=0, knowledge=4)), [False, True])
+
+    def test_artifact_2_exempt(self):
+        self.assertEqual(self.run_(art_snap([art(2), PASS], (5, 2, 1))), [True, True])
+
+    def test_after_first_federation_free(self):
+        self.assertEqual(self.run_(art_snap([art(3), PASS], (5, 2, 1), formed=1)), [True, True])
+
+    def test_round_6_free(self):
+        self.assertEqual(self.run_(art_snap([art(3), PASS], (5, 2, 1), round_=6)), [True, True])
+
+
 if __name__ == '__main__':
     unittest.main()

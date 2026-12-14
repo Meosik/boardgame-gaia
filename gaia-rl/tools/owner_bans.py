@@ -9,12 +9,24 @@
 
 3. fed_sat5: no federation with more than 5 satellites, the first one more than 3 (owner 2026-12-13, E690 · E691). Lab 183: 20 of 90 federations had 6+ satellites; 18 of 48 first federations had 4+.
 
+4. artifact_refill: before the seat's first federation (rounds 1-5), no Artifact (6 power tokens discarded) unless the
+   tokens left in bowls 1-3 plus the 3 tokens of Gaia Project level 2 (when that step is payable now) are at least 5
+   (first-federation satellites 3 + bowl floor 2). Artifact 2 (+2 tokens to bowl III every income) is exempt. Owner
+   2026-12-14 (E718 · E719): 「유물은 제안대로 해. 3파워 토큰 2개 수입 추가는 예외」; lab 186 Ambas took artifact 3 in R2,
+   bowls 8 -> 2, no Gaia 2, no federation possible in R3.
+
 All are hard bans through teacher_patches._block_out, which never empties the menu."""
 RANGE_TYPES = ('Build', 'RoundBoosterTerraformBuild', 'GaiaFormation', 'EclipseAsteroidMine')
 NAV_COST = 4
 NAV_MAX = 5
 FED_SAT_MAX = 5
 FED_SAT_FIRST_MAX = 3
+ARTIFACT_DISCARD = 6                 # engine.rs ARTIFACT_EXAMINE_POWER_COST
+ARTIFACT_KEEP = 5                    # owner 2026-12-14: first-federation satellites 3 + bowl floor 2
+ARTIFACT_EXEMPT = frozenset({2})     # +2 tokens to bowl III every income (engine.rs income, artifacts 2)
+ARTIFACT_LAST_ROUND = 5
+GAIA2_TOKENS = 3                     # research_tracks.toml GaiaProject level 2 power_tokens
+RESEARCH_KNOWLEDGE = 4
 
 
 def _tp():
@@ -196,12 +208,46 @@ def fed_sat5_scores(env, snapshot, scores):
     return result
 
 
+def artifact_refill_ok(state, actor, action):
+    """False for an Artifact that would leave the seat short of its first federation's tokens (item 4)."""
+    if action.get('type') != 'ExamineArtifact' or action.get('artifact') in ARTIFACT_EXEMPT:
+        return True
+    if not 1 <= (state.get('round') or 0) <= ARTIFACT_LAST_ROUND:
+        return True
+    tp = _tp()
+    player = state['players'][actor]
+    if tp._federations_formed(player) > 0:
+        return True
+    left = max(0, tp._bowl_tokens(player) - ARTIFACT_DISCARD)
+    gaia = player['research_tracks']['gaia']
+    refill = GAIA2_TOKENS if gaia < 2 and player['resources']['knowledge'] >= RESEARCH_KNOWLEDGE * (2 - gaia) else 0
+    return left + refill >= ARTIFACT_KEEP
+
+
+def artifact_refill_scores(env, snapshot, scores):
+    found = _acting(snapshot)
+    if not found:
+        return scores
+    state, actor = found
+    out = {i for i, c in enumerate(snapshot['candidates']) if not artifact_refill_ok(state, actor, c['action'])}
+    if not out:
+        return scores
+    tp = _tp()
+    result = tp._block_out(scores, out, 'owner 2026-12-14: no artifact without 5 tokens left or refilled before the first federation')
+    if result is not scores:
+        tp.switch_hit('artifact_refill', snapshot)
+        _remember(tp, snapshot, result, out)
+    return result
+
+
 def install():
     tp = _tp()
     tp._guide['ts_cheap'] = True
     tp._guide['nav_first'] = True
     tp._guide['fed_sat5'] = True
+    tp._guide['artifact_refill'] = True
     install_follow_up_cap()
+    tp._wrap_rank('_artifact_refill', artifact_refill_scores)
     tp._wrap_rank('_fed_sat5', fed_sat5_scores)
     tp._wrap_rank('_ts_cheap', ts_cheap_scores)
     tp._wrap_rank('_nav_first', nav_first_scores)
