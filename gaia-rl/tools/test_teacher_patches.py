@@ -3707,15 +3707,28 @@ class BoosterTierTests(unittest.TestCase):
         ac = {'AC': 1, 'M': 2, 'big': 1}
         pi = {'PI': 1, 'M': 2, 'big': 1}
         none = {'M': 4, 'big': 0}
+        def cand(booster):
+            return {'action': {'type': 'SelectStartingBooster', 'booster_id': booster}}
+        # (1) planned big building: full pass points per big building, same as the switch off
         with self.flags(), mock.patch.object(tp, '_opening_counts', return_value=ac):
             off = tp.booster_tier_value(snapshot, big)
             with mock.patch.dict(tp._guide, {'bigbooster_value': True}):
                 on = tp.booster_tier_value(snapshot, big)
-        self.assertAlmostEqual(off - on, tp.VP_CHARGES * 4 * (1 - tp.BIG_AC_REALIZED))
-        with self.flags(), mock.patch.object(tp, '_opening_counts', return_value=pi), \
+        self.assertAlmostEqual(off, on)
+        self.assertAlmostEqual(on, tp.BOOSTER_CHARGES[4] + tp.VP_CHARGES * 4)
+        two = {'PI': 1, 'AC': 1, 'M': 2, 'big': 2}
+        with self.flags(), mock.patch.object(tp, '_opening_counts', return_value=two), \
                 mock.patch.dict(tp._guide, {'bigbooster_value': True}):
-            pi_on = tp.booster_tier_value(snapshot, big)
-        self.assertAlmostEqual(pi_on - on, tp.VP_CHARGES * 4 * (tp.BIG_PI_REALIZED - tp.BIG_AC_REALIZED))
+            self.assertAlmostEqual(tp.booster_tier_value(snapshot, big), tp.BOOSTER_CHARGES[4] + tp.VP_CHARGES * 8)
+        # (2) no plan, mine booster open: below the mine booster
+        mine_open = dict(snapshot, candidates=[cand(big), cand(3)])
+        with self.flags(), mock.patch.object(tp, '_opening_counts', return_value=none), \
+                mock.patch.dict(tp._guide, {'bigbooster_value': True}):
+            self.assertLess(tp.booster_tier_value(mine_open, big), tp.booster_tier_value(mine_open, 3))
+            # (3) no plan, mine booster not open: plain charges + the tie-break, above a 4.0 booster without bonus
+            mine_shut = dict(snapshot, candidates=[cand(big), cand(7)])
+            self.assertAlmostEqual(tp.booster_tier_value(mine_shut, big), tp.BOOSTER_CHARGES[4] + tp.BIG_POWER_DENIAL)
+            self.assertGreater(tp.booster_tier_value(mine_shut, big), 4.0)
         snapshot['state']['round_tiles'][0] = {'id': 6, 'condition': 'UpgradeLargeBuilding', 'vp_per_unit': 5}
         for counts, off_req, on_req in ((none, 1, 0), (pi, 1, 1), (ac, 1, 1)):
             with self.flags(), mock.patch.object(tp, '_opening_counts', return_value=counts):

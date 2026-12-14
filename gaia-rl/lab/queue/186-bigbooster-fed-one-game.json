@@ -1,0 +1,7 @@
+{
+  "kind": "command",
+  "note": "사용자 12-14 「4 5는 그냥 한게임 돌려서 연방 되는지 확인」: E708–E715 반영 판(배치 갇히지 않기 1곳 · 확장 종족 테라포밍 · 아이타 선호 · 배치 단계 기록 · 큰 건물 부스터 규칙 bigbooster_value 켬) 한 판. 185b와 같은 시드 quartet-c-79300, 1판 6R, 관찰 · 판정 없음. 읽을 것(사전 등록): ① 건강 — 완주, 오류 · 타임아웃 · 폴백 0 ② 주 — 좌석별 연방 수 · 결성 라운드(federation_token_counts), 3연방 좌석 수, 185b(2·2·…) 대비 ③ 시작 자리 · place_rules_split(어느 단계가 갈랐는지) 185b 대비 ④ 시작 부스터: 큰 건물 부스터를 쥔 좌석이 계획 큰 건물이 있었는지, 1R 패스 때 큰 건물 수 ⑤ 1–3라운드 충전(charge_rounds.py) 185b 대비 참고. 한 판이라 일반화하지 않음. 예상 ≈15–30분, 제한 2시간.",
+  "run": ["bash", "-c", "set -e; /home/sohegi/.cargo/bin/cargo build --release --features python --config \"env.PYO3_PYTHON='$0'\"; \"$0\" tools/engine_copy.py runs/lab-186-bigbooster-fed-one-game-engine; export GAIA_ENGINE_FIXES_2=1 GAIA_ENGINE_COPY=\"$PWD/runs/lab-186-bigbooster-fed-one-game-engine\" PYTHONPATH=\"$PWD/runs/lab-186-bigbooster-fed-one-game-engine:baseline-teacher-20260917:tools\"; \"$0\" tools/teacher_ab.py run --teacher-a \"$1\" --teacher-b \"$1\" --games 1 --single --seeds quartet-c-79300 --comparisons 4 --jobs \"$2\" --fast-copy --output runs/lab-186-bigbooster-fed-one-game; exec \"$0\" tools/federation_token_counts.py runs/lab-186-bigbooster-fed-one-game --list", "{python}", "tools/teacher-current-allrules-advlead-bigbooster-cmp4-cap60-p2.json", "{jobs}"],
+  "metrics": "runs/lab-186-bigbooster-fed-one-game/results.json",
+  "timeout_hours": 2
+}

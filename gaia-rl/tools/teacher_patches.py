@@ -6947,10 +6947,10 @@ BOOSTER_PASS_COUNTS = {3: ('M', 1), 7: ('TS', 2), 1: ('RL', 3), 4: ('big', 4)}  
 # Debate 1/1: LF02's 1.5 charges a VP is the round 4-5 rate and "1–4R은 충전이 점수보다 좋다" (lf01-lf02-value-table.md
 # :20-26), so a round-1 pass VP is discounted. 1.0 is the bot's reading (the source gives no round-1 number).
 VP_CHARGES = 1.0
-# bigbooster_value (owner 2026-12-14, E707): share of round-1 PI / academy openings in lab 183 that held the building at the
-# round-1 pass (lab/scratch_booster4_pick.py); the bot's measured reading, owner may change
-BIG_PI_REALIZED = 11 / 17
-BIG_AC_REALIZED = 7 / 18
+# bigbooster_value (owner 2026-12-14, E715): "큰건물 안지을거면 광산 1점으로, 근데 다른게 좋은게 없으면 4파워를 보고서라도 가".
+# Planned big building: full pass points. None planned: just below the mine 1-VP booster (when open) and above a plain
+# 4-charge booster; the 0.01 is an ordinal tie-break for its 4 power (power-action denial), not a measured value.
+BIG_POWER_DENIAL = 0.01
 PLANET_TYPES_BOOSTER = 10
 PLANET_TYPES_R1 = 2                # planet types held after a round-1 opening (home + one expansion type)
 FORMER_BOOSTER = 6
@@ -7159,8 +7159,13 @@ def booster_tier_value(snapshot, booster):
     value = BOOSTER_CHARGES.get(booster, 0.0)
     counts = _opening_counts(snapshot, player, _needs_booster(booster))
     if _guide.get('bigbooster_value') and booster == BIG_BUILDING_BOOSTER:
-        value += VP_CHARGES * BOOSTER_PASS_COUNTS[booster][1] * (
-            BIG_PI_REALIZED * counts.get('PI', 0) + BIG_AC_REALIZED * counts.get('AC', 0))
+        if counts.get('big', 0) >= 1:
+            value += VP_CHARGES * BOOSTER_PASS_COUNTS[booster][1] * counts['big']
+        else:
+            value += BIG_POWER_DENIAL
+            if any(c['action'].get('type') == 'SelectStartingBooster' and c['action'].get('booster_id') == 3
+                   for c in snapshot['candidates']):
+                value = min(value, booster_tier_value(snapshot, 3) - BIG_POWER_DENIAL)
     elif booster in BOOSTER_PASS_COUNTS:
         kind, vp = BOOSTER_PASS_COUNTS[booster]
         value += VP_CHARGES * vp * counts.get(kind, 0)
@@ -10724,8 +10729,8 @@ SWITCHES = {
                   'what': 'a comparison identical to an earlier one in the same decision reuses its result (same slot, no new rollout)'},
     'own3': {'flag': 'own3', 'status': 'trial', 'entry': 'E628', 'hits': True,
              'what': 'rounds 1-3: a comparison ends after the root seat finished 3 of its own turns (charge leaf there), not at the start of round 4'},
-    'bigbooster_value': {'flag': 'bigbooster_value', 'status': 'trial', 'entry': 'E707', 'hits': False,
-                         'what': "starting booster: the big-building booster counts the opening's planned PI/academy pass VP at the round-1 realization rate (PI 11/17, academy 7/18); round-tile priority only with a planned big building; Taklons/Nevlas first boosters unchanged"},
+    'bigbooster_value': {'flag': 'bigbooster_value', 'status': 'trial', 'entry': 'E707/E715', 'hits': False,
+                         'what': "starting booster: the big-building booster counts full pass VP with a planned big building, else sits just below the mine 1-VP booster (4 power as 0.01 tie-break, above plain 4-charge boosters); round-tile priority only with a planned big building; Taklons/Nevlas first boosters unchanged"},
     'needs_per_booster': {'flag': 'needs_per_booster', 'status': 'trial', 'entry': 'E710', 'hits': False,
                           'what': "starting booster value and big-building priority read the opening plan each booster allows (its booster needs as if held), not the plan of any open booster"},
     'place_rules': {'flag': 'place_rules', 'status': 'trial', 'entry': 'E635', 'hits': True,
