@@ -3588,6 +3588,17 @@ class PlaceRulesTests(unittest.TestCase):
             state['players'][actor]['faction'] = faction
             self.assertIn(tp.place_required(state, actor, coord, home), (0, 1))
 
+    def test_room_ok_needs_one_reachable_planet(self):
+        from unittest import mock
+        snapshot = self.snapshots[0]
+        state, actor = copy.deepcopy(snapshot['state']), snapshot['player']
+        places = [c['action']['coord'] for c in snapshot['candidates'] if c['action']['type'] == 'PlaceStartingStructure']
+        coord = places[0]
+        with mock.patch.object(tp, 'expansion_room', return_value=1):
+            self.assertEqual(tp.place_rules_key(state, actor, coord)[1], 1)
+        with mock.patch.object(tp, 'expansion_room', return_value=0):
+            self.assertEqual(tp.place_rules_key(state, actor, coord)[1], 0)
+
     def test_ship_score_adds_to_expansion_room(self):
         from strategy_teacher import distance
         snapshot = self.snapshots[0]

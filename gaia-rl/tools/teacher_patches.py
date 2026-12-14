@@ -7278,7 +7278,7 @@ def install_booster_tier_choose():
 #     the ship score (2 direct in base reach, 1 with one QIC, 1 via a cheap planet within base reach of the ship; owner 2026-12-13).
 #   6 ship tie-break: score, fitting ship, closer (place_ship_score).
 # Ties: lower candidate index.
-PLACE_ROOM_MIN = 3   # not boxed in (P4): at least 3 cheap planets in expansion_room; ships do not count (owner 2026-12-14, no source for the number)
+PLACE_ROOM_MIN = 1   # not boxed in (P4): at least one cheap free planet in expansion_room (base reach or one QIC landing); breadth is compared in step 5; ships do not count (owner 2026-12-14, E711: "퍼질 수만 있으면 길이 하나만 있어도 상관 없다")
 PLACE_BESCODS_GOAL = 6          # PG13-S13: 6 gray is the goal (below 4 fails, 5 good)
 PLACE_REQUIRED = frozenset({'Firaks', 'Bescods', 'HadschHallas', 'Itars'})   # factions with a required condition (place_required)
 PLACE_NEIGHBOUR_FACTIONS = frozenset({'Lantids', 'Nevlas', 'Taklons'})   # PG03-S44 · B08-S09/PG03-S47 · PG03-S19
