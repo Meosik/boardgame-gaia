@@ -3670,6 +3670,24 @@ class BoosterTierTests(unittest.TestCase):
                 with mock.patch.dict(tp._guide, {'bigbooster_value': True}):
                     self.assertEqual(tp.booster_tier_key(snapshot, big)[0], on_req)
 
+    def test_needs_per_booster_switch(self):
+        """Codex 12-14 (E710): the booster needs are read per candidate booster - an opening that needs an ore booster is
+        not the plan behind the big-building booster; the switch passes the booster through, off keeps the old reading."""
+        snapshot = json.loads(json.dumps(self.snapshot))
+        player = snapshot['state']['players'][snapshot['player']]
+        needs = {player['faction']: {'1RL+5M': {'boosters': frozenset({7})}}}
+        with mock.patch.dict(tp._guide, {'opening_needs': True}), mock.patch.dict(tp.OPENING_NEEDS, needs), \
+                mock.patch.object(tp, 'OPENING_NEEDS_KEEP_ORDER', frozenset()), \
+                mock.patch.object(tp, '_guide_opening_labels', return_value=('1RL+5M', '1AC+2M')):
+            self.assertEqual(tp.opening_need_missing(snapshot, '1RL+5M', 7), [])
+            self.assertEqual(tp.opening_need_missing(snapshot, '1RL+5M', 4), ['boosters'])
+            self.assertEqual(tp._opening_counts(snapshot, player, 4).get('AC'), 1)
+            self.assertEqual(tp._opening_counts(snapshot, player, 7).get('AC', 0), 0)
+        with self.flags():
+            self.assertIsNone(tp._needs_booster(4))
+            with mock.patch.dict(tp._guide, {'needs_per_booster': True}):
+                self.assertEqual(tp._needs_booster(4), 4)
+
     def test_situations_raise_the_qic_and_power_token_boosters(self):
         """User second pass: Rebellion in reach lifts 2 credits + QIC, the Twilight ship lifts 2 power tokens + ore."""
         with self.flags(), mock.patch.object(tp, '_ship_in_reach', return_value=False):

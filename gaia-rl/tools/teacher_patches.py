@@ -1294,6 +1294,13 @@ OPENING_NEEDS = {
                 '1RL+1TS+2M': {'boosters': ORE_BS | {QIC_B, TERRA_B}}},                                           # B16-S21
     'HadschHallas': {'1RL+4M': {'boosters': _EXPAND_BS}},                                                         # B17-S15
 }
+# Source review of the base-game labels without an entry (E710, 12-14, claims-new B*/BGGO*): the guides name a 필수 only for
+# Taklons 1AC+2M (B10-S12: one planet by QIC or booster) and Firaks 1RL+2M (B09-S19: the same) - "any one planet", always met,
+# left out as above - and Terrans 1AC+1M (B04-S19, the tile "where we want it", no track). 자료 없음 (no 필수 in any source):
+# Taklons 1RL+4M · 2RL+2M, Xenos 1AC+2M (B15-S19 gives an ore path, booster 1 + power/free 2 + QIC 1, not a need) · 1RL+2M
+# (B15-S18) · 1PI+1TS+1M, Terrans 1RL+4M, HadschHallas 1AC+1M · 1AC+2M (B17-S16 benefits only), Ambas 1AC+1M (B06-S07
+# benefits only), Firaks 1RL+1TS+1M · 1RL+3M, Geodens 1PI+4M · 1PI+2M (BGGO2-S19 "four mines in R1", a result, not a setup
+# need), Lantids 1RL+2M, Ivits (ivits_rules). These stay without an entry = no unmet need.
 # User 2026-11-29: academy or institute is PPO's choice - the order stays, the booster pick reads all its openings.
 OPENING_NEEDS_KEEP_ORDER = frozenset({'Itars'})
 CHEAP_TS_RANGE = 2          # rulebook p.13
@@ -1327,8 +1334,9 @@ def _need_planets(state, actor, reach, kinds):
             and any(distance(s, c) <= reach for s in starts)]
 
 
-def opening_need_missing(snapshot, label):
-    """Names of the needs of `label` the actor does not meet now ([]: all met, or the guides name none)."""
+def opening_need_missing(snapshot, label, booster=None):
+    """Names of the needs of `label` the actor does not meet now ([]: all met, or the guides name none). With `booster`
+    the starting-booster need is read as if that booster were held (Codex 12-14: per candidate, not "any one open")."""
     state, actor = snapshot['state'], snapshot['player']
     player = state['players'][actor]
     needs = OPENING_NEEDS.get(player['faction'], {}).get(label, {})
@@ -1337,7 +1345,7 @@ def opening_need_missing(snapshot, label):
         needs = firaks_rules.needs(label, needs)
     missing = []
     if needs.get('boosters'):
-        held = player.get('booster')
+        held = player.get('booster') if booster is None else booster
         have = {held} if held is not None else {c['action'].get('booster_id') for c in snapshot['candidates']
                                                 if c['action'].get('type') == 'SelectStartingBooster'}
         if not have & needs['boosters']:
@@ -1386,14 +1394,15 @@ def opening_needs_boosters(snapshot):
     return frozenset().union(*(OPENING_NEEDS.get(faction, {}).get(label, {}).get('boosters', ()) for label in labels))
 
 
-def guide_opening_labels(faction, snapshot=None):
+def guide_opening_labels(faction, snapshot=None, booster=None):
     """The guide's round-1 opening order for a faction, () when no guide order applies; with opening_needs the openings
-    whose needs are not met come last (stable). The tech-federation and Darkanian branches have their own condition."""
+    whose needs are not met come last (stable). The tech-federation and Darkanian branches have their own condition.
+    `booster`: read the booster needs as if that starting booster were held (opening_need_missing)."""
     labels = _guide_opening_labels(faction, snapshot)
     if not _opening_needs_on(snapshot) or faction in OPENING_NEEDS_KEEP_ORDER or faction not in OPENING_NEEDS \
             or labels is TECH_FEDERATION_OPENINGS.get(faction) or (faction == 'Terrans' and _guide.get('terrans_rules')):
         return labels
-    return tuple(sorted(labels, key=lambda label: bool(opening_need_missing(snapshot, label))))
+    return tuple(sorted(labels, key=lambda label: bool(opening_need_missing(snapshot, label, booster))))
 
 
 def _guide_opening_labels(faction, snapshot=None):
@@ -7005,6 +7014,13 @@ def _range_booster_target(state, player, gaia_ok):
     return any(only_plus3(c) for c in (state['board'].get('spaceship_tiles') or {}).values())
 
 
+def _needs_booster(booster):
+    """Switch needs_per_booster (Codex 12-14, E710): a starting booster's value reads the opening plan that booster itself
+    allows (its booster needs as if held), not the plan of "any open booster" - an ore-booster opening must not lend its
+    pass points to the big-building booster. None (the old reading) while the switch is off."""
+    return booster if _guide.get('needs_per_booster') else None
+
+
 def booster_tier_key(snapshot, booster):
     """Sort key of `booster` at the starting-booster pick (higher first), debate 1/1: the required orders first —
     (the big-building booster with the round-1 big-building tile, a faction's guide-fixed first booster), then the tier
@@ -7014,7 +7030,7 @@ def booster_tier_key(snapshot, booster):
     tiles = state.get('round_tiles') or []
     required = int(booster == BIG_BUILDING_BOOSTER and bool(tiles) and tiles[0].get('condition') == BIG_BUILDING_ROUND)
     if required and _guide.get('bigbooster_value'):      # E707: round-tile priority only with a planned big building
-        required = int(_opening_counts(snapshot, player).get('big', 0) >= 1)
+        required = int(_opening_counts(snapshot, player, _needs_booster(booster)).get('big', 0) >= 1)
     first = int(booster in _faction_first_boosters(snapshot, player))
     needed = int(booster in opening_needs_boosters(snapshot))          # opening_needs (E486), 0 while it is off
     return (required, first, needed, booster_tier_value(snapshot, booster))
@@ -7052,11 +7068,11 @@ def _faction_first_boosters(snapshot, player):
     return ()
 
 
-def _first_opening_labels(snapshot, player):
+def _first_opening_labels(snapshot, player, booster=None):
     """The opening order the teacher's own opening goals use (debate 1/1): guide_opening_labels (Darkanian supply,
     the tech-federation branch of Terrans / Xenos / Moweyds, RESOLVED_OPENINGS), else the Lost Fleet table."""
     faction = player['faction']
-    return guide_opening_labels(faction, snapshot) or LOST_FLEET_OPENINGS.get(faction, ())
+    return guide_opening_labels(faction, snapshot, booster) or LOST_FLEET_OPENINGS.get(faction, ())
 
 
 def _opening_builds_pi(snapshot, player):
@@ -7064,10 +7080,10 @@ def _opening_builds_pi(snapshot, player):
     return bool(labels) and 'PI' in labels[0]
 
 
-def _opening_counts(snapshot, player):
+def _opening_counts(snapshot, player, booster=None):
     """Buildings at the end of round 1 by the faction's first opening label ('1PI+1TS+2M' -> {'PI': 1, 'TS': 1, 'M': 2,
-    'big': 1}); {} without a label."""
-    labels = _first_opening_labels(snapshot, player)
+    'big': 1}); {} without a label. `booster`: the first label as if that starting booster were taken."""
+    labels = _first_opening_labels(snapshot, player, booster)
     counts = {}
     for part in (labels[0].split('+') if labels else ()):
         digits = ''.join(ch for ch in part if ch.isdigit())
@@ -7131,7 +7147,7 @@ def booster_tier_value(snapshot, booster):
     gaia_ok = _gaia_one_in_round_one(state, player)
     reach = _reach(player)
     value = BOOSTER_CHARGES.get(booster, 0.0)
-    counts = _opening_counts(snapshot, player)
+    counts = _opening_counts(snapshot, player, _needs_booster(booster))
     if _guide.get('bigbooster_value') and booster == BIG_BUILDING_BOOSTER:
         value += VP_CHARGES * BOOSTER_PASS_COUNTS[booster][1] * (
             BIG_PI_REALIZED * counts.get('PI', 0) + BIG_AC_REALIZED * counts.get('AC', 0))
@@ -10675,6 +10691,8 @@ SWITCHES = {
              'what': 'rounds 1-3: a comparison ends after the root seat finished 3 of its own turns (charge leaf there), not at the start of round 4'},
     'bigbooster_value': {'flag': 'bigbooster_value', 'status': 'trial', 'entry': 'E707', 'hits': False,
                          'what': "starting booster: the big-building booster counts the opening's planned PI/academy pass VP at the round-1 realization rate (PI 11/17, academy 7/18); round-tile priority only with a planned big building; Taklons/Nevlas first boosters unchanged"},
+    'needs_per_booster': {'flag': 'needs_per_booster', 'status': 'trial', 'entry': 'E710', 'hits': False,
+                          'what': "starting booster value and big-building priority read the opening plan each booster allows (its booster needs as if held), not the plan of any open booster"},
     'place_rules': {'flag': 'place_rules', 'status': 'trial', 'entry': 'E635', 'hits': True,
                     'what': 'starting structures by the placement rules table, no search or rollout (boosters already by tier)'},
     'bescods_rules': {'flag': 'bescods_rules', 'status': 'trial', 'entry': 'E653', 'hits': True,
