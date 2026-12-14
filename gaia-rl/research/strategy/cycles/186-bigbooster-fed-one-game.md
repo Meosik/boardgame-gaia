@@ -69,3 +69,32 @@ No code or deployment change in this turn. Lab queue empty.
 - (ㄷ) Seeds where the booster rule changes a pick (setup-only scan over quartet c · d · e, minutes; seed count by
   the user), then one game on such a seed.
 Bot recommendation: (ㄱ) → (ㄴ).
+
+## Follow-up (E717, 2026-12-14, no game)
+
+(ㄱ) done: dae2a7f — `teacher_ab.py` reply and decision row carry `place_rules_key` · `place_rules_keys` ·
+`place_rules_split` (placement rows only; `test_state_teacher_ab` OK). Takes effect from the next lab run.
+
+(ㄴ) Ambas R1 (decision log): TS (-5,-2) → RL (-5,-2) → 2-power action → Gaia research → Eclipse and Twilight ship
+entries → mines -3,2 and 0,1 → pass. "1AC+1M" needs TS → RL → AC in one round; Ambas stopped after RL and spent the
+rest on ships and mines; the academy came in R3. So the booster rule paid full points for an academy the R1 budget
+did not finish. HadschHallas (also 1AC+1M) built 2 TS + 1 RL.
+
+Owner question 「아직도 첫 연방을 R4에 짓는 이유, 3연방이면 자원 부족 아님」 (`federation_chances.py`,
+`lab/scratch_186_fedlate.py` · `lab/scratch_186_fedstate.py`, engine replay):
+
+- **Xenos** (3 feds, first R4): legal federations in R2 (3 decisions) and R3 (9), but the cheapest needed 6 (R2) and
+  5 (R3) satellites — over the owner cap of 3 for the first federation, correctly blocked. The compact group
+  -7,0 · -6,0 · -5,0 · -2,1 was 1 power short (RL 2 + M 1 + RL 2 + M 1 = 6 < 7). R3: ore 0 the whole round from
+  decision 150, credits 0–2, so the TS upgrade of -2,1 was not affordable; R3 ore went to the RL at -7,0 (no federation
+  power: TS → RL adds 0) and the asteroid mine 1,-3 off the group. R4 first move = -2,1 → TS, then the 3-satellite
+  federation (decision 177). Buildings are spread (-1,4 · 1,-2 · -4,4 · 1,-3 off the group).
+- **Ambas** (2 feds, first R4): R2 only a 7-satellite federation (cap blocks); R3 **no legal federation at all**.
+  At decision 105 (R2) bowls 5/2/1 = 8 tokens; Ambas took an artifact (ExamineArtifact, Twilight) and passed with
+  0/1/1 = 2 tokens — the artifact cost 6 tokens. R3 pass 1/1/0 = 2 tokens, not enough for satellites. R4 refilled
+  (ore → power) and formed with 2 satellites after a TS upgrade.
+
+Reading: not a whole-game resource shortage. R2–R3 lost to (1) layout — buildings not grouped, so the first
+federation needs 5–6 satellites, and (2) R2–R3 spending that does not add federation power (RL upgrade, far mine,
+artifact for 6 tokens). The round queue (E537) fixed R3 moves at the round start (59 · 95 · 20 candidates blocked as
+"round_queue"), so a mid-round "upgrade -2,1 for the federation" could not come in.
