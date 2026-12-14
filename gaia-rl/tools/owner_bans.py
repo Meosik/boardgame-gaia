@@ -10,8 +10,8 @@
 3. fed_sat5: no federation with more than 5 satellites, the first one more than 4 (owner 2026-12-15, E733; was 3) (owner 2026-12-13, E690 · E691). Lab 183: 20 of 90 federations had 6+ satellites; 18 of 48 first federations had 4+.
 
 4. artifact_refill: before the seat's first federation (rounds 1-5), no Artifact (6 power tokens discarded) unless the
-   tokens left in bowls 1-3 plus the 3 tokens of Gaia Project level 2 (when that step is payable now) are at least 5
-   (first-federation satellites 3 + bowl floor 2). Artifact 2 (+2 tokens to bowl III every income) is exempt. Owner
+   tokens left in bowls 1-3 plus the 3 tokens of Gaia Project level 2 (when that step is payable now) are at least 6
+   (first-federation satellites 4 + bowl floor 2; E734, was 5). Artifact 2 (+2 tokens to bowl III every income) is exempt. Owner
    2026-12-14 (E718 · E719): 「유물은 제안대로 해. 3파워 토큰 2개 수입 추가는 예외」; lab 186 Ambas took artifact 3 in R2,
    bowls 8 -> 2, no Gaia 2, no federation possible in R3.
 5. fed_by_r3: the first federation in round 3 at the latest (owner 2026-12-14 「첫 연방 무조건 3라운드 이전」, E422 · E720).
@@ -48,7 +48,7 @@ NAV_MAX = 5
 FED_SAT_MAX = 5
 FED_SAT_FIRST_MAX = 4                # owner 2026-12-15, E733: first federation 4 in every round (was 3; E691)
 ARTIFACT_DISCARD = 6                 # engine.rs ARTIFACT_EXAMINE_POWER_COST
-ARTIFACT_KEEP = 5                    # owner 2026-12-14: first-federation satellites 3 + bowl floor 2
+ARTIFACT_KEEP = 6                    # owner 2026-12-15, E734: first-federation satellites 4 (E733) + bowl floor 2 (was 5)
 ARTIFACT_EXEMPT = frozenset({2})     # +2 tokens to bowl III every income (engine.rs income, artifacts 2)
 ARTIFACT_LAST_ROUND = 5
 GAIA2_TOKENS = 3                     # research_tracks.toml GaiaProject level 2 power_tokens
@@ -264,7 +264,7 @@ def artifact_refill_scores(env, snapshot, scores):
     if not out:
         return scores
     tp = _tp()
-    result = tp._block_out(scores, out, 'owner 2026-12-14: no artifact without 5 tokens left or refilled before the first federation')
+    result = tp._block_out(scores, out, 'owner 2026-12-15: no artifact without 6 tokens left or refilled before the first federation')
     if result is not scores:
         tp.switch_hit('artifact_refill', snapshot)
         _remember(tp, snapshot, result, out)

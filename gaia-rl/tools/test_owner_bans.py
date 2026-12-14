@@ -310,12 +310,21 @@ class ArtifactRefillTests(unittest.TestCase):
     def test_186_ambas_blocked(self):
         self.assertEqual(self.run_(art_snap([art(3), PASS], (5, 2, 1))), [False, True])
 
-    def test_eleven_tokens_kept(self):
-        self.assertEqual(self.run_(art_snap([art(3), PASS], (5, 4, 2))), [True, True])
+    def test_twelve_tokens_kept(self):
+        # 12 - 6 = 6 left: exactly the keep threshold (E734)
+        self.assertEqual(self.run_(art_snap([art(3), PASS], (5, 5, 2))), [True, True])
+
+    def test_eleven_tokens_blocked(self):
+        # 11 - 6 = 5 left: below the keep threshold 6
+        self.assertEqual(self.run_(art_snap([art(3), PASS], (5, 4, 2))), [False, True])
 
     def test_gaia2_refill_counts(self):
-        # 8 - 6 = 2 left, Gaia 1 -> 2 payable with 4 knowledge: 2 + 3 = 5
-        self.assertEqual(self.run_(art_snap([art(3), PASS], (5, 2, 1), knowledge=4)), [True, True])
+        # 9 - 6 = 3 left, Gaia 1 -> 2 payable with 4 knowledge: 3 + 3 = 6
+        self.assertEqual(self.run_(art_snap([art(3), PASS], (5, 3, 1), knowledge=4)), [True, True])
+
+    def test_gaia2_refill_short_by_one_blocked(self):
+        # 8 - 6 = 2 left + 3 = 5 < 6
+        self.assertEqual(self.run_(art_snap([art(3), PASS], (5, 2, 1), knowledge=4)), [False, True])
 
     def test_gaia2_unpayable_from_zero(self):
         self.assertEqual(self.run_(art_snap([art(3), PASS], (5, 2, 1), gaia=0, knowledge=4)), [False, True])
