@@ -42,6 +42,7 @@
    trading station was federated, the institute there was pruned by fed_up_cap, an outside mine -> trading station was open.
 8. proto_tf: with Terraforming research level 0, no mine on a ProtoPlanet (Build, RoundBoosterTerraformBuild, TwilightRangeBuild, PowerAction with a coord, any other '*Build' type except FormFederation). Owner 2026-12-16 「테라포밍 안올렸으면 원시행성 건들이지도 마. 3테라포밍 연방 먹은건 예외」 (E750): the federation's free 3-step mine is inside FormFederation and stays legal. Owner 2026-12-16 「기술 타일이 주는 무료 광산은 2테라포밍 광산인데, 일단 막아둬」 (E751): every other bonus_build_coord free mine (tech tile, Twilight token, follow-ups) on a ProtoPlanet is blocked too; only the Eclipse 3-step federation token (kind 14) stays exempt.
 9. pa_first: in an action-phase decision with a live PowerAction candidate, no FreeAction that converts 3+ power into another resource (power -> QIC 4, ore 3, knowledge 4, ore+credit 4, credit x count). Owner 2026-12-16 「파워행동 안하고 자유변환하는건 별론거」 (E755); lab 192e Ambas R1 step 45: bowl III 6, the 7-credit power action was legal, the teacher took PowerToQic instead. BurnPower and non-power conversions are never blocked by this item.
+10. ship_qic: a ship-entry candidate (ExploreSpaceship, RoundBoosterRangeExploreSpaceship, TwilightRangeExploreSpaceship) that spends more than 1 QIC is banned, all factions, all rounds. Owner 2026-12-16 「정보큐브 3개 리벨리온 진입이 말이 안되네. 정보큐브 최대 1개만 쓰도록 해」 (E766); lab 193 geo-quartet-1080336 R1 step 29: Xenos entered the Rebellion ship paying 3 QIC (3 -> 0).
 
 All are hard bans through teacher_patches._block_out, which never empties the menu."""
 import json
@@ -557,6 +558,42 @@ def pa_first_scores(env, snapshot, scores):
     return result
 
 
+SHIP_QIC_MAX = 1
+SHIP_QIC_REASON = 'owner 2026-12-16: ship entry spends at most 1 QIC (E766)'
+
+
+def ship_qic_ok(qic_before, qic_after):
+    """False when a ship entry spends more than SHIP_QIC_MAX QIC (item 10)."""
+    return qic_before - qic_after <= SHIP_QIC_MAX
+
+
+def ship_qic_scores(env, snapshot, scores):
+    found = _acting(snapshot)
+    if not found or env is None:
+        return scores
+    state, actor = found
+    from current_actions.conservation import blocked
+    tp = _tp()
+    before = state['players'][actor]['resources']['qic']
+    out = set()
+    for i, c in enumerate(snapshot['candidates']):
+        if c['action'].get('type') not in tp.SHIP_ENTRIES or blocked(scores[i]):
+            continue
+        try:
+            after = json.loads(env.fork(snapshot['decision_id'], i).snapshot_json())['state']['players'][actor]['resources']['qic']
+        except Exception:
+            continue
+        if not ship_qic_ok(before, after):
+            out.add(i)
+    if not out:
+        return scores
+    result = tp._block_out(scores, out, SHIP_QIC_REASON)
+    if result is not scores:
+        tp.switch_hit('ship_qic', snapshot)
+        _remember(tp, snapshot, result, out)
+    return result
+
+
 HH_PI_ROUND = 4
 HH_PI_ORE = 4                        # standard institute cost
 HH_PI_CREDITS = 6
@@ -642,6 +679,8 @@ def install():
     tp._wrap_rank('_proto_tf', proto_tf_scores)
     tp._guide['pa_first'] = True
     tp._wrap_rank('_pa_first', pa_first_scores)
+    tp._guide['ship_qic'] = True
+    tp._wrap_rank('_ship_qic', ship_qic_scores)
     tp._guide['hh_pi_r4'] = True
     tp._wrap_rank('_burn_floor', burn_floor_scores)
     tp._wrap_rank('_hh_pi_r4', hh_pi_r4_scores)

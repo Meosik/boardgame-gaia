@@ -5913,3 +5913,12 @@ class FedTokensTests(unittest.TestCase):
             self.assertIs(getattr(tp, name + '_fedtokens')('seed', x=1), sentinel)
             base.assert_called_once_with('seed', x=1)
             self.assertIs(tp._guide['fed_tokens'], True)
+
+
+class ShipQicTest(unittest.TestCase):
+    def test_ship_qic_ok(self):
+        import owner_bans
+        self.assertFalse(owner_bans.ship_qic_ok(3, 0))
+        self.assertTrue(owner_bans.ship_qic_ok(3, 2))
+        self.assertTrue(owner_bans.ship_qic_ok(1, 1))
+        self.assertIn('ExploreSpaceship', tp.SHIP_ENTRIES)

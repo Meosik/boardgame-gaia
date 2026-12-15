@@ -10391,6 +10391,8 @@ def _owner_ban_scores(env, snapshot, scores):
         scores = owner_bans.fed_sat5_scores(env, snapshot, scores)
     if _guide.get('burn_floor'):             # E725
         scores = owner_bans.burn_floor_scores(env, snapshot, scores)
+    if _guide.get('ship_qic'):               # E766: a queued R1 ship entry cannot force 2+ QIC
+        scores = owner_bans.ship_qic_scores(env, snapshot, scores)
     if _guide.get('fed_by_r3'):              # E720: after the cap, so only capped federations force the queue
         scores = owner_bans.fed_by_r3_scores(env, snapshot, scores)
     if _guide.get('hh_pi_r4'):               # E725
