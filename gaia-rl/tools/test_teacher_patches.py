@@ -5499,8 +5499,18 @@ class FedSeedTests(unittest.TestCase):
             with mock.patch.dict(tp._guide, {'keep_two': on}):
                 return tp.target_mine_index(snap, self.scores(2))
         self.assertEqual([pick(rnd=r) for r in (1, 2, 5, 6)], [None, 1, 1, None])
-        self.assertIsNone(pick(mines=('0,0', '0,1')))
+        self.assertEqual(pick(mines=('0,0', '0,1')), 1)                                 # E752: the mine count no longer limits it
         self.assertIsNone(pick(on=False))
+
+    def test_every_faction_compares_a_mine_in_rounds_two_to_five(self):
+        home = tp_home('Terrans')
+
+        def pick(rnd):
+            snap = TargetMineTests.snapshot([self.PASS, self.build('1,0')], {'1,0': home}, faction='Terrans', gaia=0,
+                                            round_=rnd, mines=('0,0', '0,1', '0,2'))
+            with mock.patch.dict(tp._guide, {'keep_two': True}):
+                return tp.target_mine_index(snap, self.scores(2))
+        self.assertEqual([pick(r) for r in (1, 3, 6)], [None, 1, None])
 
     class Forks:
         """fork(decision, i) returns the i-th prepared snapshot."""

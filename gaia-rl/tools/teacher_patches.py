@@ -9458,6 +9458,7 @@ def formed_mine_scores(env, snapshot, scores):
 
 # target_mine (user 2026-12-02 「1개로 해」, E453; research/strategy/round-targets-baltaks-design.md 2a): one of the four
 # comparisons, the remembered plan's place, goes to the mine the sources would build now. BalTaks first.
+# BalTaks keeps its own timing (target_mine_time); every other faction rounds 2-5 since owner 2026-12-16 「광산 목표 비교? 넣어봐」, E752.
 TARGET_MINE_FACTIONS = frozenset({'BalTaks'})
 TARGET_MINE_KEEP = 2                                # mines kept before the expansion (B02-S17, E440)
 RANGE_TILE = 12                                     # ship tech tile: range +1 (four_factions.value.navigation)
@@ -9532,7 +9533,7 @@ def target_mine_index(snapshot, scores):
         return None
     player = state['players'][actor]
     if player['faction'] not in TARGET_MINE_FACTIONS:
-        if not keep_two_time(state, player):
+        if not (_guide.get('keep_two') and state['round'] in KEEP_TWO_ROUNDS):
             return None
     elif not target_mine_time(state, player):
         return None
