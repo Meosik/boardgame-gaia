@@ -2332,6 +2332,18 @@ class OpeningBudgetTests(unittest.TestCase):
         player['faction'] = 'Terrans'
         self.assertIs(tp.track_first_scores(None, snapshot, scores), scores)       # no round target
 
+    def test_block_out_releases_knowledge_spend_pass(self):
+        from current_actions.conservation import BLOCKED, PREFIX, blocked
+        scores = [(2.0, 'research'), (BLOCKED, PREFIX+'knowledge spend: research before passing'),
+                  (BLOCKED, PREFIX+'prune: x')]
+        res = tp._block_out(scores, {0}, 'ban')
+        self.assertTrue(blocked(res[0]))
+        self.assertFalse(blocked(res[1]))
+        self.assertLess(res[1][0], 2.0)
+        self.assertTrue(blocked(res[2]))
+        plain = [(2.0, 'r'), (BLOCKED, PREFIX+'prune: x')]
+        self.assertEqual(tp._block_out(plain, {0}, 'ban'), plain)
+
     def test_track_first_first_open_does_not_count_pruned_or_blocked_tiles(self):
         from current_actions.conservation import BLOCKED, PREFIX, blocked
         tp._guide.update(byfaction=True, faction_guide=True)

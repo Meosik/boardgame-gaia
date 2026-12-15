@@ -4015,11 +4015,21 @@ def _block_out(scores, out, why):
     """Hard ban: mark every index in `out` BLOCKED, so the search (root-N, plans, rollouts) cannot pick it — an
     order-only swap only moves the top score and the search still compared and played the banned move (152
     Firaks academies R3 root-74 and R6 Qic@-3,-3, E431). Never empties the menu: when nothing outside `out` is
-    live, the scores are returned unchanged."""
+    live, the scores are returned unchanged. A Pass blocked only by knowledge_spend is released when a later ban
+    would otherwise leave only banned research (194 Itars quartet-b-71028 step 50)."""
     from current_actions.conservation import BLOCKED, PREFIX, blocked
     out = {i for i in out if not blocked(scores[i])}
-    if not out or all(i in out for i, s in enumerate(scores) if not blocked(s)):
+    if not out:
         return scores
+    if all(i in out for i, s in enumerate(scores) if not blocked(s)):
+        freed = [i for i, s in enumerate(scores)
+                 if blocked(s) and 'knowledge spend: research before passing' in str(s[1])]
+        if not freed:
+            return scores
+        low = min(scores[i][0] for i in out) - 1.0
+        return [(BLOCKED, PREFIX+why, *s[2:]) if i in out else
+                (low, 'knowledge spend released: every research is banned', *s[2:]) if i in freed else s
+                for i, s in enumerate(scores)]
     return [(BLOCKED, PREFIX+why, *s[2:]) if i in out else s for i, s in enumerate(scores)]
 
 
