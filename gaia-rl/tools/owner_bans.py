@@ -45,7 +45,7 @@
 10. ship_qic: a ship-entry candidate (ExploreSpaceship, RoundBoosterRangeExploreSpaceship, TwilightRangeExploreSpaceship) that spends more than 1 QIC is banned, all factions, all rounds. Owner 2026-12-16 「정보큐브 3개 리벨리온 진입이 말이 안되네. 정보큐브 최대 1개만 쓰도록 해」 (E766); lab 193 geo-quartet-1080336 R1 step 29: Xenos entered the Rebellion ship paying 3 QIC (3 -> 0).
 11. fed_adjacent: in rounds 1-5, no mine (Build-type candidates and every bonus_build_coord free mine) on a hex at distance 1 from the acting player's own federated hexes, all factions except Ivits; no exception for the own formed Gaia planet (owner E775: it should have joined the federation earlier). Owner 2026-12-16 「이미 연방 지어진 곳 바로 옆에 주황색 행성 테라포밍했던데」 (E774); lab 193 Terrans terraformed and mined a planet right next to their own federation. Engine reason (gaia-engine/src/rules/engine.rs federation_touches_an_existing_federation): a new federation may not have a building or satellite adjacent to an own federated hex, so such a mine can never join a later federation.
 12. approach: in rounds 1-4, all factions, when none of the acting seat's structures is within 2 hexes of an opponent structure (and an opponent structure exists), mine candidates (Build-type and proto-TF coords, not FormFederation) are narrowed toward the opponents: if the best candidate gets within 2, every mine farther than 2 is banned, otherwise every mine farther than the best distance is banned. Mines on a current federation-plan coordinate and on the own formed Gaia planet are exempt and do not count for the best distance; non-mine candidates are never touched. Owner 2026-12-16 「배치가 이상한 경우 어디에도 상대방과 근접하지 않은 경우가 있지. 그럴 때 최대한 상대방에게 가까워지려는 시도를 했으면」 (E773 · E775).
-13. nevlas_pi_knowledge: Nevlas owning a Planetary Institute: a FreeAction PowerToGaiaKnowledge with count > 2, or one that does not complete a research step (allowed only with knowledge < 4 and knowledge + count >= 4), is banned, any round. Before the institute nothing changes. Owner 2026-12-16 「네블라스 의회 이후 파워->지식 최대 2」 (E777).
+13. nevlas_pi_knowledge: Nevlas FreeAction PowerToGaiaKnowledge is banned when it moves more than 2 tokens before the Planetary Institute (more than 1 after it), or does not complete a research step (allowed only with knowledge < 4 and knowledge + count >= 4), any round. Owner 2026-12-16 「네블라스 의회 이후 파워->지식 최대 2」 (E777), revised 「의회 열기전은 2개 의회 연 후 한개」 (E778).
 
 All are hard bans through teacher_patches._block_out, which never empties the menu."""
 import json
@@ -696,15 +696,17 @@ def ship_qic_scores(env, snapshot, scores):
     return result
 
 
-NEVLAS_PI_KNOWLEDGE_MAX = 2
-NEVLAS_PI_KNOWLEDGE_REASON = 'owner 2026-12-16: Nevlas after the institute moves at most 2 tokens to the Gaia area, only for the 4th knowledge (E777)'
+NEVLAS_KNOWLEDGE_MAX_BEFORE_PI = 2
+NEVLAS_KNOWLEDGE_MAX_AFTER_PI = 1
+NEVLAS_PI_KNOWLEDGE_REASON = 'owner 2026-12-16: Nevlas moves at most 2 tokens to the Gaia area (1 after the institute), only for the 4th knowledge (E777, E778)'
 
 
 def nevlas_pi_knowledge_ok(faction, has_institute, knowledge, count):
-    """False for a Nevlas power -> knowledge move after the institute that moves more than 2 tokens or does not complete a research step (item 13)."""
-    if faction != 'Nevlas' or not has_institute:
+    """False for a Nevlas power -> knowledge move above the cap (2 before the institute, 1 after) or one that does not complete a research step (item 13)."""
+    if faction != 'Nevlas':
         return True
-    return count <= NEVLAS_PI_KNOWLEDGE_MAX and knowledge < RESEARCH_KNOWLEDGE <= knowledge + count
+    cap = NEVLAS_KNOWLEDGE_MAX_AFTER_PI if has_institute else NEVLAS_KNOWLEDGE_MAX_BEFORE_PI
+    return count <= cap and knowledge < RESEARCH_KNOWLEDGE <= knowledge + count
 
 
 def nevlas_pi_knowledge_scores(env, snapshot, scores):
@@ -716,8 +718,7 @@ def nevlas_pi_knowledge_scores(env, snapshot, scores):
     if player.get('faction') != 'Nevlas':
         return scores
     tp = _tp()
-    if not any(tp._structure_kind(s) == 'PlanetaryInstitute' for s in player.get('structures') or []):
-        return scores
+    has_institute = any(tp._structure_kind(s) == 'PlanetaryInstitute' for s in player.get('structures') or [])
     from current_actions.conservation import blocked
     knowledge = player['resources']['knowledge']
     out = set()
@@ -725,7 +726,7 @@ def nevlas_pi_knowledge_scores(env, snapshot, scores):
         a = c['action']
         if a.get('type') != 'FreeAction' or a.get('kind') != 'PowerToGaiaKnowledge' or blocked(scores[i]):
             continue
-        if not nevlas_pi_knowledge_ok('Nevlas', True, knowledge, a.get('count') or 0):
+        if not nevlas_pi_knowledge_ok('Nevlas', has_institute, knowledge, a.get('count') or 0):
             out.add(i)
     if not out:
         return scores
