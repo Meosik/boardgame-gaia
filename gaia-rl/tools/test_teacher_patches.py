@@ -3579,7 +3579,7 @@ class PlaceRulesTests(unittest.TestCase):
                 keys = {i: tp.place_rules_key(snapshot['state'], snapshot['player'], c) for i, c in places.items()}
             self.assertIn(pick, places)
             self.assertEqual(keys[pick], max(keys.values()))
-            self.assertEqual(len(keys[pick]), 6)
+            self.assertEqual(len(keys[pick]), 7)
             with mock.patch.dict(tp._guide, {'place_rules': False}):
                 self.assertIsNone(tp.place_rules_pick(snapshot))
 
@@ -3621,6 +3621,58 @@ class PlaceRulesTests(unittest.TestCase):
         with mock.patch.object(tp, '_reach', return_value=9):
             self.assertEqual(tp.expansion_room(state, 0, '0,0'), expected)
 
+    @staticmethod
+    def chain_state(coords, faction='Darkanians'):
+        planet = {'planet': {'planet_type': 'Ice', 'owner': None}, 'structures': []}
+        hexes = {'0,0': {'planet': None, 'structures': []}}
+        for c in coords:
+            hexes[c] = copy.deepcopy(planet)
+        return {'board': {'hexes': hexes}, 'players': [{'faction': faction, 'structures': [], 'resources': {}}]}
+
+    def test_fed_room_chain_with_two_hex_hops_passes_distance_three(self):
+        state = self.chain_state(['0,2', '0,4', '0,6'])
+        with mock.patch.object(tp, '_reach', return_value=2):
+            self.assertEqual(tp.fed_room(state, 0, '0,0'), 3)       # 0,4 and 0,6 are beyond 3 of the start
+            self.assertEqual(tp.expansion_room(state, 0, '0,0'), 1)  # only 0,2 is in reach of the start
+
+    def test_fed_room_stops_at_four_satellites(self):
+        state = self.chain_state(['0,2', '0,4', '0,6', '0,8', '0,10'])
+        with mock.patch.object(tp, '_reach', return_value=2):
+            self.assertEqual(tp.fed_room(state, 0, '0,0'), 4)       # the fifth hop would be the fifth satellite
+
+    def test_fed_room_qic_and_booster_jump_once(self):
+        state = self.chain_state(['0,4'])
+        with mock.patch.object(tp, '_reach', return_value=1):
+            self.assertEqual(tp.fed_room(state, 0, '0,0'), 0)       # distance 4 > 1 + 2, no booster
+            state['boosters'] = [tp.RANGE_BOOSTER]
+            self.assertEqual(tp.fed_room(state, 0, '0,0'), 1)       # booster reach 1 + 3
+            state['boosters'] = []
+            state['players'][0]['resources'] = {'qic': 1}
+            self.assertEqual(tp.fed_room(state, 0, '0,0'), 0)       # QIC reach 1 + 2 < 4
+            state = self.chain_state(['0,3', '0,6'])
+            state['players'][0]['resources'] = {'qic': 1}
+            self.assertEqual(tp.fed_room(state, 0, '0,0'), 1)       # a second QIC jump 0,3 -> 0,6 is not allowed
+            state['boosters'] = [tp.RANGE_BOOSTER]
+            self.assertEqual(tp.fed_room(state, 0, '0,0'), 2)       # QIC then booster
+
+    def test_fed_room_no_profile_is_zero(self):
+        state = self.chain_state(['0,1'], faction='Nobody')
+        self.assertEqual(tp.fed_room(state, 0, '0,0'), 0)
+
+    def test_fed_room_step_zero_once_one_is_near_and_booster_never_lowers(self):
+        snapshot = self.snapshots[0]
+        state, actor = copy.deepcopy(snapshot['state']), snapshot['player']
+        coord = next(c['action']['coord'] for c in snapshot['candidates'] if c['action']['type'] == 'PlaceStartingStructure')
+        before = tp.fed_room(state, actor, coord)
+        state['boosters'] = [*(state.get('boosters') or []), tp.RANGE_BOOSTER]
+        self.assertGreaterEqual(tp.fed_room(state, actor, coord), before)
+        with mock.patch.object(tp, 'fed_room', return_value=tp.FED_ROOM_MIN):
+            key = tp.place_rules_key(state, actor, coord)
+            self.assertEqual(len(key), 7)
+            self.assertIn(key[1], (0, 1))
+            with mock.patch.object(tp, 'fed_room', return_value=tp.FED_ROOM_MIN - 1):
+                self.assertEqual(tp.place_rules_key(state, actor, coord)[1], 0)
+
     def test_required_is_one_per_faction_table(self):
         snapshot = self.snapshots[0]
         actor = snapshot['player']
@@ -3642,9 +3694,9 @@ class PlaceRulesTests(unittest.TestCase):
         places = [c['action']['coord'] for c in snapshot['candidates'] if c['action']['type'] == 'PlaceStartingStructure']
         coord = places[0]
         with mock.patch.object(tp, 'expansion_room', return_value=1):
-            self.assertEqual(tp.place_rules_key(state, actor, coord)[1], 1)
+            self.assertEqual(tp.place_rules_key(state, actor, coord)[2], 1)
         with mock.patch.object(tp, 'expansion_room', return_value=0):
-            self.assertEqual(tp.place_rules_key(state, actor, coord)[1], 0)
+            self.assertEqual(tp.place_rules_key(state, actor, coord)[2], 0)
 
     def test_ship_score_adds_to_expansion_room(self):
         from strategy_teacher import distance
@@ -3654,10 +3706,10 @@ class PlaceRulesTests(unittest.TestCase):
         coord = places[0]
         state['board']['spaceship_tiles'] = {}
         key = tp.place_rules_key(state, actor, coord)
-        self.assertEqual(key[5], (0, 0, 0))
-        self.assertEqual(key[4], tp.expansion_room(state, actor, coord))
+        self.assertEqual(key[6], (0, 0, 0))
+        self.assertEqual(key[5], tp.expansion_room(state, actor, coord))
         self.assertIn(key[0], (0, 1))
-        self.assertEqual(key[1], int(tp.expansion_room(state, actor, coord) >= tp.PLACE_ROOM_MIN))
+        self.assertEqual(key[2], int(tp.expansion_room(state, actor, coord) >= tp.PLACE_ROOM_MIN))
         order = tp._ship_fit(state, state['players'][actor])
         self.assertTrue(order)
         base = tp._base_reach(state['players'][actor])
@@ -3665,14 +3717,15 @@ class PlaceRulesTests(unittest.TestCase):
         state['board']['spaceship_tiles'] = {order[0]: at}
         score = tp.place_ship_score(state, actor, coord)
         self.assertEqual(score[0], 2)
-        self.assertEqual(tp.place_rules_key(state, actor, coord)[4], tp.expansion_room(state, actor, coord) + 2)
+        self.assertEqual(tp.place_rules_key(state, actor, coord)[5], tp.expansion_room(state, actor, coord) + 2)
 
     def test_place_rules_split_names_the_deciding_step(self):
-        self.assertEqual(tp.place_rules_split({0: (1, 1, 1, 2, 3, (0, 0, 0)), 1: (1, 1, 1, 1, 9, (0, 0, 0))}, 0), 'pref')
-        k = (1, 1, 1, 1, 3, (0, 0, 0))
+        self.assertEqual(tp.place_rules_split({0: (1, 1, 1, 1, 2, 3, (0, 0, 0)), 1: (1, 1, 1, 1, 1, 9, (0, 0, 0))}, 0), 'pref')
+        k = (1, 1, 1, 1, 1, 3, (0, 0, 0))
         self.assertEqual(tp.place_rules_split({0: k, 1: k}, 0), 'index')
         self.assertIsNone(tp.place_rules_split({0: k}, 0))
-        self.assertEqual(tp.place_rules_split({0: (0, 1, 1, 1, 3, (0, 0, 0)), 1: (1, 0, 0, 0, 0, (0, 0, 0))}, 1), 'near')
+        self.assertEqual(tp.place_rules_split({0: (0, 1, 1, 1, 1, 3, (0, 0, 0)), 1: (1, 0, 0, 0, 0, 0, (0, 0, 0))}, 1), 'near')
+        self.assertEqual(tp.place_rules_split({0: (1, 1, 1, 1, 1, 3, (0, 0, 0)), 1: (1, 0, 1, 1, 1, 9, (0, 0, 0))}, 0), 'fed_room')
 
 
 class BoosterTierTests(unittest.TestCase):

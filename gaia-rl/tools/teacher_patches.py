@@ -1924,14 +1924,12 @@ def _base_reach(player):
     return _reach(player)
 
 
-def expansion_room(state, actor, coord):
+def _cheap_planets(state, player, coord):
+    """Free planets (not coord) that are cheap for the faction; [] without a profile."""
     from faction_teachers.profiles import profiles
-    from strategy_teacher import distance
-    player = state['players'][actor]
     profile = profiles().get(player['faction'])
     if not profile:
-        return 0
-    base = _base_reach(player)
+        return []
     # Lost Fleet p.7/p.13, owner 2026-12-14 "확장 종족은 테라포밍 1 행성 기준이 다르다": cheap = the faction's real terraforming
     # steps (_terraform_steps) within max(FAR_START_TERRAFORM_STEPS, its cheapest ring type); SpaceGiants use their cheapest (2).
     from economy.teacher import RING
@@ -1944,6 +1942,17 @@ def expansion_room(state, actor, coord):
         steps = _terraform_steps(state, player, cell['planet']['planet_type'])
         if steps is not None and steps <= limit:
             cheap.append(c)
+    return cheap
+
+
+def expansion_room(state, actor, coord):
+    from faction_teachers.profiles import profiles
+    from strategy_teacher import distance
+    player = state['players'][actor]
+    if not profiles().get(player['faction']):
+        return 0
+    base = _base_reach(player)
+    cheap = _cheap_planets(state, player, coord)
     inside = {c for c in cheap if distance(coord, c) <= base}
     landing = 0
     if (player.get('resources') or {}).get('qic', 0) >= 1:
@@ -1952,6 +1961,47 @@ def expansion_room(state, actor, coord):
                 landing = max(landing, 1 + sum(1 for c in cheap if c != land and c not in inside
                                                and distance(land, c) <= base))
     return len(inside) + landing
+
+
+def fed_room(state, actor, coord):
+    """Cheap free planets reachable from coord as a chain for a first federation (owner 2026-12-16 E763). A hop to a cheap
+    planet at distance d costs d - 1 satellites (total <= FED_ROOM_SATELLITES); d <= base is free of conditions, one hop per
+    chain may use a QIC (base < d <= base + QIC_RANGE, qic >= 1) and one the range booster (base < d <= base +
+    RANGE_BOOSTER_EXTRA, when it is on the board). Returns the number of distinct cheap planets reached by any valid chain."""
+    from strategy_teacher import distance
+    player = state['players'][actor]
+    cheap = _cheap_planets(state, player, coord)
+    if not cheap:
+        return 0
+    base = _base_reach(player)
+    has_qic = (player.get('resources') or {}).get('qic', 0) >= 1
+    has_booster = RANGE_BOOSTER in (state.get('boosters') or ())
+    start = (coord, 0, False, False)
+    seen = {start}
+    stack = [start]
+    reached = set()
+    while stack:
+        node, sats, qic_used, boost_used = stack.pop()
+        for c in cheap:
+            d = distance(node, c)
+            cost = sats + d - 1
+            if d < 1 or cost > FED_ROOM_SATELLITES:     # d 0 = the node itself (cost would fall without end)
+                continue
+            options = []
+            if d <= base:
+                options.append((qic_used, boost_used))
+            else:
+                if has_qic and not qic_used and d <= base + QIC_RANGE:
+                    options.append((True, boost_used))
+                if has_booster and not boost_used and d <= base + RANGE_BOOSTER_EXTRA:
+                    options.append((qic_used, True))
+            for q, b in options:
+                nxt = (c, cost, q, b)
+                if nxt not in seen:
+                    seen.add(nxt)
+                    reached.add(c)
+                    stack.append(nxt)
+    return len(reached)
 
 
 def _one_start_is_enough(state, actor):
@@ -7421,16 +7471,21 @@ def install_booster_tier_choose():
 #     an allowed far start (far_start_allowed); once one of ours is near, it no longer counts (P3, start_spread E377), Lantids
 #     excepted (B16-S09 · PG03-S44).
 # The key is applied to every legal place; no earlier filter removes any (debate 1/1).
-#   2 not boxed in (room_ok, P4): expansion_room >= PLACE_ROOM_MIN; ships are not counted (owner 2026-12-14).
-#   3 faction condition (the former required step, PLACE_REQUIRED: Firaks gray in QIC reach, Bescods gray count up to 6,
+#   2 fed_room (owner 2026-12-16 E763): the start next to an opponent has room for a first federation, fed_room >= FED_ROOM_MIN
+#     cheap planets chained from it (QIC and range booster jump once each, satellites <= FED_ROOM_SATELLITES); 0 for every
+#     candidate once one of ours is near.
+#   3 not boxed in (room_ok, P4): expansion_room >= PLACE_ROOM_MIN; ships are not counted (owner 2026-12-14).
+#   4 faction condition (the former required step, PLACE_REQUIRED: Firaks gray in QIC reach, Bescods gray count up to 6,
 #     HadschHallas a red in QIC reach, Itars two white within 2; others none), now a preference below near (owner 2026-12-14).
-#   4 faction preference (section 3 of the table; bot's countable reading of each claim, see PLACE_PREFS).
-#   5 expansion room + ship score (sum): cheap planets within base reach + the best single QIC landing (P2, expansion_room), plus
+#   5 faction preference (section 3 of the table; bot's countable reading of each claim, see PLACE_PREFS).
+#   6 expansion room + ship score (sum): cheap planets within base reach + the best single QIC landing (P2, expansion_room), plus
 #     the ship score (2 direct in base reach, 1 with one QIC, 1 via a cheap planet within base reach of the ship; owner 2026-12-13).
-#   6 ship tie-break: score, fitting ship, closer (place_ship_score).
+#   7 ship tie-break: score, fitting ship, closer (place_ship_score).
 # Ties: lower candidate index.
 PLACE_ROOM_MIN = 1   # not boxed in (P4): at least one cheap free planet in expansion_room (base reach or one QIC landing); breadth is compared in step 5; ships do not count (owner 2026-12-14, E711: "퍼질 수만 있으면 길이 하나만 있어도 상관 없다")
-ITARS_COUNCIL_TRANSDIM = 2      # PG23-S20: a council opening wants at least 2 transdim within 2 (yes/no, owner 2026-12-14 E713)
+FED_ROOM_MIN = 4          # owner 2026-12-16 E763 「좀 넓은 범위로 4개」: cheap planets chained from the near start
+FED_ROOM_SATELLITES = 4   # first-federation satellite cap (E732)
+ITARS_COUNCIL_TRANSDIM = 2     # PG23-S20: a council opening wants at least 2 transdim within 2 (yes/no, owner 2026-12-14 E713)
 PLACE_BESCODS_GOAL = 6         # PG13-S13: 6 gray is the goal (below 4 fails, 5 good)
 PLACE_REQUIRED = frozenset({'Firaks', 'Bescods', 'HadschHallas', 'Itars'})   # factions with a required condition (place_required)
 PLACE_NEIGHBOUR_FACTIONS = frozenset({'Lantids', 'Nevlas', 'Taklons'})   # PG03-S44 · B08-S09/PG03-S47 · PG03-S19
@@ -7536,7 +7591,7 @@ def place_required(state, actor, coord, home):
     return 1                                                    # no required condition in the sources
 
 
-PLACE_STEPS = ('near', 'room_ok', 'required', 'pref', 'room_ship', 'ship_tie')   # the six place_rules_key elements in order
+PLACE_STEPS = ('near', 'fed_room', 'room_ok', 'required', 'pref', 'room_ship', 'ship_tie')   # the seven place_rules_key elements in order
 
 
 def place_rules_split(keys, index):
@@ -7563,12 +7618,14 @@ def place_rules_key(state, actor, coord):
     sites = _future_opponent_sites(state, actor)
     near_now = lambda c: _next_to_opponent(state, actor, c) or _near_sites(state, actor, c, sites)
     near = 0
+    fed_ok = 0
     if player['faction'] in START_SPREAD_EXCEPT or not any(near_now(h) for h in mine):
         near = int(near_now(coord) or far_start_allowed(state, actor, coord))
+        fed_ok = int(fed_room(state, actor, coord) >= FED_ROOM_MIN)
     ship = place_ship_score(state, actor, coord)
     room = expansion_room(state, actor, coord)
     room_ok = int(room >= PLACE_ROOM_MIN)
-    return (near, room_ok, required, place_pref(state, actor, coord, home), room + ship[0], ship)
+    return (near, fed_ok, room_ok, required, place_pref(state, actor, coord, home), room + ship[0], ship)
 
 
 def place_rules_pick(snapshot):
