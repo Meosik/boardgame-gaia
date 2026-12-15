@@ -1,0 +1,17 @@
+{
+ "name": "192-fedcap-oneroute-timing",
+ "kind": "command",
+ "status": "done",
+ "note": "사용자 12-15 「엔진 빌드 명령어. 측정 해」 → 「다음.」(E740): 엔진 9fc226e GAIA_FEDERATION_SATELLITE_CAP=4,5 + 기존 GAIA_FEDERATION_ONE_ROUTE=1을 190c 결정 3개에서 켬 · 끔 비교(lab/scratch_192_flags_timing.py; 판은 플래그 없이 기록돼 재생은 끈 채, 대상 결정 바로 앞 걸음에서 켬 → 그 결정 후보와 롤아웃 후보만 바뀜). 결정: step 207(엠바스 R5, 후보 13,087, 기록 313초) · 188(엠바스 R4, 4,123, 60초 상한) · 203(좌석 1 R5, 179, 60초 상한 — 후보 적은 상한 결정). 각 (결정, 켬/끔) 별 프로세스, JSON 한 줄. 사전 등록: ① 켬일 때 후보 수와 연방 후보 수(207은 연방 0 예상) ② 결정 시간 choose_s 켬 대 끔(207 목표 60초 이하) ③ 203처럼 후보 적은 결정도 켬에서 줄어드나 = 롤아웃 매 걸음 연방 후보 생성이 시간 몫인지 ④ prefilter drops() 단독 시간 · 사유별 수 ⑤ 고른 수 같은가(참고). 오류 · replay diverged면 실패. 예상 ≈30–45분, 제한 2시간.",
+ "host": "agentmaco",
+ "commit": "e061889f",
+ "started_at": "2026-12-15T22:23:58+09:00",
+ "finished_at": "2026-12-15T22:43:48+09:00",
+ "command": [
+  "bash",
+  "-c",
+  "set -e; G=runs/lab-190c-fedsat4-artkeep6-seed2-one-game/pair-000/game-0-A02; export GAIA_ENGINE_FIXES_2=1 PYTHONPATH=python:baseline-teacher-20260917:tools; for s in 207 188 203; do for m in off on; do \"$0\" lab/scratch_192_flags_timing.py \"$G\" $s $m; done; done",
+  "/home/sohegi/projects/gaia-lab/gaia-rl/.venv/bin/python"
+ ],
+ "exit_code": 0
+}
