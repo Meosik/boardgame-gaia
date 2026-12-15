@@ -18,6 +18,9 @@ without the institute no mine on a planet type with none of our buildings (new_t
 Terraforming 3 then Navigation 2 as the track plan order, no cap added (track_steps) · A-6 R6-3b the institute round by
 the round tiles: a big-building tile in round 1 or 2 institute in round 2 (due), in round 3 institute in round 3 (due
 and the ban of rounds 1-2 in institute_scores), else academy opening round 3 and lab opening round 2 (institute_due).
+E779 (owner 2026-12-16, 「ㄱ + ㄷ인데, qic를 남발해서 쓰지는 말고」): before the institute a Gaia-planet mine spending at most
+1 QIC is not blocked by A-4 (ㄱ), and in rounds 1-5 Pass is blocked while a mine on an owned type (0 QIC) or on a Gaia
+planet (at most 1 QIC) is live (ㄷ, mine_before_pass_scores).
 Not coded: A-3 R5-4/R5-5 the advanced tile preference order (owner 12-13: not coded; cut_bad BAD_ADVANCED unchanged
 for Geodens); the track step targets of track_step_targets (the plan hook only); A-4 covers the bundled-coord mine
 actions (Build, range and terraform booster builds, credit terraform, power actions 2/6) in every round.
@@ -163,6 +166,11 @@ def institute_scores(snapshot, scores, player):
 
 
 # ── A-4 R6-1: no new planet type before the institute ─────────────────────────────────────────────────────────────
+# Owner 2026-12-16 (E779): 「ㄱ + ㄷ인데, qic를 남발해서 쓰지는 말고」. (ㄱ) a mine on a Gaia planet is not a "new type" when
+# the move spends at most 1 QIC (gaia_mine_ok); (ㄷ) rounds 1-5 before the institute no pass while a mine on an owned
+# type (0 QIC) or a Gaia planet (<= 1 QIC) is live (mine_before_pass_scores, idle_mine_ok).
+GAIA_MINE_QIC_MAX = 1
+MINE_BEFORE_PASS_REASON = 'geodens_rules: mine the home type or a Gaia planet (at most 1 QIC) before passing (owner 2026-12-16, E779)'
 def _type_key(planet):
     return 'Gaia' if planet.get('is_gaia_formed') else planet.get('planet_type')
 
@@ -176,27 +184,88 @@ def own_types(state, actor):
     return types
 
 
-def new_type_scores(snapshot, scores, player):
+def gaia_mine_ok(type_key, qic_spent):
+    """E779 (ㄱ): a mine on a Gaia planet before the institute is allowed when the move spends at most 1 QIC."""
+    return type_key == 'Gaia' and qic_spent is not None and qic_spent <= GAIA_MINE_QIC_MAX
+
+
+def idle_mine_ok(type_key, owned, qic_spent):
+    """E779 (ㄷ): a mine that counts as 'open' before passing: an owned planet type at 0 QIC, or a Gaia planet at <= 1 QIC."""
+    if qic_spent is None:
+        return False
+    if type_key == 'Gaia':
+        return gaia_mine_ok(type_key, qic_spent)
+    return type_key in owned and qic_spent <= 0
+
+
+def _qic_spent(env, snapshot, i):
+    """QIC the candidate i spends (by fork), or None when it cannot be measured."""
+    if env is None:
+        return None
+    import json
+    try:
+        actor = snapshot['player']
+        before = snapshot['state']['players'][actor]['resources']['qic']
+        after = json.loads(env.fork(snapshot['decision_id'], i).snapshot_json())['state']['players'][actor]['resources']['qic']
+        return before - after
+    except Exception:
+        return None
+
+
+def _mine_planet(state, action):
+    kind = action.get('type')
+    if kind not in MINE_ACTIONS and not (kind == 'PowerAction' and action.get('id') in TERRAFORM_POWER_ACTIONS):
+        return None
+    if action.get('coord') is None:
+        return None
+    return ((state.get('board') or {}).get('hexes', {}).get(str(action.get('coord'))) or {}).get('planet') or None
+
+
+def new_type_scores(snapshot, scores, player, env=None):
     state, actor = snapshot['state'], snapshot['player']
     if not _acting(state) or institute(player):
         return scores
-    hexes = (state.get('board') or {}).get('hexes', {})
     have = own_types(state, actor)
     act = [c['action'] for c in snapshot['candidates']]
 
-    def new_type(action):
-        kind = action.get('type')
-        if kind not in MINE_ACTIONS and not (kind == 'PowerAction' and action.get('id') in TERRAFORM_POWER_ACTIONS):
+    def new_type(i):
+        planet = _mine_planet(state, act[i])
+        if not planet or _type_key(planet) in have:
             return False
-        if action.get('coord') is None:
-            return False
-        planet = (hexes.get(str(action.get('coord'))) or {}).get('planet')
-        return bool(planet) and _type_key(planet) not in have
-    out = {i for i in _live(scores) if new_type(act[i])}
+        if _type_key(planet) == 'Gaia':
+            return not gaia_mine_ok('Gaia', _qic_spent(env, snapshot, i))
+        return True
+    out = {i for i in _live(scores) if new_type(i)}
     result = _tp()._block_out(scores, out, 'geodens_rules R6-1: no mine on a new planet type before the institute')
     if result is not scores:
         _hit(snapshot)
     return result
+
+
+def mine_before_pass_scores(env, snapshot, scores, player):
+    """E779 (ㄷ): rounds 1-5 before the institute, no pass while a mine on an owned type (0 QIC) or a Gaia planet
+    (at most 1 QIC) is live."""
+    state, actor = snapshot['state'], snapshot['player']
+    if not _acting(state) or institute(player) or env is None or not 1 <= (state.get('round') or 0) <= 5:
+        return scores
+    act = [c['action'] for c in snapshot['candidates']]
+    live = _live(scores)
+    passes = {i for i in live if act[i].get('type') == 'Pass'}
+    if not passes:
+        return scores
+    have = own_types(state, actor)
+    for i in live:
+        if act[i].get('type') not in MINE_ACTIONS:
+            continue
+        planet = _mine_planet(state, act[i])
+        if not planet or (_type_key(planet) != 'Gaia' and _type_key(planet) not in have):
+            continue
+        if idle_mine_ok(_type_key(planet), have, _qic_spent(env, snapshot, i)):
+            result = _tp()._block_out(scores, passes, MINE_BEFORE_PASS_REASON)
+            if result is not scores:
+                _hit(snapshot)
+            return result
+    return scores
 
 
 # ── A-1 R2-6a: the mine pass booster leads from round 2 ───────────────────────────────────────────────────────────
@@ -224,7 +293,8 @@ def scores_adjust(env, snapshot, scores):
     if player is None:
         return scores
     scores = institute_scores(snapshot, scores, player)
-    scores = new_type_scores(snapshot, scores, player)
+    scores = new_type_scores(snapshot, scores, player, env)
+    scores = mine_before_pass_scores(env, snapshot, scores, player)
     return pass_scores(snapshot, scores, player)
 
 

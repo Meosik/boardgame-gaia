@@ -208,6 +208,45 @@ class GeodensRulesTest(unittest.TestCase):
         council = player(structures=('PlanetaryInstitute', 'Mine'))
         self.assertIs(gr.new_type_scores(snap(actions, rnd=2, hexes=hexes), scores, council), scores)
 
+    # E779 Gaia mine and no pass before a home-type / Gaia mine
+    def test_gaia_and_idle_mine_helpers(self):
+        self.assertTrue(gr.gaia_mine_ok('Gaia', 0))
+        self.assertTrue(gr.gaia_mine_ok('Gaia', 1))
+        self.assertFalse(gr.gaia_mine_ok('Gaia', 2))
+        self.assertFalse(gr.gaia_mine_ok('Gaia', None))
+        self.assertFalse(gr.gaia_mine_ok('Ice', 0))
+        owned = {'Oxide'}
+        self.assertTrue(gr.idle_mine_ok('Oxide', owned, 0))
+        self.assertFalse(gr.idle_mine_ok('Oxide', owned, 1))
+        self.assertTrue(gr.idle_mine_ok('Gaia', owned, 1))
+        self.assertFalse(gr.idle_mine_ok('Gaia', owned, 2))
+        self.assertFalse(gr.idle_mine_ok('Ice', owned, 0))
+        self.assertFalse(gr.idle_mine_ok('Oxide', owned, None))
+
+    def test_gaia_mine_not_new_type_with_env(self):
+        hexes = {'0,0': planet('Oxide', owner=0), '7,5': planet('Transdim', gaia_formed=True)}
+        actions = [{'type': 'Build', 'coord': '7,5'}, {'type': 'Pass'}]
+        scores = [(9.0, 'a'), (1.0, 'p')]
+        with mock.patch.object(gr, '_qic_spent', return_value=1):
+            out = gr.new_type_scores(snap(actions, rnd=2, hexes=hexes), scores, player(), object())
+        self.assertFalse(blocked(out[0]))
+        with mock.patch.object(gr, '_qic_spent', return_value=2):
+            out = gr.new_type_scores(snap(actions, rnd=2, hexes=hexes), scores, player(), object())
+        self.assertTrue(blocked(out[0]))
+
+    def test_no_pass_while_open_mine(self):
+        hexes = {'0,0': planet('Oxide', owner=0), '5,5': planet('Oxide'), '7,5': planet('Transdim', gaia_formed=True)}
+        actions = [{'type': 'Build', 'coord': '5,5'}, {'type': 'Pass'}]
+        scores = [(9.0, 'a'), (1.0, 'p')]
+        with mock.patch.object(gr, '_qic_spent', return_value=0):
+            out = gr.mine_before_pass_scores(object(), snap(actions, rnd=2, hexes=hexes), scores, player())
+            self.assertEqual([blocked(s) for s in out], [False, True])
+            late = gr.mine_before_pass_scores(object(), snap(actions, rnd=6, hexes=hexes), scores, player())
+            self.assertIs(late, scores)
+        self.assertIs(gr.mine_before_pass_scores(None, snap(actions, rnd=2, hexes=hexes), scores, player()), scores)
+        with mock.patch.object(gr, '_qic_spent', return_value=1):
+            self.assertIs(gr.mine_before_pass_scores(object(), snap(actions, rnd=2, hexes=hexes), scores, player()), scores)
+
     # A-6 institute round
     def test_institute_due_by_round_tiles(self):
         academy, lab = player(structures=('Academy', 'Mine')), player(structures=('ResearchLab', 'TradingStation'))
