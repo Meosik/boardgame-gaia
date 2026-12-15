@@ -48,9 +48,11 @@
 13. nevlas_pi_knowledge: Nevlas FreeAction PowerToGaiaKnowledge is banned when it moves more than 2 tokens before the Planetary Institute (more than 1 after it), or does not complete a research step (allowed only with knowledge < 4 and knowledge + count >= 4), any round. Owner 2026-12-16 「네블라스 의회 이후 파워->지식 최대 2」 (E777), revised 「의회 열기전은 2개 의회 연 후 한개」 (E778).
 14. upgrade_ore: Taklons and Nevlas, rounds 2-3 (round 1 keeps the source openings), action phase: a live Upgrade that leaves less ore than the cheapest live mine costs is banned (ore read by forking each candidate). Owner 2026-12-16.
 15. fed_gather: Ambas and Itars, rounds 1-3, before the first federation: when a live mine lies within 2 of the main building group (highest power chain, link distance 2), live mines not near it are banned (federation-plan and formed Gaia coords exempt). Owner 2026-12-16.
+16. resource_balance (env GAIA_RESOURCE_BALANCE=1): the stock value counts credits only up to 1.8 x (ore + next ore income), B1-1. Owner 2026-12-16 「자료에 기반해서 자원 밸런스를 맞출 수 있도록」.
 
 All are hard bans through teacher_patches._block_out, which never empties the menu."""
 import json
+import os
 
 RANGE_TYPES = ('Build', 'RoundBoosterTerraformBuild', 'GaiaFormation', 'EclipseAsteroidMine')
 NAV_COST = 4
@@ -945,6 +947,8 @@ def hh_pi_r4_scores(env, snapshot, scores):
 
 def install():
     tp = _tp()
+    if os.environ.get('GAIA_RESOURCE_BALANCE') == '1':
+        tp._guide['resource_balance'] = True
     tp._guide['burn_floor'] = True
     tp._guide['proto_tf'] = True
     tp._wrap_rank('_proto_tf', proto_tf_scores)

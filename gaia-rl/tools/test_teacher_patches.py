@@ -5945,3 +5945,21 @@ class ShipQicTest(unittest.TestCase):
         self.assertTrue(owner_bans.ship_qic_ok(3, 2))
         self.assertTrue(owner_bans.ship_qic_ok(1, 1))
         self.assertIn('ExploreSpaceship', tp.SHIP_ENTRIES)
+
+
+class ResourceBalanceTest(unittest.TestCase):
+    """B1-1: credits count only up to 1.8 x (ore + next ore income)."""
+
+    def test_balanced_materials(self):
+        import guide_value as gv
+        state = {'round': 2}
+        self.assertAlmostEqual(gv.balanced_materials(state, {'credits': 15}, 1),
+                               gv.materials(state, {'credits': 1.8}))
+        self.assertAlmostEqual(gv.balanced_materials(state, {'ore': 5, 'credits': 6}, 0),
+                               gv.materials(state, {'ore': 5, 'credits': 6}))
+        self.assertAlmostEqual(gv.balanced_materials(state, {'credits': 15}, -3), 0)
+
+    def test_flag_default_off(self):
+        self.assertIn('resource_balance', tp._guide)
+        if os.environ.get('GAIA_RESOURCE_BALANCE') != '1':
+            self.assertFalse(tp._guide['resource_balance'])

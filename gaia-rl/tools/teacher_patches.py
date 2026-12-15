@@ -497,6 +497,7 @@ _guide = {'qic_reach': True,            # False: install_guide_r1 (QIC priced on
           'lf_frozen': False,           # True: guide_r1_charge3_lf_more_vm_lf (see install_lf_frozen)
           'ts_chain_direct': False,     # True: guide_r1_charge3_lf_more_vm_lf_ts (see ts_chain_scores)
           'knowledge_spend': False,     # True: guide_r1_charge3_lf_more_vm_lf_ts (see knowledge_spend_scores)
+          'resource_balance': False,    # True: stock credits count only up to 1.8 x (ore + ore income), B1-1 (guide_value.balanced_materials)
           'ship_setup': False,          # True: guide_r1_charge3_lf_more_vm_lf_ts (see ship_setup_scores)
           'value_max': False,           # True: guide_r1_charge3_lf_more_vm (see install_value_max)
           'byfaction': False,           # True: ..._ships_byfaction (CANDIDATE_FACTION_PARTS on)
@@ -1012,10 +1013,15 @@ def guide_potential(state, actor, *, home=None, guide_tracks=False):
         result += endgame_stock_vp(player)
     else:
         result += gv.research_value(state, player)
-        if _guide['lf_frozen']:
-            result += gv.materials(state, player['resources']) + lf_power_value(state, player)
+        if _guide.get('resource_balance'):
+            # B1-1 (uiqoo B01 principle 1): credits beyond 1.8 x ore are worth nothing yet.
+            stock = gv.balanced_materials(state, player['resources'], v.production(state, player, include_booster=False)[0])
         else:
-            result += gv.materials(state, player['resources']) + gv.power_value(state, player)
+            stock = gv.materials(state, player['resources'])
+        if _guide['lf_frozen']:
+            result += stock + lf_power_value(state, player)
+        else:
+            result += stock + gv.power_value(state, player)
         if _guide.get('former_qic'):
             result += former_qic_value(state, player)
     if horizon:

@@ -57,6 +57,20 @@ def materials(state, resources):
     return to_vp(state, sum(CHARGE[k]*resources.get(k, 0) for k in CHARGE))
 
 
+ORE_CREDIT_RATIO = 1.8   # B1-1 (b01-b02-strategy-power-buildings.md, uiqoo B01 principle 1): ore:credits = 1:1.8
+
+
+def balanced_materials(state, resources, ore_income=0):
+    """materials() with B1-1 balance (uiqoo B01 principle 1: resources in balance, ore:credits
+    ideal 1:1.8, ore always short). Credits convert to nothing (only ore -> credits exists), so
+    credits beyond ORE_CREDIT_RATIO x (ore held + next income's ore) are worth 0 until more ore
+    arrives. Other resources unchanged."""
+    capped = dict(resources)
+    capped['credits'] = min(resources.get('credits', 0),
+                            ORE_CREDIT_RATIO*(resources.get('ore', 0) + max(0, ore_income)))
+    return materials(state, capped)
+
+
 def tokens_needed(player):
     level = player['research_tracks']['gaia']
     return TOKENS_NEEDED_GAIA.get(level, TOKENS_NEEDED)
