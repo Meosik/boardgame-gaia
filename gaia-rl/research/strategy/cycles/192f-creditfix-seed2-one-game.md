@@ -63,6 +63,29 @@ Final VP (reference): 103 · 136 · **75** · **44** (192e 132 · 87 · 26 · 72
 
 No code or deploy change. Lab queue empty.
 
+## Follow-up (user 12-16 「다들 연방을 늦게 짓는 이유, 하드쉬의 점수가 떨어진 이유를 분석해」, E758)
+
+- **Late federations = no legal federation in R1–R3** for Xenos · Terrans · Ambas (`lab/scratch_192f_fedchances.py` =
+  `federation_chances.py` with the engine flags): legal-federation decisions R1–R3 = 0 for all three (192e: 1 each at R3,
+  all taken). Not a ban: no decision with a legal federation was blocked before R4.
+- Why none legal: at the start of R4 the buildings are fewer · lower power · scattered (`lab/scratch_192f_endgoals.py`):
+  Xenos 6 buildings across -3,-1 · -1,-5 · 1,5 · 2,5 · -3,6 · 4,-6 (192e 7, five of them around -5,5 … 2,5); Terrans 5
+  with no PI (192e PI -1,-1 + lab + 4 mines); Ambas academy + 6 mines split west (-6,0 · -7,0) and centre (192e lab + 8).
+  fed_by_r3 footprint R1–R3 (`lab/scratch_192f_blocks.py`): Terrans 54 (192e 130), HadschHallas 9 (23), **Ambas 0 (36)**,
+  Xenos 0 (0) — Ambas never had a first-federation plan for the ban to protect.
+- **Ambas R4 step 183 pass**: the federation candidate *was* compared (goal federation-1, value 311.98) and lost to pass
+  (317.3, current-choice) — search valuation, not a ban (`lab/scratch_192f_s183.py`). It formed in R5.
+- Divergence point R1 step 18 (Ambas ship exploration instead of the 0,-4 mine) is before the first lab and before
+  target_mine's R2 window, so which of the three changes moved it is unknown (rollouts run the same bans).
+- **HadschHallas 72 → 44** (−28, `lab/scratch_vp_by_source.py`): end goals + rest 16 → **0** (final tiles MostSectors ·
+  MostGaiaPlanets; Gaia track 0 in both games, so this is the sectors place lost — 0 = 4th), Eclipse planet-type bonus
+  8 → 0, upgrade round points 10 → 4, end tracks 12 → 8 (terraforming 5 → 4); mines +5, TF Mars +4. Credits 0 at the
+  R2 · R3 · R4 · R6 pass; R2 credits went to the Eclipse asteroid mine (6) and ship credit terraform (5)
+  (`lab/scratch_resource_balance.py`). Buildings at R4 start all within -2…2 columns (one sector cluster).
+- Reading: federation timing ④ (fewer, scattered buildings from a different R1 line + search undervaluing an early
+  federation), not a broken rule; HadschHallas ④ (credits drained into ship actions, compact placement → last in
+  sectors). One game; nothing generalises.
+
 ## Proposal (user decision, nothing queued)
 
 - (ㄱ) First-federation drop: `federation_chances.py` on 192f (legal federation chances by seat · round R1–R3) and the
