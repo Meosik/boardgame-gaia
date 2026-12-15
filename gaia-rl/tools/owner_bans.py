@@ -46,6 +46,8 @@
 11. fed_adjacent: in rounds 1-5, no mine (Build-type candidates and every bonus_build_coord free mine) on a hex at distance 1 from the acting player's own federated hexes, all factions except Ivits; no exception for the own formed Gaia planet (owner E775: it should have joined the federation earlier). Owner 2026-12-16 「이미 연방 지어진 곳 바로 옆에 주황색 행성 테라포밍했던데」 (E774); lab 193 Terrans terraformed and mined a planet right next to their own federation. Engine reason (gaia-engine/src/rules/engine.rs federation_touches_an_existing_federation): a new federation may not have a building or satellite adjacent to an own federated hex, so such a mine can never join a later federation.
 12. approach: in rounds 1-4, all factions, when none of the acting seat's structures is within 2 hexes of an opponent structure (and an opponent structure exists), mine candidates (Build-type and proto-TF coords, not FormFederation) are narrowed toward the opponents: if the best candidate gets within 2, every mine farther than 2 is banned, otherwise every mine farther than the best distance is banned. Mines on a current federation-plan coordinate and on the own formed Gaia planet are exempt and do not count for the best distance; non-mine candidates are never touched. Owner 2026-12-16 「배치가 이상한 경우 어디에도 상대방과 근접하지 않은 경우가 있지. 그럴 때 최대한 상대방에게 가까워지려는 시도를 했으면」 (E773 · E775).
 13. nevlas_pi_knowledge: Nevlas FreeAction PowerToGaiaKnowledge is banned when it moves more than 2 tokens before the Planetary Institute (more than 1 after it), or does not complete a research step (allowed only with knowledge < 4 and knowledge + count >= 4), any round. Owner 2026-12-16 「네블라스 의회 이후 파워->지식 최대 2」 (E777), revised 「의회 열기전은 2개 의회 연 후 한개」 (E778).
+14. mine_first: Taklons and Nevlas, rounds 1-2, fewer than 2 new buildings (structures minus 2 setup): live Upgrade candidates are banned and live mines farther from the nearest opponent structure than the best mine are banned (own formed Gaia planet exempt). Owner 2026-12-16.
+15. fed_gather: Ambas and Itars, rounds 1-3, before the first federation: when a live mine lies within 2 of the main building group (highest power chain, link distance 2), live mines not near it are banned (federation-plan and formed Gaia coords exempt). Owner 2026-12-16.
 
 All are hard bans through teacher_patches._block_out, which never empties the menu."""
 import json
@@ -623,6 +625,137 @@ def approach_scores(env, snapshot, scores):
     return result
 
 
+MINE_FIRST_FACTIONS = frozenset({'Taklons', 'Nevlas'})
+MINE_FIRST_LAST_ROUND = 2
+MINE_FIRST_COUNT = 2
+MINE_FIRST_SETUP = 2
+MINE_FIRST_REASON = 'owner 2026-12-16: Taklons and Nevlas build 2 mines near the opponents before upgrading in rounds 1-2 (mine_first)'
+
+FED_GATHER_FACTIONS = frozenset({'Ambas', 'Itars'})
+FED_GATHER_LAST_ROUND = 3
+FED_GATHER_LINK = 2
+FED_GATHER_REASON = 'owner 2026-12-16: Ambas and Itars build mines next to their main building group until the first federation (fed_gather)'
+FED_GATHER_POWER = {'Mine': 1, 'TradingStation': 2, 'ResearchLab': 2, 'PlanetaryInstitute': 3, 'Academy': 3}
+
+
+def _live_mines(snapshot, scores):
+    """{index: coord} of live mine candidates (same test as approach)."""
+    from current_actions.conservation import blocked
+    found = {}
+    for i, c in enumerate(snapshot['candidates']):
+        a = c['action']
+        kind = a.get('type') or ''
+        if kind == 'FormFederation' or not (kind in PROTO_TF_TYPES or kind.endswith('Build')):
+            continue
+        if a.get('coord') is None or blocked(scores[i]):
+            continue
+        found[i] = str(a['coord'])
+    return found
+
+
+def _mine_first_banned(tp, state, actor, snapshot, scores):
+    player = state['players'][actor]
+    if player.get('faction') not in MINE_FIRST_FACTIONS or not 1 <= (state.get('round') or 0) <= MINE_FIRST_LAST_ROUND:
+        return set()
+    own = [s for s in (player.get('structures') or ()) if s.get('hex') is not None]
+    if len(own) - MINE_FIRST_SETUP >= MINE_FIRST_COUNT:
+        return set()
+    mines = _live_mines(snapshot, scores)
+    if not mines:
+        return set()
+    from current_actions.conservation import blocked
+    out = {i for i, c in enumerate(snapshot['candidates'])
+           if c['action'].get('type') == 'Upgrade' and not blocked(scores[i])}
+    opp = [str(s['hex']) for p, pl in enumerate(state['players']) if p != actor
+           for s in (pl.get('structures') or ()) if s.get('hex') is not None]
+    if opp:
+        exempt = {str(c) for c in tp._formed_gaia_hexes(state, actor)}
+        dist = {i: min(tp._hex_distance(h, o) for o in opp) for i, h in mines.items() if h not in exempt}
+        if dist:
+            best = min(dist.values())
+            out |= {i for i, d in dist.items() if d > best}
+    return out
+
+
+def mine_first_scores(env, snapshot, scores):
+    found = _acting(snapshot)
+    if not found:
+        return scores
+    state, actor = found
+    tp = _tp()
+    out = _mine_first_banned(tp, state, actor, snapshot, scores)
+    if not out:
+        return scores
+    result = tp._block_out(scores, out, MINE_FIRST_REASON)
+    if result is not scores:
+        tp.switch_hit('mine_first', snapshot)
+        _remember(tp, snapshot, result, out)
+    return result
+
+
+def _structure_power(kind):
+    if isinstance(kind, dict):
+        kind = 'Academy' if 'Academy' in kind else None
+    return FED_GATHER_POWER.get(kind, 0)
+
+
+def _main_group(tp, structures):
+    """Hexes of the highest-power chain (link distance <= FED_GATHER_LINK); tie -> more structures."""
+    items = [(str(s['hex']), _structure_power(s.get('kind'))) for s in structures]
+    seen = set()
+    best = None
+    for start in range(len(items)):
+        if start in seen:
+            continue
+        group, stack = [], [start]
+        seen.add(start)
+        while stack:
+            k = stack.pop()
+            group.append(k)
+            for j in range(len(items)):
+                if j not in seen and tp._hex_distance(items[k][0], items[j][0]) <= FED_GATHER_LINK:
+                    seen.add(j)
+                    stack.append(j)
+        key = (sum(items[k][1] for k in group), len(group))
+        if best is None or key > best[0]:
+            best = (key, [items[k][0] for k in group])
+    return best[1] if best else []
+
+
+def _fed_gather_banned(tp, state, actor, snapshot, scores):
+    player = state['players'][actor]
+    if player.get('faction') not in FED_GATHER_FACTIONS or not 1 <= (state.get('round') or 0) <= FED_GATHER_LAST_ROUND:
+        return set()
+    if tp._federations_formed(player) != 0:
+        return set()
+    own = [s for s in (player.get('structures') or ()) if s.get('hex') is not None]
+    main = _main_group(tp, own)
+    if not main:
+        return set()
+    exempt = set(_fed_plan_moves(tp, snapshot)) | {str(c) for c in tp._formed_gaia_hexes(state, actor)}
+    mines = {i: h for i, h in _live_mines(snapshot, scores).items() if h not in exempt}
+    near = {i for i, h in mines.items() if min(tp._hex_distance(h, m) for m in main) <= FED_GATHER_LINK}
+    if not near:
+        return set()
+    return set(mines) - near
+
+
+def fed_gather_scores(env, snapshot, scores):
+    found = _acting(snapshot)
+    if not found:
+        return scores
+    state, actor = found
+    tp = _tp()
+    out = _fed_gather_banned(tp, state, actor, snapshot, scores)
+    if not out:
+        return scores
+    result = tp._block_out(scores, out, FED_GATHER_REASON)
+    if result is not scores:
+        tp.switch_hit('fed_gather', snapshot)
+        _remember(tp, snapshot, result, out)
+    return result
+
+
 PA_FIRST_REASON = 'owner 2026-12-16: a power action before a 3+ power free conversion (pa_first)'
 PA_FIRST_MIN_POWER = 3
 # FreeActionKind strings (gaia-engine/src/rules/actions.rs as_str) -> power paid per unit (engine.rs free_action_cost)
@@ -824,6 +957,10 @@ def install():
     tp._wrap_rank('_fed_adjacent', fed_adjacent_scores)
     tp._guide['approach'] = True
     tp._wrap_rank('_approach', approach_scores)
+    tp._guide['mine_first'] = True
+    tp._wrap_rank('_mine_first', mine_first_scores)
+    tp._guide['fed_gather'] = True
+    tp._wrap_rank('_fed_gather', fed_gather_scores)
     tp._guide['pa_first'] = True
     tp._wrap_rank('_pa_first', pa_first_scores)
     tp._guide['ship_qic'] = True

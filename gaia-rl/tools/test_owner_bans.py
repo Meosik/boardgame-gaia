@@ -480,6 +480,81 @@ class ApproachTests(unittest.TestCase):
         self.assertEqual(self.run_(['7,0', '5,0', '3,0']), [True, True, False, True])
 
 
+class MineFirstFedGatherBase(unittest.TestCase):
+    def setUp(self):
+        import teacher_patches
+        self.tp = teacher_patches
+        self.saved = (teacher_patches.fed_plan_goals, teacher_patches._formed_gaia_hexes)
+        teacher_patches.fed_plan_goals = lambda snapshot, menu=(): []
+        teacher_patches._formed_gaia_hexes = lambda state, actor: []
+
+    def tearDown(self):
+        self.tp.fed_plan_goals, self.tp._formed_gaia_hexes = self.saved
+
+    def make(self, fn, actions, faction, own, rnd=1, formed=0):
+        s = snap(actions, {}, faction=faction)
+        s['state']['round'] = rnd
+        s['state']['players'][0]['structures'] = own
+        s['state']['players'][0]['federation_tokens'] = [1] * formed
+        s['state']['players'][1]['structures'] = [{'hex': '10,0', 'kind': 'Mine'}]
+        return live(fn(None, s, [(1.0 - 0.1*i, 'x') for i in range(len(actions))]))
+
+
+class MineFirstTests(MineFirstFedGatherBase):
+    """Owner 2026-12-16: Taklons and Nevlas build 2 mines near the opponents before upgrading."""
+    SETUP = [{'hex': '0,0', 'kind': 'Mine'}, {'hex': '1,0', 'kind': 'Mine'}]
+    ACTS = [{'type': 'Build', 'coord': '8,0'}, {'type': 'Build', 'coord': '5,0'},
+            {'type': 'Upgrade', 'coord': '0,0', 'to': 'TradingStation'}, PASS]
+
+    def run_(self, faction='Taklons', rnd=1, own=None):
+        return self.make(owner_bans.mine_first_scores, self.ACTS, faction, self.SETUP if own is None else own, rnd)
+
+    def test_upgrade_and_far_mine_banned(self):
+        self.assertEqual(self.run_(), [True, False, False, True])
+
+    def test_nevlas_too(self):
+        self.assertEqual(self.run_('Nevlas'), [True, False, False, True])
+
+    def test_round_3_nothing(self):
+        self.assertEqual(self.run_(rnd=3), [True] * 4)
+
+    def test_terrans_nothing(self):
+        self.assertEqual(self.run_('Terrans'), [True] * 4)
+
+    def test_two_new_mines_nothing(self):
+        own = self.SETUP + [{'hex': '2,0', 'kind': 'Mine'}, {'hex': '3,0', 'kind': 'Mine'}]
+        self.assertEqual(self.run_(own=own), [True] * 4)
+
+
+class FedGatherTests(MineFirstFedGatherBase):
+    """Owner 2026-12-16: Ambas and Itars gather their mines for the first federation."""
+    OWN = [{'hex': '0,0', 'kind': 'TradingStation'}, {'hex': '1,0', 'kind': 'Mine'}, {'hex': '8,0', 'kind': 'Mine'}]
+
+    def run_(self, coords, faction='Ambas', rnd=2, formed=0):
+        acts = [{'type': 'Build', 'coord': c} for c in coords] + [PASS]
+        return self.make(owner_bans.fed_gather_scores, acts, faction, self.OWN, rnd, formed)
+
+    def test_far_mine_banned_near_kept(self):
+        self.assertEqual(self.run_(['2,0', '5,0']), [True, False, True])
+
+    def test_itars_too(self):
+        self.assertEqual(self.run_(['2,0', '5,0'], 'Itars'), [True, False, True])
+
+    def test_main_group_beats_lone_mine(self):
+        # 8,0 is a lone mine (power 1); 9,0 near it but far from the main group
+        self.assertEqual(self.run_(['2,0', '9,0']), [True, False, True])
+
+    def test_after_federation_nothing(self):
+        self.assertEqual(self.run_(['2,0', '5,0'], formed=1), [True] * 3)
+
+    def test_no_near_candidate_nothing(self):
+        self.assertEqual(self.run_(['5,0', '6,0']), [True] * 3)
+
+    def test_round_4_and_other_faction_nothing(self):
+        self.assertEqual(self.run_(['2,0', '5,0'], rnd=4), [True] * 3)
+        self.assertEqual(self.run_(['2,0', '5,0'], 'Terrans'), [True] * 3)
+
+
 class FedByR3Tests(unittest.TestCase):
     """Owner 2026-12-14 (E720): first federation by round 3."""
     def setUp(self):
