@@ -188,14 +188,20 @@ class DebateTests(unittest.TestCase):
         self.assertEqual(bot.debate_request('!토론 102 결과 어때?'), '102 결과 어때?')
         self.assertIsNone(bot.debate_request('!debate'))
         self.assertIsNone(bot.debate_request('102 결과 어때?'))
-        self.assertEqual(bot.rounds_for('102 결과 어때?'), 1)
+        os.environ.pop('REVIEW_ROUNDS', None)
+        self.assertEqual(bot.rounds_for('102 결과 어때?'), 0)                     # plain watch (2026-12-15)
         self.assertEqual(bot.rounds_for('!debate 102 결과 어때?'), 2)
-        self.assertEqual(bot.rounds_for(''), 1)                                   # an automatic turn
+        self.assertEqual(bot.rounds_for(''), 0)                                   # an automatic turn
         os.environ['DEBATE_ROUNDS'] = '0'
         try:
-            self.assertEqual(bot.rounds_for('!debate 질문'), 1)                   # off: an ordinary message
+            self.assertEqual(bot.rounds_for('!debate 질문'), 0)                   # off: an ordinary message
         finally:
             os.environ.pop('DEBATE_ROUNDS')
+        os.environ['REVIEW_ROUNDS'] = '1'
+        try:
+            self.assertEqual(bot.rounds_for('102 결과 어때?'), 1)
+        finally:
+            os.environ.pop('REVIEW_ROUNDS')
         # Claude's debate turn quotes Codex's independent answer when there is one (posted before or after the reply).
         rows = [(False, True, '🔍 코덱스(m) 토론 1/2 — Claude가 바로 답한다\n1. 첫째', 9, False), (True, False, '제 답', 8, False),
                 (False, True, '💭 코덱스(m) 독립 답\n내 생각은 이렇다\n🧠 m · 읽기 전용', 7, False),

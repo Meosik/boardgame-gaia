@@ -11,8 +11,10 @@ In the Claude bot's channels (DISCORD_CHANNEL_IDS) and the owner's DMs:
   - review (user 2026-10-22 evening "일반 나 > 클로드 > 클로드 반박 + 자기주장하는 코덱스 > 클로드가 수용 혹은 등등 > 나"): an
     ordinary owner message is Claude's; when Claude's reply has been quiet for CODEX_WATCH_DELAY seconds this bot
     reads the owner's message, the reply and the commits made meanwhile (HEAD before/after) and posts
-    `🔍 코덱스(<model>) 토론 1/1 …` (rebuttals and its own view) or one line `토론 1/1: 이상 없음`; the Claude bot answers
-    at once (`🗣️ 토론 1/1`), then the owner decides. A lab notice's automatic Claude turn is reviewed the same way.
+    the review. Ordinary messages and automatic turns get REVIEW_ROUNDS rounds (default 0 = the plain watch: the
+    findings are posted as `검수 지적` and carried into the owner's next message, no debate turn; a clean review
+    still opens the ⏩ proceed turn). With REVIEW_ROUNDS=1 it posts `🔍 코덱스(<model>) 토론 1/1 …` and the Claude bot
+    answers at once (`🗣️ 토론 1/1`), then the owner decides. A lab notice's automatic Claude turn is reviewed the same way.
   - debate (`!debate <text>` / `!토론 <text>`; "토론은 나 > 클로드, 코덱스 > 클로드 반박 > 코덱스 재반박"): this bot also
     answers the message itself at once (`💭 코덱스(<model>) 독립 답`, written while Claude is still answering, so
     neither sees the other), and the review runs DEBATE_ROUNDS rounds (default 2): `토론 1/N` (both answers read),
@@ -27,8 +29,8 @@ Environment (~/.config/gaia/discord-bots.env, shared with the Claude bot): CODEX
 DISCORD_CHANNEL_IDS, DISCORD_ALLOW_DM (default 1; 0 ignores DMs), GAIA_WORKDIR, CODEX_BIN (default: codex on PATH), CODEX_MODEL (default gpt-6-astra),
 CODEX_WATCH (0 turns the watch and the debate rounds off), CODEX_WATCH_MINUTES (default 5, one round or watch),
 CODEX_WATCH_DELAY (seconds of silence after Claude's reply, default 20), CODEX_TURN_MINUTES (default 10, direct
-questions and independent answers), CODEX_CONTEXT (default 12 messages), DEBATE_ROUNDS (default 1, shared with the
-Claude bot), CLAUDE_BOT_ID (optional: only this bot's messages count as Claude's; default: any other bot that is not
+questions and independent answers), CODEX_CONTEXT (default 12 messages), DEBATE_ROUNDS (default 2, shared with the
+Claude bot), REVIEW_ROUNDS (default 0, shared), CLAUDE_BOT_ID (optional: only this bot's messages count as Claude's; default: any other bot that is not
 a webhook).
 """
 import asyncio

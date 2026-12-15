@@ -114,8 +114,9 @@ class WatchTests(unittest.TestCase):
         automatic turn."""
         rows = [(False, False, '💭 코덱스(m) 독립 답\n…'), (True, False, '자동 토론 방식인가?'), (False, True, '옛 답')]
         os.environ.pop('DEBATE_ROUNDS', None)
-        self.assertEqual(bot.recovered_turn(rows), {'user': '자동 토론 방식인가?', 'skip': False, 'rounds': 1})
-        self.assertEqual(bot.recovered_turn([(True, False, '!q 질문')]), {'user': '!q 질문', 'skip': True, 'rounds': 1})
+        os.environ.pop('REVIEW_ROUNDS', None)
+        self.assertEqual(bot.recovered_turn(rows), {'user': '자동 토론 방식인가?', 'skip': False, 'rounds': 0})   # plain watch (2026-12-15)
+        self.assertEqual(bot.recovered_turn([(True, False, '!q 질문')]), {'user': '!q 질문', 'skip': True, 'rounds': 0})
         self.assertEqual(bot.recovered_turn([(True, False, '!debate 질문')]), {'user': '!debate 질문', 'skip': False, 'rounds': 2})
         # User 2026-10-22 evening: `!` messages are Claude's alone except a `!debate` / `!토론` request.
         self.assertTrue(bot.skips_review('!solo 질문'))

@@ -117,20 +117,21 @@ DEFAULT_SYSTEM = (
     'is right and rebut what is wrong with evidence under "불일치 — "; otherwise mention in one line which ones you '
     'accept before going on. '
     # User 2026-10-22 "둘이 따로 생각하고, 나온 의견을 가지고 토론하는 모습": debate mode below.
-    'Review and debate: after every answer of yours the second model posts "🔍 코덱스(모델) 토론 r/N" with rebuttals '
-    'or its own proposal, and you get a debate turn "(토론 r/N …)" to answer it: fix and commit what is right, rebut '
-    'what is wrong with evidence, keep it short; an ordinary message has one round, then the owner decides. When '
-    'the owner asked for a debate ("!debate"/"!토론" message) the second model also answered the question '
+    # User 2026-12-15 "그렇게 해" (token saving): ordinary messages get the plain watch, debate turns only for !토론.
+    'Review and debate: after an ordinary answer the second model reviews it once and its objections reach you at the '
+    'start of the owner\'s next message (as described just above). A debate turn "(토론 r/N …)" opens only when the '
+    'owner asked for a debate ("!debate"/"!토론" message): then the second model also answered the question '
     'independently ("💭 코덱스 … 독립 답"; you do not see it while answering, your debate turn quotes it so you take '
-    'or rebut it too) and there are DEBATE_ROUNDS rounds (default 2: your rebuttal, its re-rebuttal, your answer). '
+    'or rebut it too) and there are DEBATE_ROUNDS rounds (default 2: your rebuttal, its re-rebuttal, your answer); '
+    'in each debate turn fix and commit what is right, rebut what is wrong with evidence, keep it short. '
     'The owner reads both sides and decides. '
     # User 2026-11-13 "앞으로 codex 이상 없으면 추천대로 진행해. 내가 수치 조절할게 있을 때만.": the ⏩ line below.
     'Standing order (owner 2026-11-13): when your answer ends with a recommendation you can carry out yourself (a lab '
     'queue file, a bot-turn analysis or fix), put it on the last line as "⏩ 코덱스 이상 없으면 진행: <what, with its '
     'cost>". If the second model\'s round is clean the bot opens a turn "(코덱스 검수: 이상 없음 …)" and you carry it '
-    'out; if it objects you get the debate turn: fix what is right and carry nothing out there — when you rebut '
-    'nothing, write the corrected recommendation as a ⏩ line again and the second model checks it once more (one '
-    'extra round; if it still objects, the owner decides). Do not write the ⏩ line, and ask the owner instead, when '
+    'out; if it objects, nothing is carried out: its objections reach you with the owner\'s next message and the owner '
+    'decides (in a !토론 debate turn: fix what is right, and when you rebut nothing write the corrected '
+    'recommendation as a ⏩ line again for one more check). Do not write the ⏩ line, and ask the owner instead, when '
     'the next '
     'step needs a number only the owner sets (threshold, weight, budget, seed count), when you rebut a finding '
     '("불일치 — "), or for deployment, configuration changes, owner commands and items the owner put on hold. A result '
@@ -239,12 +240,21 @@ def debate_rounds():
         return 2
 
 
+def review_rounds():
+    """Rounds an ordinary message or automatic turn gets (0 = plain watch: Codex's findings arrive at the start of
+    the owner's next message, no debate turn; owner 2026-12-15 token saving)."""
+    try:
+        return max(0, int(os.environ.get('REVIEW_ROUNDS') or 0))
+    except ValueError:
+        return 0
+
+
 def rounds_for(text):
-    """Rounds of Codex review → Claude answer an owner message gets: a `!debate` request DEBATE_ROUNDS, else one
-    (Codex's review of Claude's answer and Claude's response; the owner then decides)."""
+    """Rounds of Codex review → Claude answer an owner message gets: a `!debate` request DEBATE_ROUNDS, else
+    REVIEW_ROUNDS (default 0: the plain watch, no debate turn)."""
     if debate_request(text or '') is not None and debate_rounds():
         return debate_rounds()
-    return 1
+    return review_rounds()
 
 
 def own_answer_from(rows):
