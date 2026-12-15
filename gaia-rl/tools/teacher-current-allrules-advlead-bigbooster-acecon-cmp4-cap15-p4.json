@@ -1,0 +1,19 @@
+{
+ "description": "teacher_patches:teacher_current (E606) + switches place_rules (E635), own3 (E629), all 18 faction rules switches (E652-E679) and advanced_lead (E682: faction advanced tile order, B grade and above only), 4 comparisons. 15 s cap, comparisons in 4 processes. For 183 (3-federation observation, 6R). + bigbooster_value (E715: big-building booster only with a planned big building, else below the mine 1-VP booster, 4 power as tie-break) + needs_per_booster (E710: the planned big building is read from the opening that booster itself allows; Codex debate 12-14) -- cap15-p4 variant for lab 192d: 15 s cap, comparisons in 4 processes (owner 12-15 target: decisions in the 10 s range). + academy_economy (E772, owner 2026-12-16: academy seats Economy to 2 first in rounds 1-3)",
+ "source": "gaia-rl/baseline-teacher-20260917",
+ "factory": "teacher_patches:teacher_current",
+ "kwargs": {
+  "bgg_openings": true,
+  "shared_factions": true,
+  "switches": ["place_rules", "own3", "bescods_rules", "hadschhallas_rules", "gleens_rules", "nevlas_rules",
+               "baltaks_rules", "ambas_rules", "itars_rules", "xenos_rules", "lantids_rules", "taklons_rules",
+               "terrans_rules", "geodens_rules", "ivits_rules", "firaks_rules", "darkanians_rules", "moweyds_rules",
+               "spacegiants_rules", "tinkeroids_rules", "advanced_lead", "bigbooster_value", "needs_per_booster",
+               "academy_economy"]
+ },
+ "comparisons": 4,
+ "horizon_incomes": 1,
+ "frozen": true,
+ "max_seconds": 15,
+ "parallel": 4
+}

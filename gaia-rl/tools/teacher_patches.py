@@ -10985,6 +10985,8 @@ SWITCHES = {
                       'what': 'advanced tile preference order (LEAD_ADVANCED / AVOID_ADVANCED) of every faction rules table, B grade and above only (LF02 grades; C tiles 1, 5, 6, 9, 12, 15, 16 and 14 without Eclipse never lifted, avoided or picked), immediate-VP tiles 2, 10, 13 lead only from round 5, column conditions of Ambas and Tinkeroids; the Bescods, Nevlas, Gleens and HadschHallas tile hooks step aside (advanced_lead.py)'},
     'solo_view': {'flag': 'solo_view', 'status': 'trial', 'entry': 'E689', 'hits': False,
                   'what': 'owner 2026-12-13: the faction rules tables and advanced_lead read no other seat (Gaia rivals, neighbours, opponent levels or passes count as absent); opponent interaction is left to PPO'},
+    'academy_economy': {'flag': 'academy_economy', 'status': 'trial', 'entry': 'E772', 'hits': False,
+                        'what': 'owner 2026-12-16: rounds 1-3, a seat with an academy below Economy 2 (BalTaks excepted) puts the Economy advance first among research moves and the Economy tile variant first (install_academy_economy; sources B17-03, B14-03, B15-03, IT01, B12-02)'},
 }
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 
@@ -11081,6 +11083,8 @@ def teacher_current(seed, switches=(), **kwargs):
     if 'advanced_lead' in switches:
         import advanced_lead
         advanced_lead.install()
+    if 'academy_economy' in switches:
+        install_academy_economy()
     # owner 2026-12-13 (E688): always on, not a switch
     import owner_bans
     owner_bans.install()
