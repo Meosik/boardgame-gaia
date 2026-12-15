@@ -271,9 +271,9 @@ class FedAdjacentOkTests(unittest.TestCase):
     def test_round_6_ok(self):
         self.assertTrue(owner_bans.fed_adjacent_ok(self.state(6), 0, self.build('4,4')))
 
-    def test_formed_gaia_planet_ok(self):
+    def test_formed_gaia_planet_no_exception(self):
         self.formed = ['4,4']
-        self.assertTrue(owner_bans.fed_adjacent_ok(self.state(), 0, self.build('4,4')))
+        self.assertFalse(owner_bans.fed_adjacent_ok(self.state(), 0, self.build('4,4')))
 
     def test_ivits_ok(self):
         self.assertTrue(owner_bans.fed_adjacent_ok(self.state(faction='Ivits'), 0, self.build('4,4')))
@@ -437,6 +437,47 @@ class ArtifactRefillTests(unittest.TestCase):
 
     def test_round_6_free(self):
         self.assertEqual(self.run_(art_snap([art(3), PASS], (5, 2, 1), round_=6)), [True, True])
+
+
+class ApproachTests(unittest.TestCase):
+    """Owner 2026-12-16 (E773 · E775): get closer to the opponents when no building is near one."""
+    def setUp(self):
+        import teacher_patches
+        from four_factions.preparation import Goal
+        self.Goal = Goal
+        self.tp = teacher_patches
+        self.saved = (teacher_patches.fed_plan_goals, teacher_patches._formed_gaia_hexes)
+        self.plan = []
+        teacher_patches.fed_plan_goals = lambda snapshot, menu=(): self.plan
+        teacher_patches._formed_gaia_hexes = lambda state, actor: []
+
+    def tearDown(self):
+        self.tp.fed_plan_goals, self.tp._formed_gaia_hexes = self.saved
+
+    def run_(self, coords, own='0,0', rnd=2):
+        actions = [{'type': 'Build', 'coord': c} for c in coords] + [PASS]
+        s = snap(actions, {})
+        s['state']['round'] = rnd
+        s['state']['players'][0]['structures'] = [{'hex': own}]
+        s['state']['players'][1]['structures'] = [{'hex': '10,0'}]
+        scores = [(1.0 - 0.1*i, 'x') for i in range(len(actions))]
+        return live(owner_bans.approach_scores(None, s, scores))
+
+    def test_far_candidate_banned_when_one_within_two(self):
+        self.assertEqual(self.run_(['8,0', '5,0']), [True, False, True])
+
+    def test_keep_closest_when_none_within_two(self):
+        self.assertEqual(self.run_(['7,0', '5,0']), [True, False, True])
+
+    def test_already_near_nothing_banned(self):
+        self.assertEqual(self.run_(['8,0', '5,0'], own='9,0'), [True, True, True])
+
+    def test_round_5_nothing_banned(self):
+        self.assertEqual(self.run_(['8,0', '5,0'], rnd=5), [True, True, True])
+
+    def test_fed_plan_coordinate_exempt(self):
+        self.plan = [self.Goal('federation-plan-x', 'ordered', steps=(self.Goal('colony@5,0', 'colony', '5,0'),))]
+        self.assertEqual(self.run_(['7,0', '5,0', '3,0']), [True, True, False, True])
 
 
 class FedByR3Tests(unittest.TestCase):

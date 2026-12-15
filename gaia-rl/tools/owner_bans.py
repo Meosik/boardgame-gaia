@@ -43,7 +43,8 @@
 8. proto_tf: with Terraforming research level 0, no mine on a ProtoPlanet (Build, RoundBoosterTerraformBuild, TwilightRangeBuild, PowerAction with a coord, any other '*Build' type except FormFederation). Owner 2026-12-16 「테라포밍 안올렸으면 원시행성 건들이지도 마. 3테라포밍 연방 먹은건 예외」 (E750): the federation's free 3-step mine is inside FormFederation and stays legal. Owner 2026-12-16 「기술 타일이 주는 무료 광산은 2테라포밍 광산인데, 일단 막아둬」 (E751): every other bonus_build_coord free mine (tech tile, Twilight token, follow-ups) on a ProtoPlanet is blocked too; only the Eclipse 3-step federation token (kind 14) stays exempt.
 9. pa_first: in an action-phase decision with a live PowerAction candidate, no FreeAction that converts 3+ power into another resource (power -> QIC 4, ore 3, knowledge 4, ore+credit 4, credit x count). Owner 2026-12-16 「파워행동 안하고 자유변환하는건 별론거」 (E755); lab 192e Ambas R1 step 45: bowl III 6, the 7-credit power action was legal, the teacher took PowerToQic instead. BurnPower and non-power conversions are never blocked by this item.
 10. ship_qic: a ship-entry candidate (ExploreSpaceship, RoundBoosterRangeExploreSpaceship, TwilightRangeExploreSpaceship) that spends more than 1 QIC is banned, all factions, all rounds. Owner 2026-12-16 「정보큐브 3개 리벨리온 진입이 말이 안되네. 정보큐브 최대 1개만 쓰도록 해」 (E766); lab 193 geo-quartet-1080336 R1 step 29: Xenos entered the Rebellion ship paying 3 QIC (3 -> 0).
-11. fed_adjacent: in rounds 1-5, no mine (Build-type candidates and every bonus_build_coord free mine) on a hex at distance 1 from the acting player's own federated hexes, all factions except Ivits; the seat's own formed Gaia planet is never blocked. Owner 2026-12-16 「이미 연방 지어진 곳 바로 옆에 주황색 행성 테라포밍했던데」 (E774); lab 193 Terrans terraformed and mined a planet right next to their own federation. Engine reason (gaia-engine/src/rules/engine.rs federation_touches_an_existing_federation): a new federation may not have a building or satellite adjacent to an own federated hex, so such a mine can never join a later federation.
+11. fed_adjacent: in rounds 1-5, no mine (Build-type candidates and every bonus_build_coord free mine) on a hex at distance 1 from the acting player's own federated hexes, all factions except Ivits; no exception for the own formed Gaia planet (owner E775: it should have joined the federation earlier). Owner 2026-12-16 「이미 연방 지어진 곳 바로 옆에 주황색 행성 테라포밍했던데」 (E774); lab 193 Terrans terraformed and mined a planet right next to their own federation. Engine reason (gaia-engine/src/rules/engine.rs federation_touches_an_existing_federation): a new federation may not have a building or satellite adjacent to an own federated hex, so such a mine can never join a later federation.
+12. approach: in rounds 1-4, all factions, when none of the acting seat's structures is within 2 hexes of an opponent structure (and an opponent structure exists), mine candidates (Build-type and proto-TF coords, not FormFederation) are narrowed toward the opponents: if the best candidate gets within 2, every mine farther than 2 is banned, otherwise every mine farther than the best distance is banned. Mines on a current federation-plan coordinate and on the own formed Gaia planet are exempt and do not count for the best distance; non-mine candidates are never touched. Owner 2026-12-16 「배치가 이상한 경우 어디에도 상대방과 근접하지 않은 경우가 있지. 그럴 때 최대한 상대방에게 가까워지려는 시도를 했으면」 (E773 · E775).
 
 All are hard bans through teacher_patches._block_out, which never empties the menu."""
 import json
@@ -547,10 +548,7 @@ def fed_adjacent_ok(state, actor, action):
     coords.extend(str(c) for c in _bonus_coords(action))
     tp = _tp()
     near = [c for c in coords if any(tp._hex_distance(c, f) == 1 for f in federated)]
-    if not near:
-        return True
-    formed = {str(c) for c in tp._formed_gaia_hexes(state, actor)}
-    return all(c in formed for c in near)
+    return not near
 
 
 def fed_adjacent_scores(env, snapshot, scores):
@@ -569,7 +567,62 @@ def fed_adjacent_scores(env, snapshot, scores):
     return result
 
 
-PA_FIRST_REASON ='owner 2026-12-16: a power action before a 3+ power free conversion (pa_first)'
+APPROACH_LAST_ROUND = 4
+APPROACH_NEAR = 2
+APPROACH_REASON = 'owner 2026-12-16: get closer to the opponents when no building is near one (approach)'
+
+
+def _approach_banned(tp, state, actor, snapshot):
+    """Indices of mine candidates to ban under item 12 (empty when it does not apply)."""
+    if (state.get('round') or 0) > APPROACH_LAST_ROUND:
+        return set()
+    opp = []
+    own = []
+    for p, pl in enumerate(state['players']):
+        coords = [str(s['hex']) for s in (pl.get('structures') or ()) if s.get('hex') is not None]
+        (own if p == actor else opp).extend(coords)
+    if not opp:
+        return set()
+
+    def near(c):
+        return min(tp._hex_distance(str(c), o) for o in opp)
+
+    if any(near(h) <= APPROACH_NEAR for h in own):
+        return set()
+    exempt = set(_fed_plan_moves(tp, snapshot)) | {str(c) for c in tp._formed_gaia_hexes(state, actor)}
+    cands = {}
+    for i, c in enumerate(snapshot['candidates']):
+        a = c['action']
+        kind = a.get('type') or ''
+        if kind == 'FormFederation' or not (kind in PROTO_TF_TYPES or kind.endswith('Build')):
+            continue
+        if a.get('coord') is None or str(a['coord']) in exempt:
+            continue
+        cands[i] = near(a['coord'])
+    if not cands:
+        return set()
+    best = min(cands.values())
+    limit = APPROACH_NEAR if best <= APPROACH_NEAR else best
+    return {i for i, d in cands.items() if d > limit}
+
+
+def approach_scores(env, snapshot, scores):
+    found = _acting(snapshot)
+    if not found:
+        return scores
+    state, actor = found
+    tp = _tp()
+    out = _approach_banned(tp, state, actor, snapshot)
+    if not out:
+        return scores
+    result = tp._block_out(scores, out, APPROACH_REASON)
+    if result is not scores:
+        tp.switch_hit('approach', snapshot)
+        _remember(tp, snapshot, result, out)
+    return result
+
+
+PA_FIRST_REASON = 'owner 2026-12-16: a power action before a 3+ power free conversion (pa_first)'
 PA_FIRST_MIN_POWER = 3
 # FreeActionKind strings (gaia-engine/src/rules/actions.rs as_str) -> power paid per unit (engine.rs free_action_cost)
 PA_FIRST_RATES = {'PowerToQic': 4, 'PowerToOre': 3, 'PowerToKnowledge': 4, 'PowerToCredit': 1, 'PowerToOreAndCredit': 4}
@@ -727,6 +780,8 @@ def install():
     tp._wrap_rank('_proto_tf', proto_tf_scores)
     tp._guide['fed_adjacent'] = True
     tp._wrap_rank('_fed_adjacent', fed_adjacent_scores)
+    tp._guide['approach'] = True
+    tp._wrap_rank('_approach', approach_scores)
     tp._guide['pa_first'] = True
     tp._wrap_rank('_pa_first', pa_first_scores)
     tp._guide['ship_qic'] = True
