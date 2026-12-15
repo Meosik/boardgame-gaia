@@ -3714,7 +3714,22 @@ def track_first_scores(env, snapshot, scores):
                 on_target = [i for i in on_target if i not in pruned]
         if on_target:
             out |= {i for i in group if _tile_track(state, act[i].get('tech_tile_choice')) not in wanted}
-    faction = state['players'][actor]['faction']
+    player = state['players'][actor]
+    faction = player['faction']
+    # R5-2 PG20-S24, user 2026-12-16 E754: the 4-credit tile at the first lab/academy beats track_first
+    for i in list(out):
+        choice = act[i].get('tech_tile_choice')
+        if not isinstance(choice, dict) or choice.get('kind') != 'Standard':
+            continue
+        tile = choice.get('tile')
+        if _guide.get('ambas_rules') and faction == 'Ambas':
+            import ambas_rules
+            if ambas_rules.first_building_credit_tile(player, act[i], tile):
+                out.discard(i)
+        elif _guide.get('lantids_rules') and faction == 'Lantids':
+            import lantids_rules
+            if lantids_rules.first_credit_tile(player, tile):
+                out.discard(i)
     return _block_out(scores, out, f'{faction} round target {"/".join(sorted(wanted))} first (track_first)')
 
 

@@ -139,6 +139,20 @@ class AmbasRulesTest(unittest.TestCase):
         with mock.patch.object(ar, 'first_building_credit_tile', return_value=False):
             self.assertEqual(tp._prune_tile(state, me, three), 1)                  # the old tier without the hook
 
+    def test_track_first_spares_credit_tile(self):
+        # R5-2 PG20-S24, E754: tile 3 at the first lab is not blocked by track_first; off-target tile 6 is
+        actions = [upgrade('ResearchLab', 5), upgrade('ResearchLab', 3), upgrade('ResearchLab', 6)]
+        snapshot = snap(actions, me=player(structures=('Mine', 'TradingStation')), rnd=1)
+        tracks = {5: 'Navigation', 3: 'Economy', 6: 'Science'}
+        scores = [(1.0, '5'), (2.0, '3'), (3.0, '6')]
+        with mock.patch.object(tp, 'track_step_targets', return_value=['Navigation']), \
+                mock.patch.object(tp, '_tile_track', side_effect=lambda state, choice: tracks[choice['tile']]):
+            out = tp.track_first_scores(None, snapshot, scores)
+            self.assertEqual([blocked(s) for s in out], [False, False, True])
+            with mock.patch.object(ar, 'first_building_credit_tile', return_value=False):
+                out = tp.track_first_scores(None, snapshot, scores)
+                self.assertEqual([blocked(s) for s in out], [False, True, True])
+
     def test_second_lab_credit_tile_keeps_prune_tier(self):
         snapshot, me = self.prune_state(('Mine', 'ResearchLab', 'TradingStation'))
         state, (six, three) = snapshot['state'], [c['action'] for c in snapshot['candidates']]
