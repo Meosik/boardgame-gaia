@@ -210,6 +210,21 @@ fn spend(budget: &mut usize, count: usize) -> Result<(), AiActionError> {
     Ok(())
 }
 
+/// Owner satellite cap for AI federation candidates (E733, lab 191): `GAIA_FEDERATION_SATELLITE_CAP="4,5"`
+/// = at most 4 satellites while the player has no federation yet, 5 after. Unset or unreadable = no cap.
+/// Lab 190c step 207: 13,000 Ambas candidates all used 5–11 satellites and were blocked only after ranking;
+/// the cap bounds the route search itself, so those building sets are never routed. Like the one-route
+/// flag it changes the candidate list, so a game replays only with the setting it was recorded with.
+fn satellite_cap(first: bool) -> usize {
+    let Ok(text) = std::env::var("GAIA_FEDERATION_SATELLITE_CAP") else { return usize::MAX };
+    let caps: Vec<usize> = text.split(',').filter_map(|part| part.trim().parse().ok()).collect();
+    match (caps.first(), caps.get(1)) {
+        (Some(&a), Some(&b)) => if first { a } else { b },
+        (Some(&a), None) => a,
+        _ => usize::MAX,
+    }
+}
+
 pub(super) fn federation_candidates(state: &GameState, player_id: PlayerId) -> Result<Vec<GameAction>, AiActionError> {
     // Off by default: decision logs hold candidate indices, so a game recorded without the flag
     // replays only without it (and one recorded with it only with it).
@@ -265,7 +280,7 @@ fn federation_candidates_with(state: &GameState, player_id: PlayerId, one_route:
     let available = if player.faction == Some(FactionId::Ivits) { usize::from(player.resources.qic) }
         else { usize::from(player.resources.power.bowl1) + usize::from(player.resources.power.bowl2) + usize::from(player.resources.power.bowl3) };
     let supply_left = 25usize.saturating_sub(state.board.hexes.values().filter(|h| h.satellites.contains(&player_id)).count());
-    let max_satellites = available.min(supply_left);
+    let max_satellites = available.min(supply_left).min(satellite_cap(player.federated_hexes.is_empty()));
     let mut pair_distances = HashMap::default();
     for &source in index.values().filter(|&&v| graph.weight[v] == 0) {
         let mut distances = vec![INF; graph.coords.len()];
