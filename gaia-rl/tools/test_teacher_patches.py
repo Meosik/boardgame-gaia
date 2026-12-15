@@ -5912,6 +5912,18 @@ class FedTokensTests(unittest.TestCase):
             self.assertIs(tp._guide['fed_tokens'], True)
 
 
+class NevlasPiKnowledgeTest(unittest.TestCase):
+    def test_nevlas_pi_knowledge_ok(self):
+        import owner_bans
+        ok = owner_bans.nevlas_pi_knowledge_ok
+        self.assertTrue(ok('Nevlas', True, 2, 2))
+        self.assertFalse(ok('Nevlas', True, 2, 3))
+        self.assertFalse(ok('Nevlas', True, 1, 2))
+        self.assertFalse(ok('Nevlas', True, 4, 1))
+        self.assertTrue(ok('Nevlas', False, 0, 4))
+        self.assertTrue(ok('Ambas', True, 0, 4))
+
+
 class ShipQicTest(unittest.TestCase):
     def test_ship_qic_ok(self):
         import owner_bans
