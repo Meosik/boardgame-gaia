@@ -1,0 +1,7 @@
+{
+  "kind": "command",
+  "note": "사용자 12-15 「진행해」(E732–E735): 190b와 같은 스펙 · 같은 시드 quartet-c-75715, 단 코드 9694061 이후 — 첫 연방 위성 상한 모든 라운드 4(2b17946, 전엔 3), 유물 전 남길 토큰 6(9694061, 전엔 5). 1판 6R, 관찰 · 판정 없음. 읽을 것(사전 등록): ① 건강 — 완주, 오류 · 타임아웃 0, 폴백(190b 6, 엠바스 5) · 최대 결정 초(190b 141.0), root_rank 60초 넘는 결정 수(lab/scratch_190b_fb.py 방식) ② 주 — 엠바스 연방 수 · 첫 연방 라운드(190b 0), 테란 첫 연방 라운드(190b R5), 첫 연방 위성 수 분포 ③ 작동 — fed_sat5 · artifact_refill switch_hits, 엠바스 유물 수 ④ 부작용 — 연방 합(190b 6), 첫 연방 R3 이하(190b 2/4), 하드쉬 할라 의회 라운드(190b R5) ⑤ 1–3R 충전(charge_rounds.py --games, 190b 257 · 94 · 98 · 139) 참고, 190b와 갈리는 첫 결정. 한 판이라 일반화하지 않음. 예상 ≈75분, 제한 2시간.",
+  "run": ["bash", "-c", "set -e; /home/sohegi/.cargo/bin/cargo build --release --features python --config \"env.PYO3_PYTHON='$0'\"; \"$0\" tools/engine_copy.py runs/lab-190c-fedsat4-artkeep6-seed2-one-game-engine; export GAIA_ENGINE_FIXES_2=1 GAIA_ENGINE_COPY=\"$PWD/runs/lab-190c-fedsat4-artkeep6-seed2-one-game-engine\" PYTHONPATH=\"$PWD/runs/lab-190c-fedsat4-artkeep6-seed2-one-game-engine:baseline-teacher-20260917:tools\"; \"$0\" tools/teacher_ab.py run --teacher-a \"$1\" --teacher-b \"$1\" --games 1 --single --seeds quartet-c-75715 --comparisons 4 --jobs \"$2\" --fast-copy --output runs/lab-190c-fedsat4-artkeep6-seed2-one-game; exec \"$0\" tools/federation_token_counts.py runs/lab-190c-fedsat4-artkeep6-seed2-one-game --list", "{python}", "tools/teacher-current-allrules-advlead-bigbooster-cmp4-cap60-p2.json", "{jobs}"],
+  "metrics": "runs/lab-190c-fedsat4-artkeep6-seed2-one-game/results.json",
+  "timeout_hours": 2
+}
