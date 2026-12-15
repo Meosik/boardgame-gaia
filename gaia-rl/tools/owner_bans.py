@@ -537,3 +537,5 @@ def install():
     tp._wrap_rank('_fed_sat5', fed_sat5_scores)
     tp._wrap_rank('_ts_cheap', ts_cheap_scores)
     tp._wrap_rank('_nav_first', nav_first_scores)
+    import prefilter
+    prefilter.install()
