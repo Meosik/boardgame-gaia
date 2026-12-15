@@ -191,6 +191,33 @@ class FedSatOkTests(unittest.TestCase):
         self.assertTrue(owner_bans.fed_sat_ok(s['state'], 0, PASS))
 
 
+class ProtoTfOkTests(unittest.TestCase):
+    def state(self, terraforming, planet_type='ProtoPlanet'):
+        return {'board': {'hexes': {'3,4': {'planet': {'planet_type': planet_type}}}},
+                'players': [{'research_tracks': {'terraforming': terraforming}}]}
+
+    def test_build_on_proto_level_0_banned(self):
+        self.assertFalse(owner_bans.proto_tf_ok(self.state(0), 0, {'type': 'Build', 'coord': '3,4'}))
+
+    def test_build_on_proto_level_1_ok(self):
+        self.assertTrue(owner_bans.proto_tf_ok(self.state(1), 0, {'type': 'Build', 'coord': '3,4'}))
+
+    def test_form_federation_ok(self):
+        self.assertTrue(owner_bans.proto_tf_ok(self.state(0), 0, {'type': 'FormFederation', 'coord': '3,4'}))
+
+    def test_build_on_other_planet_ok(self):
+        self.assertTrue(owner_bans.proto_tf_ok(self.state(0, 'Terra'), 0, {'type': 'Build', 'coord': '3,4'}))
+
+    def test_power_action_with_coord_banned(self):
+        self.assertFalse(owner_bans.proto_tf_ok(self.state(0), 0, {'type': 'PowerAction', 'coord': '3,4'}))
+
+    def test_upgrade_on_proto_ok(self):
+        self.assertTrue(owner_bans.proto_tf_ok(self.state(0), 0, {'type': 'Upgrade', 'coord': '3,4'}))
+
+    def test_missing_hex_ok(self):
+        self.assertTrue(owner_bans.proto_tf_ok(self.state(0), 0, {'type': 'Build', 'coord': '9,9'}))
+
+
 class _Branch:
     def __init__(self, snapshot, children=None):
         self.snapshot, self.children = snapshot, children or {}

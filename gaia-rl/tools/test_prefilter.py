@@ -33,7 +33,7 @@ def snap(actions, formed=1):
 class Base(unittest.TestCase):
     def setUp(self):
         self.guide = dict(teacher_patches._guide)
-        for flag in ('prune', 'fed_sat5', 'artifact_refill', 'burn_floor'):
+        for flag in ('prune', 'fed_sat5', 'artifact_refill', 'burn_floor', 'proto_tf'):
             teacher_patches._guide[flag] = False
         self.hits = list(teacher_patches.SWITCH_HITS)
 
@@ -60,6 +60,15 @@ class DropTests(Base):
         self.assertEqual(d, {0: 'owner 2026-12-13/12-15: federation satellites at most 4 (first) / 5'})
         names = {n for n, _ in teacher_patches.SWITCH_HITS[len(self.hits):]}
         self.assertEqual(names, {'fed_sat5', 'prefilter'})
+
+    def test_proto_tf_drops_proto_build_at_level_0(self):
+        teacher_patches._guide['proto_tf'] = True
+        build = {'type': 'Build', 'coord': '3,4'}
+        s = snap([build, PASS])
+        s['state']['board']['hexes']['3,4'] = {'planet': {'planet_type': 'ProtoPlanet'}}
+        s['state']['players'][0]['research_tracks']['terraforming'] = 0
+        self.assertEqual(prefilter.drops(s), {0: prefilter.REASON_PROTO_TF})
+        self.assertEqual(prefilter.REASON_PROTO_TF, owner_bans.PROTO_TF_REASON)
 
     def test_flag_off_no_fed_sat_drop(self):
         self.assertEqual(prefilter.drops(snap([fed(6, hexes=('9,9',)), PASS])), {})

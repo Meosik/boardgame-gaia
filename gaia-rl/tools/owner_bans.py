@@ -38,6 +38,7 @@
    non-federated hex that still leaves 4 ore and 6 credits is forced (everything but free actions banned). Owner
    2026-12-14 (E728) 「이미 연방 올렸으면 … 다른 연방할곳은 교역소를 못올리는 상황이었을리가」; lab 189 R4: the only
    trading station was federated, the institute there was pruned by fed_up_cap, an outside mine -> trading station was open.
+8. proto_tf: with Terraforming research level 0, no mine on a ProtoPlanet (Build, RoundBoosterTerraformBuild, TwilightRangeBuild, PowerAction with a coord, any other '*Build' type except FormFederation). Owner 2026-12-16 「테라포밍 안올렸으면 원시행성 건들이지도 마. 3테라포밍 연방 먹은건 예외」 (E750): the federation's free 3-step mine is inside FormFederation and stays legal.
 
 All are hard bans through teacher_patches._block_out, which never empties the menu."""
 import json
@@ -442,6 +443,42 @@ def burn_floor_scores(env, snapshot, scores):
     return result
 
 
+PROTO_TF_REASON = 'owner 2026-12-16: no ProtoPlanet mine with Terraforming level 0'
+PROTO_TF_TYPES = ('Build', 'RoundBoosterTerraformBuild', 'TwilightRangeBuild', 'PowerAction')
+
+
+def proto_tf_ok(state, actor, action):
+    """False for a mine on a ProtoPlanet while the player's Terraforming track is level 0 (item 8)."""
+    kind = action.get('type') or ''
+    if kind == 'FormFederation' or not (kind in PROTO_TF_TYPES or kind.endswith('Build')):
+        return True
+    coord = action.get('coord')
+    if coord is None:
+        return True
+    hexes = ((state.get('board') or {}).get('hexes') or {})
+    planet = (hexes.get(str(coord)) or {}).get('planet') or {}
+    if planet.get('planet_type') != 'ProtoPlanet':
+        return True
+    tracks = (state['players'][actor].get('research_tracks') or {})
+    return (tracks.get('terraforming') or 0) != 0
+
+
+def proto_tf_scores(env, snapshot, scores):
+    found = _acting(snapshot)
+    if not found:
+        return scores
+    state, actor = found
+    tp = _tp()
+    out = {i for i, c in enumerate(snapshot['candidates']) if not proto_tf_ok(state, actor, c['action'])}
+    if not out:
+        return scores
+    result = tp._block_out(scores, out, PROTO_TF_REASON)
+    if result is not scores:
+        tp.switch_hit('proto_tf', snapshot)
+        _remember(tp, snapshot, result, out)
+    return result
+
+
 HH_PI_ROUND = 4
 HH_PI_ORE = 4                        # standard institute cost
 HH_PI_CREDITS = 6
@@ -523,6 +560,8 @@ def hh_pi_r4_scores(env, snapshot, scores):
 def install():
     tp = _tp()
     tp._guide['burn_floor'] = True
+    tp._guide['proto_tf'] = True
+    tp._wrap_rank('_proto_tf', proto_tf_scores)
     tp._guide['hh_pi_r4'] = True
     tp._wrap_rank('_burn_floor', burn_floor_scores)
     tp._wrap_rank('_hh_pi_r4', hh_pi_r4_scores)

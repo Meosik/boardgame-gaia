@@ -1,7 +1,7 @@
 """prefilter: drop banned, pruned and dominated candidates BEFORE the per-candidate scoring (owner 2026-12-15, E738).
 
-Every teacher decision, every faction: the candidates the pruning tables (E362), fed_sat5, artifact_refill and
-burn_floor would block, and federations that are dominated (same buildings, token and bonuses with more satellites),
+Every teacher decision, every faction: the candidates the pruning tables (E362), fed_sat5, artifact_refill,
+burn_floor and proto_tf would block, and federations that are dominated (same buildings, token and bonuses with more satellites),
 are blocked inside the policy class's own rank, so (1) NativeFactionTeacher never forks them (it reuses its
 commitments path: a candidate outside `required` is blocked without a fork), and (2) the unwrapped root ranking
 (`Policies.rank.__wrapped__`, tools/parallel_search._prefetch) never shows them either. The baseline is frozen
@@ -14,6 +14,7 @@ REASON_PRUNE = 'prune: pruning tables (E362)'
 REASON_FED_SAT = 'owner 2026-12-13/12-15: federation satellites at most 4 (first) / 5'
 REASON_ARTIFACT = 'owner 2026-12-15: no artifact without 6 tokens left or refilled before the first federation'
 REASON_BURN = 'owner 2026-12-14: burn only down to the adequate tokens (5, Nevlas 6, Taklons 4)'
+REASON_PROTO_TF = 'owner 2026-12-16: no ProtoPlanet mine with Terraforming level 0'
 
 
 def _tp():
@@ -65,7 +66,8 @@ def drops(snapshot):
         add('prune', tp.prune_indices(snapshot), REASON_PRUNE)
     for flag, ok, reason in (('fed_sat5', ob.fed_sat_ok, REASON_FED_SAT),
                              ('artifact_refill', ob.artifact_refill_ok, REASON_ARTIFACT),
-                             ('burn_floor', ob.burn_floor_ok, REASON_BURN)):
+                             ('burn_floor', ob.burn_floor_ok, REASON_BURN),
+                             ('proto_tf', ob.proto_tf_ok, REASON_PROTO_TF)):
         if guide.get(flag):
             add(flag, {i for i, c in enumerate(candidates) if not ok(state, actor, c['action'])}, reason)
     add('prefilter', _dominated(candidates), DOMINANCE_REASON)
