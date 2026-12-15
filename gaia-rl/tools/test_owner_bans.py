@@ -217,6 +217,33 @@ class ProtoTfOkTests(unittest.TestCase):
     def test_missing_hex_ok(self):
         self.assertTrue(owner_bans.proto_tf_ok(self.state(0), 0, {'type': 'Build', 'coord': '9,9'}))
 
+    def upgrade(self):
+        return {'type': 'Upgrade', 'coord': '1,1',
+                'tech_tile_choice': {'kind': 'Standard', 'tile': 3, 'advance_track': None, 'bonus_build_coord': '3,4'}}
+
+    def test_tech_tile_free_mine_on_proto_level_0_banned(self):
+        self.assertFalse(owner_bans.proto_tf_ok(self.state(0), 0, self.upgrade()))
+
+    def test_tech_tile_free_mine_on_proto_level_1_ok(self):
+        self.assertTrue(owner_bans.proto_tf_ok(self.state(1), 0, self.upgrade()))
+
+    def form(self, ship):
+        return {'type': 'FormFederation', 'token': {'source': 'Spaceship', 'ship': ship}, 'bonus_build_coord': '3,4'}
+
+    def test_eclipse_token_free_mine_ok(self):
+        self.assertTrue(owner_bans.proto_tf_ok(self.state(0), 0, self.form('Eclipse')))
+
+    def test_twilight_token_free_mine_banned(self):
+        self.assertFalse(owner_bans.proto_tf_ok(self.state(0), 0, self.form('Twilight')))
+
+    def test_form_federation_without_bonus_ok(self):
+        action = {'type': 'FormFederation', 'token': {'source': 'Supply', 'kind': 5}, 'bonus_build_coord': None}
+        self.assertTrue(owner_bans.proto_tf_ok(self.state(0), 0, action))
+
+    def test_replay_token_kind_14_ok(self):
+        action = {'type': 'TwilightReplayFederationToken', 'token_kind': 14, 'bonus_build_coord': '3,4'}
+        self.assertTrue(owner_bans.proto_tf_ok(self.state(0), 0, action))
+
 
 class _Branch:
     def __init__(self, snapshot, children=None):

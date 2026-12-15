@@ -40,7 +40,7 @@
    non-federated hex that still leaves 4 ore and 6 credits is forced (everything but free actions banned). Owner
    2026-12-14 (E728) 「이미 연방 올렸으면 … 다른 연방할곳은 교역소를 못올리는 상황이었을리가」; lab 189 R4: the only
    trading station was federated, the institute there was pruned by fed_up_cap, an outside mine -> trading station was open.
-8. proto_tf: with Terraforming research level 0, no mine on a ProtoPlanet (Build, RoundBoosterTerraformBuild, TwilightRangeBuild, PowerAction with a coord, any other '*Build' type except FormFederation). Owner 2026-12-16 「테라포밍 안올렸으면 원시행성 건들이지도 마. 3테라포밍 연방 먹은건 예외」 (E750): the federation's free 3-step mine is inside FormFederation and stays legal.
+8. proto_tf: with Terraforming research level 0, no mine on a ProtoPlanet (Build, RoundBoosterTerraformBuild, TwilightRangeBuild, PowerAction with a coord, any other '*Build' type except FormFederation). Owner 2026-12-16 「테라포밍 안올렸으면 원시행성 건들이지도 마. 3테라포밍 연방 먹은건 예외」 (E750): the federation's free 3-step mine is inside FormFederation and stays legal. Owner 2026-12-16 「기술 타일이 주는 무료 광산은 2테라포밍 광산인데, 일단 막아둬」 (E751): every other bonus_build_coord free mine (tech tile, Twilight token, follow-ups) on a ProtoPlanet is blocked too; only the Eclipse 3-step federation token (kind 14) stays exempt.
 
 All are hard bans through teacher_patches._block_out, which never empties the menu."""
 import json
@@ -454,17 +454,50 @@ PROTO_TF_REASON = 'owner 2026-12-16: no ProtoPlanet mine with Terraforming level
 PROTO_TF_TYPES = ('Build', 'RoundBoosterTerraformBuild', 'TwilightRangeBuild', 'PowerAction')
 
 
+def _is_proto(state, coord):
+    hexes = ((state.get('board') or {}).get('hexes') or {})
+    planet = (hexes.get(str(coord)) or {}).get('planet') or {}
+    return planet.get('planet_type') == 'ProtoPlanet'
+
+
+def _bonus_coords(action):
+    """Every bonus_build_coord at the top level or one level down inside a dict value."""
+    found = [action.get('bonus_build_coord')]
+    for value in action.values():
+        if isinstance(value, dict):
+            found.append(value.get('bonus_build_coord'))
+    return [c for c in found if c is not None]
+
+
+def _three_step_token(action):
+    """True when the action's top-level bonus mine is the 3-step federation token (kind 14, Eclipse ship)."""
+    kind = action.get('type')
+    if kind == 'FormFederation':
+        token = action.get('token') or {}
+        return token.get('ship') == 'Eclipse' or (token.get('source') == 'Supply' and token.get('kind') == 14)
+    if kind == 'TwilightReplayFederationToken':
+        return action.get('token_kind') == 14
+    if kind == 'ExamineArtifact':
+        return action.get('copy_federation_token_kind') == 14
+    return False
+
+
 def proto_tf_ok(state, actor, action):
     """False for a mine on a ProtoPlanet while the player's Terraforming track is level 0 (item 8)."""
     kind = action.get('type') or ''
-    if kind == 'FormFederation' or not (kind in PROTO_TF_TYPES or kind.endswith('Build')):
-        return True
-    coord = action.get('coord')
-    if coord is None:
-        return True
-    hexes = ((state.get('board') or {}).get('hexes') or {})
-    planet = (hexes.get(str(coord)) or {}).get('planet') or {}
-    if planet.get('planet_type') != 'ProtoPlanet':
+    blocked = False
+    if kind != 'FormFederation' and (kind in PROTO_TF_TYPES or kind.endswith('Build')):
+        coord = action.get('coord')
+        blocked = coord is not None and _is_proto(state, coord)
+    if not blocked:
+        top = action.get('bonus_build_coord')
+        for coord in _bonus_coords(action):
+            if coord == top and top is not None and _three_step_token(action):
+                continue
+            if _is_proto(state, coord):
+                blocked = True
+                break
+    if not blocked:
         return True
     tracks = (state['players'][actor].get('research_tracks') or {})
     return (tracks.get('terraforming') or 0) != 0
