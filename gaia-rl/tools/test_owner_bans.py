@@ -506,7 +506,7 @@ class MineFirstTests(MineFirstFedGatherBase):
     ACTS = [{'type': 'Build', 'coord': '8,0'}, {'type': 'Build', 'coord': '5,0'},
             {'type': 'Upgrade', 'coord': '0,0', 'to': 'TradingStation'}, PASS]
 
-    def run_(self, faction='Taklons', rnd=1, own=None):
+    def run_(self, faction='Taklons', rnd=2, own=None):
         return self.make(owner_bans.mine_first_scores, self.ACTS, faction, self.SETUP if own is None else own, rnd)
 
     def test_upgrade_and_far_mine_banned(self):
@@ -514,6 +514,10 @@ class MineFirstTests(MineFirstFedGatherBase):
 
     def test_nevlas_too(self):
         self.assertEqual(self.run_('Nevlas'), [True, False, False, True])
+
+    def test_round_1_nothing(self):
+        self.assertEqual(self.run_(rnd=1), [True] * 4)
+        self.assertEqual(self.run_('Nevlas', rnd=1), [True] * 4)
 
     def test_round_3_nothing(self):
         self.assertEqual(self.run_(rnd=3), [True] * 4)

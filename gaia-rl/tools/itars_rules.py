@@ -29,7 +29,8 @@ one (D-1 (ㄱ), D-2; before any big building the institute one, as FACTION_TRACK
 A-2 keeps Economy 2 in round 1 (R3-4b/R4-4, B items) and adds Gaia 1 from round 2. A-4: every standard tile is
 taken as still on the board (one copy each player); exempt are the advance track_step_targets leads now (the
 opening's Gaia 1 / Economy 2) and an advance to level 4+ with a green federation token (the level-5 / advanced tile
-race opens at once). A-6 uses = tiles held (standard incl. covered + advanced) minus labs and academies. A-7 counts
+race opens at once); also exempt is Terraforming 1 in round 1 before any academy or institute stands (its 2 ore pays
+the opening building; owner 2026-12-16). A-6 uses = tiles held (standard incl. covered + advanced) minus labs and academies. A-7 counts
 bowls 1-3; round 6 is free (no formation completes after it, FORM_TOKENS).
 
 Engine ids checked in gaia-engine/src (12-13): round tiles (game_state.rs RoundTile::from_id 1295) 2 =
@@ -260,11 +261,16 @@ def research_scores(snapshot, scores, player):
     levels = _levels(player)
     leads = set(tp.track_step_targets(state, snapshot['player']))
     act = [c['action'] for c in snapshot['candidates']]
+    kinds = _kinds(player)
+    opening = (state.get('round') == 1 and 'Academy' not in kinds and 'PlanetaryInstitute' not in kinds
+               and levels.get('terraforming', 0) == 0)
     out = set()
     for i in _live(scores):
         track = act[i].get('track') if act[i].get('type') == 'ResearchAdvance' else None
         if track not in tp.TRACK_ORDER or track in leads:
             continue
+        if track == 'Terraforming' and opening:
+            continue  # owner 2026-12-16: Terraforming 1 (2 ore) pays the round-1 opening building
         index = tp.TRACK_ORDER.index(track)
         tile = slots[index] if index < len(slots) else None
         if tile is None or tile in held:

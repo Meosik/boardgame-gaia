@@ -182,6 +182,17 @@ class ItarsRulesTest(unittest.TestCase):
         race['federation_tokens'] = [1]
         self.assertIs(ir.research_scores(snap(actions, me=race, rnd=3), scores, race), scores)
 
+    def test_research_terraforming_one_in_round_one(self):
+        actions = [{'type': 'ResearchAdvance', 'track': 'Terraforming'}, {'type': 'Pass', 'booster_id': 1}]
+        scores = [(9.0, 't'), (1.0, 'p')]
+        me = player(structures=('Mine',))
+        self.assertIs(ir.research_scores(snap(actions, me=me, rnd=1), scores, me), scores)
+        out = ir.research_scores(snap(actions, me=me, rnd=2), scores, me)
+        self.assertEqual([blocked(s) for s in out], [True, False])
+        built = player(structures=('Mine', ACADEMY))
+        out = ir.research_scores(snap(actions, me=built, rnd=1), scores, built)
+        self.assertEqual([blocked(s) for s in out], [True, False])
+
     # A-6 R6-3 a 5th institute tile after finishing
     def test_fifth_tile(self):
         actions = [{'type': 'ItarsGaiaTechChoice', 'choice': {'kind': 'Standard', 'tile': 2}},

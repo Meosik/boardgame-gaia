@@ -46,7 +46,7 @@
 11. fed_adjacent: in rounds 1-5, no mine (Build-type candidates and every bonus_build_coord free mine) on a hex at distance 1 from the acting player's own federated hexes, all factions except Ivits; no exception for the own formed Gaia planet (owner E775: it should have joined the federation earlier). Owner 2026-12-16 「이미 연방 지어진 곳 바로 옆에 주황색 행성 테라포밍했던데」 (E774); lab 193 Terrans terraformed and mined a planet right next to their own federation. Engine reason (gaia-engine/src/rules/engine.rs federation_touches_an_existing_federation): a new federation may not have a building or satellite adjacent to an own federated hex, so such a mine can never join a later federation.
 12. approach: in rounds 1-4, all factions, when none of the acting seat's structures is within 2 hexes of an opponent structure (and an opponent structure exists), mine candidates (Build-type and proto-TF coords, not FormFederation) are narrowed toward the opponents: if the best candidate gets within 2, every mine farther than 2 is banned, otherwise every mine farther than the best distance is banned. Mines on a current federation-plan coordinate and on the own formed Gaia planet are exempt and do not count for the best distance; non-mine candidates are never touched. Owner 2026-12-16 「배치가 이상한 경우 어디에도 상대방과 근접하지 않은 경우가 있지. 그럴 때 최대한 상대방에게 가까워지려는 시도를 했으면」 (E773 · E775).
 13. nevlas_pi_knowledge: Nevlas FreeAction PowerToGaiaKnowledge is banned when it moves more than 2 tokens before the Planetary Institute (more than 1 after it), or does not complete a research step (allowed only with knowledge < 4 and knowledge + count >= 4), any round. Owner 2026-12-16 「네블라스 의회 이후 파워->지식 최대 2」 (E777), revised 「의회 열기전은 2개 의회 연 후 한개」 (E778).
-14. mine_first: Taklons and Nevlas, rounds 1-2, fewer than 2 new buildings (structures minus 2 setup): live Upgrade candidates are banned and live mines farther from the nearest opponent structure than the best mine are banned (own formed Gaia planet exempt). Owner 2026-12-16.
+14. mine_first: Taklons and Nevlas, round 2 (round 1 keeps the source opening: Nevlas institute, Taklons academy/lab), fewer than 2 new buildings (structures minus 2 setup): live Upgrade candidates are banned and live mines farther from the nearest opponent structure than the best mine are banned (own formed Gaia planet exempt). Owner 2026-12-16.
 15. fed_gather: Ambas and Itars, rounds 1-3, before the first federation: when a live mine lies within 2 of the main building group (highest power chain, link distance 2), live mines not near it are banned (federation-plan and formed Gaia coords exempt). Owner 2026-12-16.
 
 All are hard bans through teacher_patches._block_out, which never empties the menu."""
@@ -626,10 +626,11 @@ def approach_scores(env, snapshot, scores):
 
 
 MINE_FIRST_FACTIONS = frozenset({'Taklons', 'Nevlas'})
+MINE_FIRST_FIRST_ROUND = 2
 MINE_FIRST_LAST_ROUND = 2
 MINE_FIRST_COUNT = 2
 MINE_FIRST_SETUP = 2
-MINE_FIRST_REASON = 'owner 2026-12-16: Taklons and Nevlas build 2 mines near the opponents before upgrading in rounds 1-2 (mine_first)'
+MINE_FIRST_REASON = 'owner 2026-12-16: Taklons and Nevlas build 2 mines near the opponents before upgrading in round 2 (mine_first)'
 
 FED_GATHER_FACTIONS = frozenset({'Ambas', 'Itars'})
 FED_GATHER_LAST_ROUND = 3
@@ -655,7 +656,7 @@ def _live_mines(snapshot, scores):
 
 def _mine_first_banned(tp, state, actor, snapshot, scores):
     player = state['players'][actor]
-    if player.get('faction') not in MINE_FIRST_FACTIONS or not 1 <= (state.get('round') or 0) <= MINE_FIRST_LAST_ROUND:
+    if player.get('faction') not in MINE_FIRST_FACTIONS or not MINE_FIRST_FIRST_ROUND <= (state.get('round') or 0) <= MINE_FIRST_LAST_ROUND:
         return set()
     own = [s for s in (player.get('structures') or ()) if s.get('hex') is not None]
     if len(own) - MINE_FIRST_SETUP >= MINE_FIRST_COUNT:
