@@ -41,6 +41,7 @@
    2026-12-14 (E728) 「이미 연방 올렸으면 … 다른 연방할곳은 교역소를 못올리는 상황이었을리가」; lab 189 R4: the only
    trading station was federated, the institute there was pruned by fed_up_cap, an outside mine -> trading station was open.
 8. proto_tf: with Terraforming research level 0, no mine on a ProtoPlanet (Build, RoundBoosterTerraformBuild, TwilightRangeBuild, PowerAction with a coord, any other '*Build' type except FormFederation). Owner 2026-12-16 「테라포밍 안올렸으면 원시행성 건들이지도 마. 3테라포밍 연방 먹은건 예외」 (E750): the federation's free 3-step mine is inside FormFederation and stays legal. Owner 2026-12-16 「기술 타일이 주는 무료 광산은 2테라포밍 광산인데, 일단 막아둬」 (E751): every other bonus_build_coord free mine (tech tile, Twilight token, follow-ups) on a ProtoPlanet is blocked too; only the Eclipse 3-step federation token (kind 14) stays exempt.
+9. pa_first: in an action-phase decision with a live PowerAction candidate, no FreeAction that converts 3+ power into another resource (power -> QIC 4, ore 3, knowledge 4, ore+credit 4, credit x count). Owner 2026-12-16 「파워행동 안하고 자유변환하는건 별론거」 (E755); lab 192e Ambas R1 step 45: bowl III 6, the 7-credit power action was legal, the teacher took PowerToQic instead. BurnPower and non-power conversions are never blocked by this item.
 
 All are hard bans through teacher_patches._block_out, which never empties the menu."""
 import json
@@ -519,6 +520,43 @@ def proto_tf_scores(env, snapshot, scores):
     return result
 
 
+PA_FIRST_REASON = 'owner 2026-12-16: a power action before a 3+ power free conversion (pa_first)'
+PA_FIRST_MIN_POWER = 3
+# FreeActionKind strings (gaia-engine/src/rules/actions.rs as_str) -> power paid per unit (engine.rs free_action_cost)
+PA_FIRST_RATES = {'PowerToQic': 4, 'PowerToOre': 3, 'PowerToKnowledge': 4, 'PowerToCredit': 1, 'PowerToOreAndCredit': 4}
+
+
+def pa_first_ok(state, actor, action, live_power_action):
+    """False for a power -> resource FreeAction spending 3+ power while a live PowerAction candidate exists (item 9)."""
+    if not live_power_action or action.get('type') != 'FreeAction':
+        return True
+    rate = PA_FIRST_RATES.get(action.get('kind'))
+    if rate is None:
+        return True
+    return rate * (action.get('count') or 1) < PA_FIRST_MIN_POWER
+
+
+def pa_first_scores(env, snapshot, scores):
+    found = _acting(snapshot)
+    if not found:
+        return scores
+    state, actor = found
+    from current_actions.conservation import blocked
+    tp = _tp()
+    candidates = snapshot['candidates']
+    live_pa = any(c['action'].get('type') == 'PowerAction' and not blocked(scores[i]) for i, c in enumerate(candidates))
+    if not live_pa:
+        return scores
+    out = {i for i, c in enumerate(candidates) if not pa_first_ok(state, actor, c['action'], live_pa)}
+    if not out:
+        return scores
+    result = tp._block_out(scores, out, PA_FIRST_REASON)
+    if result is not scores:
+        tp.switch_hit('pa_first', snapshot)
+        _remember(tp, snapshot, result, out)
+    return result
+
+
 HH_PI_ROUND = 4
 HH_PI_ORE = 4                        # standard institute cost
 HH_PI_CREDITS = 6
@@ -602,6 +640,8 @@ def install():
     tp._guide['burn_floor'] = True
     tp._guide['proto_tf'] = True
     tp._wrap_rank('_proto_tf', proto_tf_scores)
+    tp._guide['pa_first'] = True
+    tp._wrap_rank('_pa_first', pa_first_scores)
     tp._guide['hh_pi_r4'] = True
     tp._wrap_rank('_burn_floor', burn_floor_scores)
     tp._wrap_rank('_hh_pi_r4', hh_pi_r4_scores)

@@ -518,6 +518,39 @@ class BurnFloorTests(unittest.TestCase):
         self.assertIs(owner_bans.burn_floor_scores(None, s, scores), scores)
 
 
+def free(kind, n=None):
+    action = {'type': 'FreeAction', 'kind': kind}
+    if n is not None:
+        action['count'] = n
+    return action
+
+
+POWER_ACTION = {'type': 'PowerAction', 'id': 1, 'coord': None}
+
+
+class PaFirstTests(unittest.TestCase):
+    def run_(self, actions):
+        s = art_snap(actions, (0, 0, 6), round_=1)
+        return live(owner_bans.pa_first_scores(None, s, [(1.0, 'a')] * len(actions)))
+
+    def test_power_to_qic_blocked_with_power_action(self):
+        self.assertEqual(self.run_([free('PowerToQic', 1), POWER_ACTION, PASS]), [False, True, True])
+
+    def test_power_to_qic_kept_without_power_action(self):
+        self.assertEqual(self.run_([free('PowerToQic', 1), PASS]), [True, True])
+
+    def test_two_power_to_credit_kept(self):
+        self.assertEqual(self.run_([free('PowerToCredit', 2), POWER_ACTION, PASS]), [True, True, True])
+
+    def test_burn_power_kept(self):
+        self.assertEqual(self.run_([burn(3), POWER_ACTION, PASS]), [True, True, True])
+
+    def test_blocked_power_action_does_not_count(self):
+        s = art_snap([free('PowerToOre'), POWER_ACTION, PASS], (0, 0, 6), round_=1)
+        scores = [(1.0, 'a'), (BLOCKED, PREFIX + 'x'), (0.5, 'b')]
+        self.assertEqual(live(owner_bans.pa_first_scores(None, s, scores)), [True, False, True])
+
+
 UPGRADE_PI = {'type': 'Upgrade', 'coord': '0,0', 'to': 'PlanetaryInstitute'}
 BUILD = {'type': 'Build', 'coord': '2,0'}
 CONVERT = {'type': 'FreeAction', 'kind': 'BurnPower', 'count': 1}
