@@ -297,6 +297,120 @@ class SwitchTest(unittest.TestCase):
         self.assertEqual(tp.SWITCHES['own3']['flag'], 'own3')
         self.assertFalse(tp._guide.get('own3'))
 
+    def _late_env(self):
+        """Fake preparation pieces under install_charge_r3 + install_own3_late; restores everything afterwards."""
+        tp = self._own_env()
+        import four_factions.preparation as p
+        saved = (p.rollout, p.leaf_value, p.reached_horizon, p.select_goal)
+        self.addCleanup(lambda: [setattr(p, n, v) for n, v in zip(('rollout', 'leaf_value', 'reached_horizon', 'select_goal'), saved)])
+        seen = []
+
+        def fake_goal(env, snapshot, scores, goal, policies, deadline):
+            return 0
+        fake_goal.__wrapped__ = fake_goal
+
+        def fake(env, snapshot, first, goal, policies, deadline, *args, **kwargs):
+            seen.append((dict(tp._own['ctx']) if tp._own['ctx'] else None, p.reached_horizon, tp._charge['active']))
+            if kwargs.get('boom'):
+                raise RuntimeError('boom')
+            return {'value': 1}
+        p.rollout, p.select_goal = fake, fake_goal
+        p.reached_horizon = lambda state, target: state.get('round', 0) >= 9
+        tp.install_charge_r3()
+        tp.install_own3_late()
+        tp.install_own3_late()                                             # idempotent
+        self.assertIs(p.rollout.__wrapped__, fake)
+        self.assertIs(p.select_goal.__wrapped__, fake_goal)
+        tp._guide['own3'] = True
+        return tp, p, seen
+
+    @staticmethod
+    def _cs(*types, player=0, rnd=4):
+        return {'player': player, 'state': SwitchTest._st(player, rnd=rnd), 'candidates': [{'action': {'type': t}} for t in types]}
+
+    def test_own3_late_stops_after_three_main_actions(self):
+        tp, p, seen = self._late_env()
+        snap = self._cs('Build', 'FreeAction', 'Pass', rnd=4)
+        p.rollout(None, snap, 0, None, None, 0)                            # first = Build: a main action
+        ctx, horizon, charge = seen[-1]
+        self.assertFalse(charge)
+        self.assertTrue(ctx['pending'])
+        self.assertIsNone(tp._own['ctx'])                                  # cleared after
+        self.assertIsNot(p.reached_horizon, horizon)                       # restored
+        # root consecutive turns, every other seat passed: root-only states
+        tp._own['ctx'] = ctx
+        ctx['hit'] = False
+        self.assertFalse(horizon(self._st(0, rnd=4), 6))                   # next action state: turn 1 counted
+        self.assertEqual(ctx['n'], 1)
+        tp._own_limit_reached(self._st(0, 'place', 4))
+        p.select_goal(None, self._cs('FreeAction', 'Research'), None, None, None, 0)   # free action: not a turn end
+        self.assertFalse(ctx['pending'])
+        p.select_goal(None, self._cs('Research', 'FreeAction'), None, None, None, 0)
+        self.assertTrue(ctx['pending'])
+        self.assertFalse(horizon(self._st(0, rnd=4), 6))
+        self.assertEqual(ctx['n'], 2)
+        p.select_goal(None, self._cs('Pass'), None, None, None, 0)
+        self.assertTrue(horizon(self._st(0, rnd=4), 6))                    # third turn: stop
+        self.assertEqual(len([h for h in tp.SWITCH_HITS if h[0] == 'own3']), 1)
+        self.assertTrue(horizon(self._st(0, rnd=9), 6))                    # configured horizon is kept (round 9 fake)
+        tp._own['ctx'] = None
+
+    def test_own3_late_other_seat_and_charge_not_counted(self):
+        tp, p, seen = self._late_env()
+        p.rollout(None, self._cs('FreeAction', 'Build'), 0, None, None, 0)  # first = free action
+        ctx, horizon, _ = seen[-1]
+        self.assertFalse(ctx['pending'])
+        tp._own['ctx'] = ctx
+        p.select_goal(None, self._cs('Build', player=1), None, None, None, 0)   # another seat's choice (select_goal only for root in practice)
+        self.assertFalse(ctx['pending'])
+        p.select_goal(None, self._cs('ChargePower'), None, None, None, 0)
+        self.assertFalse(ctx['pending'])
+        tp._own['ctx'] = None
+
+    def test_own3_late_rounds_1_3_unchanged_and_off(self):
+        tp, p, seen = self._late_env()
+        p.rollout(None, self._cs('Build', rnd=2), 0, None, None, 0)
+        ctx, horizon, charge = seen[-1]
+        self.assertTrue(charge)                                            # charge leaf path of rounds 1-3
+        self.assertTrue(ctx['pending'])                                    # first action counted there too
+        tp._guide['own3'] = False
+        p.rollout(None, self._cs('Build', rnd=5), 0, None, None, 0)
+        self.assertIsNone(seen[-1][0])                                     # off: no ctx
+
+    def test_own3_late_ctx_cleared_after_exception(self):
+        tp, p, seen = self._late_env()
+        before = p.reached_horizon
+        with self.assertRaises(RuntimeError):
+            p.rollout(None, self._cs('Build', rnd=5), 0, None, None, 0, boom=True)
+        self.assertIsNotNone(seen[-1][0])
+        self.assertIsNone(tp._own['ctx'])
+        self.assertIs(p.reached_horizon, before)
+
+    def test_main_action_turn_counting_rounds_1_3(self):
+        tp = self._own_env()
+        ctx = self._ctx(tp, self._st(0, rnd=2))
+        ctx['pending'] = True                                              # root took a main action
+        tp._own_limit_reached(self._st(0, 'place', 2))
+        self.assertEqual(ctx['n'], 0)                                      # follow-up first
+        tp._own_limit_reached(self._st(1, 'act', 2))
+        self.assertEqual((ctx['n'], ctx['pending']), (1, False))           # seat change: counted once, not twice
+
+    def test_fast_rollout_bundle(self):
+        self.assertEqual(self._own_env().SWITCHES['fast_rollout']['entry'], 'E742')
+        code = ('import json, sys\nsys.path[:0] = [%r, %r, %r]\nimport teacher_patches as tp\n'
+                'tp.teacher_current(1, bgg_openings=True, shared_factions=True, switches=["fast_rollout"])\n'
+                'import four_factions.preparation as p\n'
+                'print(json.dumps({"flags": [tp._guide.get(k) for k in ("own3", "solo_rollout", "reuse_dup")], '
+                '"solo_outer": getattr(p.Policies.rank, "_solo_rollout", False), "late": any(getattr(p.rollout, a, False) for a in ("_own3_late", "_solo_rollout"))}))\n'
+                ) % (str(ROOT/'python'), str(ROOT/'baseline-teacher-20260917'), str(TOOLS))
+        done = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True,
+                              env=dict(os.environ, GAIA_ENGINE_FIXES_2='1'), cwd=ROOT, timeout=300)
+        self.assertEqual(done.returncode, 0, done.stderr[-2000:])
+        result = json.loads(done.stdout.strip().splitlines()[-1])
+        self.assertEqual(result['flags'], [True, True, True])
+        self.assertTrue(result['solo_outer'])
+        self.assertTrue(result['late'])
+
     def _solo_env(self):
         tp = self._own_env()
         import four_factions.preparation as p

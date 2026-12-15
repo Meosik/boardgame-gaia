@@ -2130,12 +2130,14 @@ def guide_r1(seed, **kwargs):
 CHARGE_LAST_ROUND = 3
 CHARGE_ROLLOUT_LIMIT = 720   # three rounds of four seats; the tree's 192 covers about one
 _charge = {'active': False}
-# switch own3 (E628, user "내 바로 앞 3수까지만"): a rounds 1-3 comparison ends after the root seat finished
-# OWN_MOVE_LIMIT of its own turns; leaf = the same charge leaf at that moment; the round-4 horizon still
-# ends it if reached first. A turn ends when an action phase with another seat (or a later round) comes; the
-# actor's placements/pending choices after its move (e.g. the lost planet at navigation 5) and charge phases
-# are resolved before the stop. Known limit: when all others passed, consecutive actor turns in one round
-# count as one until the round ends.
+# switch own3 (E628, user "내 바로 앞 3수까지만"; E742: all rounds 1-6): a comparison ends after the root seat finished
+# OWN_MOVE_LIMIT of its own turns; rounds 1-3 leaf = the same charge leaf at that moment and the round-4 horizon still
+# ends it if reached first; rounds 4-6 (install_own3_late) keep the normal leaf and horizon. A turn ends (a) when an
+# action phase with another seat (or a later round) comes, or (b) E742, needed when the other seats pass at once
+# (solo_rollout) and the root seat's turns are consecutive: at the next action-phase state of any seat after the root
+# seat chose a main action (any action type but FreeAction and ChargePower; recorded at its rollout decisions: `first`
+# and p.select_goal). The actor's placements/pending choices after its move (e.g. the lost planet at navigation 5) and
+# charge phases are resolved before the count. One turn is never counted twice.
 # Turn seat = phase ActionPhase.active_player (E630: current_player stays 0 in engine states; 179 never stopped).
 OWN_MOVE_LIMIT = 3
 _own = {'ctx': None}
@@ -2157,15 +2159,38 @@ def _turn_phase(state):
     return isinstance(phase, dict) and 'ActionPhase' in phase or phase == 'ActionPhase'
 
 
+OWN_NOT_MAIN = ('FreeAction', 'ChargePower')
+
+
+def _own_note(ctx, snapshot, index):
+    """The root seat chose candidate `index` at `snapshot`: a main action in its own action phase ends its turn."""
+    try:
+        kind = snapshot['candidates'][index]['action'].get('type')
+        state = snapshot['state']
+    except (KeyError, IndexError, TypeError, AttributeError):
+        return
+    if kind not in OWN_NOT_MAIN and _turn_phase(state) and _turn_seat(state) == ctx['actor']:
+        ctx['pending'] = True
+
+
+def _new_own_ctx(snapshot, first):
+    s, a = snapshot['state'], snapshot['player']
+    ctx = {'actor': a, 'in_turn': bool(_turn_phase(s) and _turn_seat(s) == a),
+           'turn_round': s.get('round'), 'n': 0, 'root': snapshot, 'hit': False, 'pending': False}
+    if isinstance(first, int):
+        _own_note(ctx, snapshot, first)
+    return ctx
+
+
 def _own_limit_reached(state):
     """Count the root seat's finished own turns along a rollout; True once OWN_MOVE_LIMIT are done."""
     ctx = _own['ctx']
     if ctx is None:
         return False
     actor, action = ctx['actor'], _turn_phase(state)
-    if ctx['in_turn'] and action and (_turn_seat(state) != actor or state.get('round') != ctx['turn_round']):
+    if action and (ctx.get('pending') or (ctx['in_turn'] and (_turn_seat(state) != actor or state.get('round') != ctx['turn_round']))):
         ctx['n'] += 1
-        ctx['in_turn'] = False
+        ctx['in_turn'] = ctx['pending'] = False
     if not ctx['in_turn'] and action and _turn_seat(state) == actor:
         ctx['in_turn'], ctx['turn_round'] = True, state.get('round')
     if ctx['n'] >= OWN_MOVE_LIMIT:
@@ -2219,9 +2244,7 @@ def install_charge_r3():
         configured = p.reached_horizon
         p.reached_horizon, _charge['active'] = to_round4, True
         if _guide.get('own3'):
-            s, a = snapshot['state'], snapshot['player']
-            _own['ctx'] = {'actor': a, 'in_turn': bool(_turn_phase(s) and _turn_seat(s) == a),
-                           'turn_round': s.get('round'), 'n': 0, 'root': snapshot, 'hit': False}
+            _own['ctx'] = _new_own_ctx(snapshot, first)
         try:
             return inner_rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs)
         finally:
@@ -2231,6 +2254,45 @@ def install_charge_r3():
     rollout._charge_r3 = True
     leaf_value.__wrapped__ = getattr(inner_leaf, '__wrapped__', inner_leaf)
     p.rollout, p.leaf_value = rollout, leaf_value
+
+
+def install_own3_late():
+    """E742: own3 also in rounds 4-6 (idempotent). A rollout started after CHARGE_LAST_ROUND stops once the root seat
+    finished OWN_MOVE_LIMIT turns (normal leaf); p.select_goal records the root seat's main actions for the count."""
+    import four_factions.preparation as p
+    inner_goal = p.select_goal
+    if not getattr(inner_goal, '_own3', False):
+        def select_goal(env, snapshot, scores, goal, policies, deadline):
+            index = inner_goal(env, snapshot, scores, goal, policies, deadline)
+            ctx = _own['ctx']
+            if ctx is not None and index is not None and snapshot['player'] == ctx['actor']:
+                _own_note(ctx, snapshot, index)
+            return index
+        select_goal.__wrapped__ = getattr(inner_goal, '__wrapped__', inner_goal)
+        select_goal._own3 = True
+        p.select_goal = select_goal
+    inner_rollout = p.rollout
+    if getattr(inner_rollout, '_own3_late', False):
+        return
+
+    def rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs):
+        if (not _guide.get('own3') or snapshot['state']['round'] <= CHARGE_LAST_ROUND or _charge['active']
+                or _own['ctx'] is not None):
+            return inner_rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs)
+        configured = p.reached_horizon
+
+        def reached_horizon(state, target_round):
+            return configured(state, target_round) or _own_limit_reached(state)
+        p.reached_horizon = reached_horizon
+        _own['ctx'] = _new_own_ctx(snapshot, first)
+        try:
+            return inner_rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs)
+        finally:
+            p.reached_horizon = configured
+            _own['ctx'] = None
+    rollout.__wrapped__ = getattr(inner_rollout, '__wrapped__', inner_rollout)
+    rollout._own3_late = True
+    p.rollout = rollout
 
 
 # switch solo_rollout (E741, owner 2026-12-15): inside a search rollout the seats other than the rollout's root seat
@@ -10800,7 +10862,9 @@ SWITCHES = {
     'reuse_dup': {'flag': 'reuse_dup', 'status': 'trial', 'entry': 'E627', 'hits': True,
                   'what': 'a comparison identical to an earlier one in the same decision reuses its result (same slot, no new rollout)'},
     'own3': {'flag': 'own3', 'status': 'trial', 'entry': 'E628', 'hits': True,
-             'what': 'rounds 1-3: a comparison ends after the root seat finished 3 of its own turns (charge leaf there), not at the start of round 4'},
+             'what': 'rounds 1-6 (E742): a comparison ends after the root seat finished 3 of its own turns (a turn = a main action; rounds 1-3 charge leaf, not at the start of round 4; rounds 4-6 normal leaf)'},
+    'fast_rollout': {'flag': 'fast_rollout', 'status': 'trial', 'entry': 'E742', 'hits': False,
+                     'what': 'owner 2026-12-15: own3 (all rounds) + solo_rollout + reuse_dup together'},
     'solo_rollout': {'flag': 'solo_rollout', 'status': 'trial', 'entry': 'E741', 'hits': True,
                      'what': 'owner 2026-12-15: in search rollouts the seats other than the root seat do not run the ranking: they pass (first Pass candidate) or decline charge offers, else rank as usual; the root seat is unchanged'},
     'bigbooster_value': {'flag': 'bigbooster_value', 'status': 'trial', 'entry': 'E707/E715', 'hits': False,
@@ -10875,6 +10939,8 @@ def teacher_current(seed, switches=(), **kwargs):
     unknown = [name for name in switches if name not in SWITCHES]
     if unknown:
         raise ValueError(f'unknown switches {unknown}; known: {sorted(SWITCHES)}')
+    if 'fast_rollout' in switches:      # bundle (E742)
+        switches += [name for name in ('own3', 'solo_rollout', 'reuse_dup') if name not in switches]
     teacher = current_base(seed, **kwargs)
     for name in switches:
         _guide[SWITCHES[name]['flag']] = True
@@ -10882,6 +10948,8 @@ def teacher_current(seed, switches=(), **kwargs):
         install_kind_slots()
     if 'reuse_dup' in switches:
         install_reuse_dup()
+    if 'own3' in switches:
+        install_own3_late()
     if 'place_rules' in switches:
         install_place_rules_choose()
     if 'bescods_rules' in switches:
