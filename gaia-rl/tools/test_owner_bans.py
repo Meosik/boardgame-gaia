@@ -500,34 +500,38 @@ class MineFirstFedGatherBase(unittest.TestCase):
         return live(fn(None, s, [(1.0 - 0.1*i, 'x') for i in range(len(actions))]))
 
 
-class MineFirstTests(MineFirstFedGatherBase):
-    """Owner 2026-12-16: Taklons and Nevlas build 2 mines near the opponents before upgrading."""
-    SETUP = [{'hex': '0,0', 'kind': 'Mine'}, {'hex': '1,0', 'kind': 'Mine'}]
+class UpgradeOreTests(MineFirstFedGatherBase):
+    """Owner 2026-12-16: Taklons and Nevlas keep ore for the cheapest open mine when upgrading."""
+    # ore_now 3: mine 0 -> 2 left (cost 1), mine 1 -> 1 left (cost 2); upgrade 2 -> 0 left, upgrade 3 -> 1 left
     ACTS = [{'type': 'Build', 'coord': '8,0'}, {'type': 'Build', 'coord': '5,0'},
-            {'type': 'Upgrade', 'coord': '0,0', 'to': 'TradingStation'}, PASS]
+            {'type': 'Upgrade', 'coord': '0,0', 'to': 'TradingStation'},
+            {'type': 'Upgrade', 'coord': '1,0', 'to': 'TradingStation'}, PASS]
+    AFTER = {0: 2, 1: 1, 2: 0, 3: 1, 4: 3}
 
-    def run_(self, faction='Taklons', rnd=2, own=None):
-        return self.make(owner_bans.mine_first_scores, self.ACTS, faction, self.SETUP if own is None else own, rnd)
+    def run_(self, faction='Taklons', rnd=2, acts=None):
+        acts = self.ACTS if acts is None else acts
+        s = snap(acts, {}, faction=faction)
+        s['state']['round'] = rnd
+        s['state']['players'][0]['resources']['ore'] = 3
+        scores = [(1.0 - 0.1 * i, 'x') for i in range(len(acts))]
+        out = owner_bans._upgrade_ore_banned(s['state'], 0, s, scores, lambda i: self.AFTER[i])
+        return sorted(out)
 
-    def test_upgrade_and_far_mine_banned(self):
-        self.assertEqual(self.run_(), [True, False, False, True])
+    def test_upgrade_below_cheapest_mine_banned(self):
+        self.assertEqual(self.run_(), [2])
 
-    def test_nevlas_too(self):
-        self.assertEqual(self.run_('Nevlas'), [True, False, False, True])
+    def test_nevlas_and_round_3(self):
+        self.assertEqual(self.run_('Nevlas', 3), [2])
 
-    def test_round_1_nothing(self):
-        self.assertEqual(self.run_(rnd=1), [True] * 4)
-        self.assertEqual(self.run_('Nevlas', rnd=1), [True] * 4)
-
-    def test_round_3_nothing(self):
-        self.assertEqual(self.run_(rnd=3), [True] * 4)
+    def test_round_1_and_4_nothing(self):
+        self.assertEqual(self.run_(rnd=1), [])
+        self.assertEqual(self.run_(rnd=4), [])
 
     def test_terrans_nothing(self):
-        self.assertEqual(self.run_('Terrans'), [True] * 4)
+        self.assertEqual(self.run_('Terrans'), [])
 
-    def test_two_new_mines_nothing(self):
-        own = self.SETUP + [{'hex': '2,0', 'kind': 'Mine'}, {'hex': '3,0', 'kind': 'Mine'}]
-        self.assertEqual(self.run_(own=own), [True] * 4)
+    def test_no_live_mine_nothing(self):
+        self.assertEqual(self.run_(acts=self.ACTS[2:]), [])
 
 
 class FedGatherTests(MineFirstFedGatherBase):
