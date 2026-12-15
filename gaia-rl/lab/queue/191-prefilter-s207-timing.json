@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "note": "사용자 12-15 「그렇게 수정해. 모든 종족이 적용되게」(E738): prefilter(ec7f3fd) — 금지 · 가지치기 · 위성 더 많은 연방을 점수 매기기 전에 뺌. 190c step 207(엠바스 R5, 후보 13,087, 기록 313초 = root_rank 131.8 + 계획 탐색 181, 고른 수 광산 Build 2,-2)을 새 코드로 explain_decision 재생. 같은 엔진 복사본 재사용(엔진 변경 없음). 사전 등록: ① 결정 시간(time real)이 기록 313초보다 크게 줄었나(목표 60초 이하) ② 고른 수가 Build 2,-2와 같은가(계획 기억 없이 시작하므로 다르면 이유 확인, 판정 아님) ③ 루트 순위에서 prefilter 사유로 막힌 후보 수. 오류 · 'No eligible' 이면 실패. 예상 ≈5–15분, 제한 1시간.",
+  "run": ["bash", "-c", "set -e; E=\"$PWD/runs/lab-190c-fedsat4-artkeep6-seed2-one-game-engine\"; export GAIA_ENGINE_FIXES_2=1 GAIA_ENGINE_COPY=\"$E\" PYTHONPATH=\"$E:baseline-teacher-20260917:tools\"; time \"$0\" tools/explain_decision.py runs/lab-190c-fedsat4-artkeep6-seed2-one-game/pair-000/game-0-A02 --step 207 --top 8", "{python}"],
+  "timeout_hours": 1
+}
