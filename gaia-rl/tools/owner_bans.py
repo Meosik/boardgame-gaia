@@ -43,6 +43,7 @@
 8. proto_tf: with Terraforming research level 0, no mine on a ProtoPlanet (Build, RoundBoosterTerraformBuild, TwilightRangeBuild, PowerAction with a coord, any other '*Build' type except FormFederation). Owner 2026-12-16 「테라포밍 안올렸으면 원시행성 건들이지도 마. 3테라포밍 연방 먹은건 예외」 (E750): the federation's free 3-step mine is inside FormFederation and stays legal. Owner 2026-12-16 「기술 타일이 주는 무료 광산은 2테라포밍 광산인데, 일단 막아둬」 (E751): every other bonus_build_coord free mine (tech tile, Twilight token, follow-ups) on a ProtoPlanet is blocked too; only the Eclipse 3-step federation token (kind 14) stays exempt.
 9. pa_first: in an action-phase decision with a live PowerAction candidate, no FreeAction that converts 3+ power into another resource (power -> QIC 4, ore 3, knowledge 4, ore+credit 4, credit x count). Owner 2026-12-16 「파워행동 안하고 자유변환하는건 별론거」 (E755); lab 192e Ambas R1 step 45: bowl III 6, the 7-credit power action was legal, the teacher took PowerToQic instead. BurnPower and non-power conversions are never blocked by this item.
 10. ship_qic: a ship-entry candidate (ExploreSpaceship, RoundBoosterRangeExploreSpaceship, TwilightRangeExploreSpaceship) that spends more than 1 QIC is banned, all factions, all rounds. Owner 2026-12-16 「정보큐브 3개 리벨리온 진입이 말이 안되네. 정보큐브 최대 1개만 쓰도록 해」 (E766); lab 193 geo-quartet-1080336 R1 step 29: Xenos entered the Rebellion ship paying 3 QIC (3 -> 0).
+11. fed_adjacent: in rounds 1-5, no mine (Build-type candidates and every bonus_build_coord free mine) on a hex at distance 1 from the acting player's own federated hexes, all factions except Ivits; the seat's own formed Gaia planet is never blocked. Owner 2026-12-16 「이미 연방 지어진 곳 바로 옆에 주황색 행성 테라포밍했던데」 (E774); lab 193 Terrans terraformed and mined a planet right next to their own federation. Engine reason (gaia-engine/src/rules/engine.rs federation_touches_an_existing_federation): a new federation may not have a building or satellite adjacent to an own federated hex, so such a mine can never join a later federation.
 
 All are hard bans through teacher_patches._block_out, which never empties the menu."""
 import json
@@ -524,7 +525,51 @@ def proto_tf_scores(env, snapshot, scores):
     return result
 
 
-PA_FIRST_REASON = 'owner 2026-12-16: a power action before a 3+ power free conversion (pa_first)'
+FED_ADJ_LAST_ROUND = 5
+FED_ADJ_REASON = 'owner 2026-12-16: no mine next to an own federation (fed_adjacent)'
+
+
+def fed_adjacent_ok(state, actor, action):
+    """False for a mine on a hex next to an own federated hex in rounds 1-5, Ivits exempt (item 11)."""
+    if (state.get('round') or 0) > FED_ADJ_LAST_ROUND:
+        return True
+    player = state['players'][actor]
+    if player.get('faction') == 'Ivits':
+        return True
+    federated = {str(h) for h in player.get('federated_hexes') or ()}
+    if not federated:
+        return True
+    kind = action.get('type') or ''
+    coords = []
+    if kind != 'FormFederation' and (kind in PROTO_TF_TYPES or kind.endswith('Build')):
+        if action.get('coord') is not None:
+            coords.append(str(action['coord']))
+    coords.extend(str(c) for c in _bonus_coords(action))
+    tp = _tp()
+    near = [c for c in coords if any(tp._hex_distance(c, f) == 1 for f in federated)]
+    if not near:
+        return True
+    formed = {str(c) for c in tp._formed_gaia_hexes(state, actor)}
+    return all(c in formed for c in near)
+
+
+def fed_adjacent_scores(env, snapshot, scores):
+    found = _acting(snapshot)
+    if not found:
+        return scores
+    state, actor = found
+    tp = _tp()
+    out = {i for i, c in enumerate(snapshot['candidates']) if not fed_adjacent_ok(state, actor, c['action'])}
+    if not out:
+        return scores
+    result = tp._block_out(scores, out, FED_ADJ_REASON)
+    if result is not scores:
+        tp.switch_hit('fed_adjacent', snapshot)
+        _remember(tp, snapshot, result, out)
+    return result
+
+
+PA_FIRST_REASON ='owner 2026-12-16: a power action before a 3+ power free conversion (pa_first)'
 PA_FIRST_MIN_POWER = 3
 # FreeActionKind strings (gaia-engine/src/rules/actions.rs as_str) -> power paid per unit (engine.rs free_action_cost)
 PA_FIRST_RATES = {'PowerToQic': 4, 'PowerToOre': 3, 'PowerToKnowledge': 4, 'PowerToCredit': 1, 'PowerToOreAndCredit': 4}
@@ -680,6 +725,8 @@ def install():
     tp._guide['burn_floor'] = True
     tp._guide['proto_tf'] = True
     tp._wrap_rank('_proto_tf', proto_tf_scores)
+    tp._guide['fed_adjacent'] = True
+    tp._wrap_rank('_fed_adjacent', fed_adjacent_scores)
     tp._guide['pa_first'] = True
     tp._wrap_rank('_pa_first', pa_first_scores)
     tp._guide['ship_qic'] = True

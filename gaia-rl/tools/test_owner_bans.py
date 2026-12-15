@@ -245,6 +245,44 @@ class ProtoTfOkTests(unittest.TestCase):
         self.assertTrue(owner_bans.proto_tf_ok(self.state(0), 0, action))
 
 
+class FedAdjacentOkTests(unittest.TestCase):
+    def setUp(self):
+        import teacher_patches
+        self.tp = teacher_patches
+        self.saved = teacher_patches._formed_gaia_hexes
+        self.formed = []
+        teacher_patches._formed_gaia_hexes = lambda state, actor: self.formed
+
+    def tearDown(self):
+        self.tp._formed_gaia_hexes = self.saved
+
+    def state(self, rnd=2, faction='Terrans'):
+        return {'round': rnd, 'players': [{'faction': faction, 'federated_hexes': ['3,4']}]}
+
+    def build(self, coord):
+        return {'type': 'Build', 'coord': coord}
+
+    def test_adjacent_build_banned(self):
+        self.assertFalse(owner_bans.fed_adjacent_ok(self.state(), 0, self.build('4,4')))
+
+    def test_distance_two_ok(self):
+        self.assertTrue(owner_bans.fed_adjacent_ok(self.state(), 0, self.build('5,4')))
+
+    def test_round_6_ok(self):
+        self.assertTrue(owner_bans.fed_adjacent_ok(self.state(6), 0, self.build('4,4')))
+
+    def test_formed_gaia_planet_ok(self):
+        self.formed = ['4,4']
+        self.assertTrue(owner_bans.fed_adjacent_ok(self.state(), 0, self.build('4,4')))
+
+    def test_ivits_ok(self):
+        self.assertTrue(owner_bans.fed_adjacent_ok(self.state(faction='Ivits'), 0, self.build('4,4')))
+
+    def test_bonus_free_mine_banned(self):
+        action = {'type': 'Upgrade', 'coord': '9,9', 'tech_tile_choice': {'bonus_build_coord': '4,4'}}
+        self.assertFalse(owner_bans.fed_adjacent_ok(self.state(), 0, action))
+
+
 class _Branch:
     def __init__(self, snapshot, children=None):
         self.snapshot, self.children = snapshot, children or {}
