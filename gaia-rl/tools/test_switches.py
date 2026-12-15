@@ -358,6 +358,20 @@ class SwitchTest(unittest.TestCase):
         self.assertEqual(calls, [1])
         self.assertEqual(len([h for h in tp.SWITCH_HITS if h[0] == 'solo_rollout']), 2)
 
+    def test_solo_outermost(self):
+        from four_factions.preparation import best_index
+        tp, p, calls, seen = self._solo_env()
+        from current_actions.conservation import BLOCKED, PREFIX
+        # an earlier wrapper that blocks everything, including Pass
+        p.Policies.rank = lambda self, env, snapshot: [(BLOCKED, PREFIX+'x')] * len(snapshot['candidates'])
+        tp.install_solo_rollout()                                          # installed last
+        self.assertTrue(p.Policies.rank._solo_rollout)
+        self.assertFalse(hasattr(p.Policies.rank, '_parallel'))
+        tp._guide['solo_rollout'] = True
+        tp._solo['root'] = 0
+        scores = p.Policies.rank(None, None, self._cands({'type': 'Build'}, {'type': 'Pass'}))
+        self.assertEqual(best_index(scores, range(2)), 1)
+
     def test_solo_context_cleared(self):
         tp, p, calls, seen = self._solo_env()
         wrapper = p.rollout

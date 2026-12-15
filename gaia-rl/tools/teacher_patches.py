@@ -2283,8 +2283,6 @@ def install_solo_rollout():
             return inner_rank(self, env, snapshot)
         rank.__wrapped__ = inner_rank
         rank._solo_rollout = True
-        if getattr(inner_rank, '_parallel', False):
-            rank._parallel = True
         p.Policies.rank = rank
 
 
@@ -10884,8 +10882,6 @@ def teacher_current(seed, switches=(), **kwargs):
         install_kind_slots()
     if 'reuse_dup' in switches:
         install_reuse_dup()
-    if 'solo_rollout' in switches:
-        install_solo_rollout()
     if 'place_rules' in switches:
         install_place_rules_choose()
     if 'bescods_rules' in switches:
@@ -10948,6 +10944,8 @@ def teacher_current(seed, switches=(), **kwargs):
     # owner 2026-12-13 (E688): always on, not a switch
     import owner_bans
     owner_bans.install()
+    if 'solo_rollout' in switches:      # last: outermost Policies.rank wrapper, nothing ranks the synthetic scores
+        install_solo_rollout()
     return teacher
 
 
