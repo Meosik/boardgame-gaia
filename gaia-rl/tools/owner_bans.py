@@ -20,6 +20,8 @@
    group, building moves off every plan's coordinates (and upgrades there that add no planned power), artifacts, and
    the pass while a plan move is open are banned. Lab 186: Xenos spent R3 ore on a lab (+0 power) and a far
    asteroid mine with federation-plan-up2 in its menu; Ambas took an artifact.
+   Owner 2026-12-16 (E749): a Build on the seat's own formed Gaia planet is never blocked, and when no live building move is on
+   any plan (every plan step illegal) building moves are not blocked at all, only artifacts (lab 192d R3, Twilight mine -8,6).
    Before the first federation in rounds 1-3 fed_plan_goals starts plans at group power FED_PLAN_START (3) instead of
    FED_GROUP2_START (4) (lab 187 Ambas, E722).
 
@@ -320,7 +322,7 @@ def fed_by_r3_scores(env, snapshot, scores):
         allowed = _fed_plan_moves(tp, snapshot)
         if not allowed:
             return scores
-        out, on_plan = set(), []
+        out, on_plan, off_plan = set(), [], set()
         for i in live:
             a = actions[i]
             kind = a.get('type')
@@ -330,14 +332,19 @@ def fed_by_r3_scores(env, snapshot, scores):
             elif coord is not None and kind not in ('FormFederation', 'ChargePower'):
                 coord = str(coord)
                 if coord not in allowed:
-                    out.add(i)
+                    off_plan.add(i)
                 elif kind == 'Upgrade' and allowed[coord] is not None and a.get('to') not in allowed[coord]:
-                    out.add(i)
+                    off_plan.add(i)
                 else:
                     on_plan.append(i)
-        if on_plan:
+        if on_plan:         # owner 2026-12-16, E749: no live plan move -> building moves are not blocked (only artifacts)
+            out |= off_plan
             out |= {i for i in live if actions[i].get('type') == 'Pass'}
         why = 'owner 2026-12-14: first federation by round 3, building moves only on the federation plan'
+    # owner 2026-12-16, E749: the mine on the own formed Gaia planet is never blocked
+    if out:
+        formed = {str(c) for c in tp._formed_gaia_hexes(state, actor)}
+        out = {i for i in out if not (actions[i].get('type') == 'Build' and str(actions[i].get('coord')) in formed)}
     if not out:
         return scores
     result = tp._block_out(scores, out, why)

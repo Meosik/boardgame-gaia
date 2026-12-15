@@ -70,6 +70,22 @@ class DropTests(Base):
         self.assertEqual(prefilter.drops(s), {0: prefilter.REASON_PROTO_TF})
         self.assertEqual(prefilter.REASON_PROTO_TF, owner_bans.PROTO_TF_REASON)
 
+    def test_formed_gaia_build_never_dropped(self):
+        # owner 2026-12-16, E749: proto_tf would drop it; the formed-planet mine stays
+        teacher_patches._guide['proto_tf'] = True
+        build = {'type': 'Build', 'coord': '3,4'}
+        other = {'type': 'Build', 'coord': '3,5'}
+        s = snap([build, other, PASS])
+        s['state']['board']['hexes']['3,4'] = {'planet': {'planet_type': 'ProtoPlanet'}}
+        s['state']['board']['hexes']['3,5'] = {'planet': {'planet_type': 'ProtoPlanet'}}
+        s['state']['players'][0]['research_tracks']['terraforming'] = 0
+        saved = teacher_patches._formed_gaia_hexes
+        teacher_patches._formed_gaia_hexes = lambda state, actor: ['3,4']
+        try:
+            self.assertEqual(prefilter.drops(s), {1: prefilter.REASON_PROTO_TF})
+        finally:
+            teacher_patches._formed_gaia_hexes = saved
+
     def test_flag_off_no_fed_sat_drop(self):
         self.assertEqual(prefilter.drops(snap([fed(6, hexes=('9,9',)), PASS])), {})
 

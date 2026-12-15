@@ -5682,6 +5682,22 @@ class FedGatherTests(unittest.TestCase):
             self.assertIs(tp._guide['fed_first_slot'], True)
 
 
+class FedPlanUsableFormersTests(unittest.TestCase):
+    """Owner 2026-12-16 (E749): a former sitting on a planet is not free for the federation plan."""
+
+    @staticmethod
+    def usable(deployed):
+        player = {'faction': 'Terrans', 'gaiaformers_total': 1, 'gaiaformers_deployed': deployed,
+                  'gaiaformers_in_gaia_area': 0, 'explored_ships': [], 'resources': {'spent_gaia_formers': 0}}
+        return tp._fed_plan_usable({}, player, {'planet_type': 'Transdim'}, gaia_planned=False)
+
+    def test_deployed_former_is_not_free(self):
+        self.assertFalse(self.usable(1))
+
+    def test_free_former_is_usable(self):
+        self.assertTrue(self.usable(0))
+
+
 class PruneMineGaiaTests(unittest.TestCase):
     """P4 drops a mine on a natural Gaia planet without a QIC; a planet we formed pays no QIC (rulebook p.11)."""
 

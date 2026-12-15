@@ -375,9 +375,13 @@ class FedByR3Tests(unittest.TestCase):
         self.plan = [Goal('federation-plan-up1', 'ordered', steps=(Goal('colony@2,0', 'colony', '2,0'),
                                                                     Goal('TradingStation@0,0', 'upgrade', '0,0', 'TradingStation')))]
         teacher_patches.fed_plan_goals = lambda snapshot, menu=(): self.plan
+        self.saved_formed = teacher_patches._formed_gaia_hexes
+        self.formed_hexes = []
+        teacher_patches._formed_gaia_hexes = lambda state, actor: self.formed_hexes
 
     def tearDown(self):
         self.tp.fed_plan_goals = self.saved
+        self.tp._formed_gaia_hexes = self.saved_formed
 
     def run_(self, actions, round_=3, formed=0):
         s = art_snap(actions, (2, 2, 2), formed=formed, round_=round_)
@@ -397,8 +401,21 @@ class FedByR3Tests(unittest.TestCase):
         self.assertEqual(self.run_(acts), [False, False, True, False, True, False])
 
     def test_pass_kept_without_plan_move(self):
+        # owner 2026-12-16, E749: no live plan move -> building moves are not blocked either
         acts = [{'type': 'Build', 'coord': '4,0'}, {'type': 'ResearchAdvance', 'track': 'Gaia'}, PASS]
-        self.assertEqual(self.run_(acts), [False, True, True])
+        self.assertEqual(self.run_(acts), [True, True, True])
+
+    def test_no_plan_move_blocks_only_artifact(self):
+        acts = [{'type': 'Build', 'coord': '4,0'}, art(3), PASS]
+        self.assertEqual(self.run_(acts), [True, False, True])
+
+    def test_formed_gaia_build_never_blocked(self):
+        self.formed_hexes = ['4,0']
+        acts = [{'type': 'Build', 'coord': '4,0'}, {'type': 'Build', 'coord': '5,0'},
+                {'type': 'Upgrade', 'coord': '0,0', 'to': 'TradingStation'}, PASS]
+        self.assertEqual(self.run_(acts), [True, False, True, False])
+        acts = [fed(2), {'type': 'Build', 'coord': '4,0'}, {'type': 'Build', 'coord': '5,0'}]
+        self.assertEqual(self.run_(acts), [True, True, False])
 
     def test_round_1_plan_not_forced(self):
         acts = [{'type': 'Build', 'coord': '4,0'}, PASS]

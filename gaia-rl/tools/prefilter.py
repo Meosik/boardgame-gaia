@@ -6,7 +6,8 @@ are blocked inside the policy class's own rank, so (1) NativeFactionTeacher neve
 commitments path: a candidate outside `required` is blocked without a fork), and (2) the unwrapped root ranking
 (`Policies.rank.__wrapped__`, tools/parallel_search._prefetch) never shows them either. The baseline is frozen
 (FROZEN.json), so the class attributes are patched from here. The later post-hoc wrappers (fed_sat5_scores ...) then
-find these indices already blocked and do nothing."""
+find these indices already blocked and do nothing.
+Owner 2026-12-16 (E749): a Build on the seat's own formed Gaia planet is never dropped, whatever the reason."""
 import json
 
 DOMINANCE_REASON = 'prefilter: same federation with fewer satellites (owner 2026-12-15)'
@@ -71,6 +72,11 @@ def drops(snapshot):
         if guide.get(flag):
             add(flag, {i for i, c in enumerate(candidates) if not ok(state, actor, c['action'])}, reason)
     add('prefilter', _dominated(candidates), DOMINANCE_REASON)
+    # owner 2026-12-16, E749: the mine on the own formed Gaia planet is never dropped, whatever the reason
+    formed = {str(c) for c in tp._formed_gaia_hexes(state, actor)}
+    for i in [i for i in result if candidates[i]['action'].get('type') == 'Build'
+              and str(candidates[i]['action'].get('coord')) in formed]:
+        del result[i]
     if len(result) >= len(candidates):
         return {}
     for flag in parts:

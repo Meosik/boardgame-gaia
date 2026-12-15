@@ -4793,8 +4793,7 @@ def _fed_plan_usable(state, player, planet, gaia_planned=False):
     if kind == 'Gaia':
         return True
     if kind in ('Transdim', 'Asteroid'):
-        formers = max(0, player.get('gaiaformers_total', 0) - player.get('resources', {}).get('spent_gaia_formers', 0))
-        if formers > 0:
+        if _formers_free(player):       # owner 2026-12-16, E749: formers deployed or in the Gaia area do not count
             return True
         if kind == 'Transdim':
             return gaia_planned
@@ -9363,8 +9362,8 @@ def fill_short_goal(snapshot, scores):
     return Goal(FILL_SHORT, 'root', first=index)
 
 
-# User 2026-11-28 「발타크만 넣어봐」 (rule of 2026-11-27, known-bad 30: 「즉시포밍 했으면 꼭 광산까지 지어」): BalTaks only.
-FORMED_MINE_FACTIONS = frozenset({'BalTaks'})
+# User 2026-11-28 BalTaks only (rule of 2026-11-27, known-bad 30); every faction since owner 2026-12-16, E749
+# (「포밍은 바로 지어야지 웬만하면」): the FORMED_MINE_FACTIONS gate is gone.
 
 
 def _formed_gaia_hexes(state, actor):
@@ -9391,9 +9390,7 @@ def formed_mine_scores(env, snapshot, scores):
     state, actor = snapshot['state'], snapshot.get('player')
     if actor is None or 'ActionPhase' not in state['phase'] or not _guide.get('formed_mine', False):
         return scores
-    faction = state['players'][actor]['faction']
-    if faction not in FORMED_MINE_FACTIONS:
-        return scores
+    faction = state['players'][actor]['faction']      # owner 2026-12-16, E749: no faction gate
     hexes = _formed_gaia_hexes(state, actor)
     if not hexes:
         return scores
