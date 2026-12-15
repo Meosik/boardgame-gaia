@@ -339,6 +339,14 @@ class SatelliteLimitTests(unittest.TestCase):
         self.assertFalse(owner_bans.fed_sat_ok({'round': 3, 'players': [player]}, 0, five))
         self.assertFalse(owner_bans.fed_sat_ok({'round': 6, 'players': [player]}, 0, five))
 
+    def test_fed_buildings_at_most_5(self):
+        player = {'faction': 'Xenos', 'structures': [], 'research_tracks': {}, 'federation_tokens': []}
+        state = {'round': 3, 'players': [player]}
+        five = {'type': 'FormFederation', 'hexes': [f'{q},0' for q in range(5)], 'satellite_hexes': ['0,1', '1,1']}
+        six = dict(five, hexes=five['hexes'] + ['5,0'])
+        self.assertTrue(owner_bans.fed_sat_ok(state, 0, five))
+        self.assertFalse(owner_bans.fed_sat_ok(state, 0, six))
+
     def test_later_federation_capped_at_5(self):
         self.assertEqual(self.limit(1), 5)
         self.assertEqual(self.limit(1, round_=6), 5)

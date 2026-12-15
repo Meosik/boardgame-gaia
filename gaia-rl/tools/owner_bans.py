@@ -7,7 +7,7 @@
    would reduce that QIC. Only for factions whose guide tracks include Navigation (owner 2026-12-13 clarification:
    a faction that normally goes Navigation must not pay QIC to reach a place one Navigation step would reach). Lab 183 scan: with knowledge >= 4 and a range-adding Navigation step, 27 of 155 QIC moves.
 
-3. fed_sat5: no federation with more than 5 satellites, the first one more than 4 (owner 2026-12-15, E733; was 3) (owner 2026-12-13, E690 · E691). Lab 183: 20 of 90 federations had 6+ satellites; 18 of 48 first federations had 4+.
+3. fed_sat5: no federation with more than 5 satellites, the first one more than 4 (owner 2026-12-15, E733; was 3) (owner 2026-12-13, E690 · E691). Lab 183: 20 of 90 federations had 6+ satellites; 18 of 48 first federations had 4+. Owner 2026-12-16 (E773) 「연방에 넣는 행성 5개 초과 하지 마」: also no federation with more than 5 buildings (lab 193 Terrans R2: 6 buildings for exactly 7 power).
 
 4. artifact_refill: before the seat's first federation (rounds 1-5), no Artifact (6 power tokens discarded) unless the
    tokens left in bowls 1-3 plus the 3 tokens of Gaia Project level 2 (when that step is payable now) are at least 6
@@ -51,6 +51,7 @@ RANGE_TYPES = ('Build', 'RoundBoosterTerraformBuild', 'GaiaFormation', 'EclipseA
 NAV_COST = 4
 NAV_MAX = 5
 FED_SAT_MAX = 5
+FED_BUILDINGS_MAX = 5                # owner 2026-12-16, E773: at most 5 buildings (hexes) in a federation
 FED_SAT_FIRST_MAX = 4                # owner 2026-12-15, E733: first federation 4 in every round (was 3; E691)
 ARTIFACT_DISCARD = 6                 # engine.rs ARTIFACT_EXAMINE_POWER_COST
 ARTIFACT_KEEP = 6                    # owner 2026-12-15, E734: first-federation satellites 4 (E733) + bowl floor 2 (was 5)
@@ -154,10 +155,12 @@ def fed_sat_limit(state, actor):
 
 
 def fed_sat_ok(state, actor, action):
-    """False for a FormFederation over the satellite cap; also used by capped_critical_paths (E693)."""
+    """False for a FormFederation over the satellite cap or with more than FED_BUILDINGS_MAX buildings (E773);
+    also used by capped_critical_paths (E693)."""
     if action.get('type') != 'FormFederation':
         return True
-    return len(action.get('satellite_hexes') or []) <= fed_sat_limit(state, actor)
+    return (len(action.get('satellite_hexes') or []) <= fed_sat_limit(state, actor)
+            and len(action.get('hexes') or []) <= FED_BUILDINGS_MAX)
 
 
 def capped_paths(snapshot, paths):
@@ -237,7 +240,7 @@ def fed_sat5_scores(env, snapshot, scores):
             out.add(i)
     if not out:
         return scores
-    result = tp._block_out(scores, out, 'owner 2026-12-13/12-15: federation satellites at most 4 (first) / 5')
+    result = tp._block_out(scores, out, 'owner 2026-12-13/12-15/12-16: federation satellites at most 4 (first) / 5, buildings at most 5')
     if result is not scores:
         tp.switch_hit('fed_sat5', snapshot)
         _remember(tp, snapshot, result, out)

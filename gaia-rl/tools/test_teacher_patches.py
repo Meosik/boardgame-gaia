@@ -986,14 +986,11 @@ class OpeningBudgetTests(unittest.TestCase):
         self.assertTrue(goals and goals[0].name.startswith('federation-plan-'))
         self.assertTrue(all(g.family == 'ordered' for g in goals))
         by = {g.name: g for g in goals}
-        # Fewest upgrades first (user: with enough good planets, mines alone are ideal).
+        # Fewest upgrades first; the mines-only plan (2 + 4 = 6 buildings) is dropped by the 5-building cap (E773).
         self.assertEqual([g.name for g in goals],
-                         ['federation-plan-mines', 'federation-plan-up1', 'federation-plan-up1-upfirst',
+                         ['federation-plan-up1', 'federation-plan-up1-upfirst',
                           'federation-plan-up2', 'federation-plan-up2-upfirst'])
         self.assertEqual(by['federation-plan-up1-upfirst'].steps[0].family, 'upgrade')
-        mines = by['federation-plan-mines']
-        self.assertEqual([s.coord for s in mines.steps], ['-1,0', '0,-1', '-2,0', '2,1'])   # nearest first
-        self.assertTrue(all(s.family == 'colony' for s in mines.steps))
         self.assertNotIn(far, {s.coord for g in goals for s in g.steps})
         up1 = by['federation-plan-up1'].steps
         self.assertEqual([(s.coord, s.target) for s in up1 if s.family == 'upgrade'], [('1,0', 'PlanetaryInstitute')])

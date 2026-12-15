@@ -4830,6 +4830,7 @@ FED_PLAN_RESEARCH_KNOWLEDGE = 4     # rulebook: a research step costs 4 knowledg
 FED_PLAN_START = 3
 FED_GROUP2_START = 4                # fed_group2 (user 2026-11-28): distance-2 groups, a plan starts at power 4
 FED_PLAN_POWER = 7
+FED_PLAN_MAX_BUILDINGS = 5  # owner 2026-12-16, E773: at most 5 buildings in a federation (owner_bans.FED_BUILDINGS_MAX)
 FED_PLAN_TWO_POWER = 2
 FED_PLAN_LAST_ROUND = 5
 FED_PLAN_MAX_STEPS = 1
@@ -4996,6 +4997,8 @@ def fed_plan_goals(snapshot, menu=()):
             if lim != limit:
                 continue
             rest = mines_for[need - gain]
+            if len(hexes) + len(colonies[:rest]) > FED_PLAN_MAX_BUILDINGS:
+                continue
             steps = tuple(colonies[:rest]) + ups
             satellites = sum(d - 1 for d, _, _ in planets[:rest]) + group_gaps
             name = shape if shape else ('mines' if gain == 0 else f'up{gain}')
