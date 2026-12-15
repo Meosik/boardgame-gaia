@@ -297,6 +297,85 @@ class SwitchTest(unittest.TestCase):
         self.assertEqual(tp.SWITCHES['own3']['flag'], 'own3')
         self.assertFalse(tp._guide.get('own3'))
 
+    def _solo_env(self):
+        tp = self._own_env()
+        import four_factions.preparation as p
+        saved = (p.rollout, p.Policies.rank, tp._solo['root'])
+        self.addCleanup(lambda: (setattr(p, 'rollout', saved[0]), setattr(p.Policies, 'rank', saved[1]),
+                                 tp._solo.update(root=saved[2])))
+        calls = []
+
+        def inner_rank(self, env, snapshot):
+            calls.append(snapshot['player'])
+            return [(0.5, 'inner')] * len(snapshot['candidates'])
+        seen = []
+
+        def inner_rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs):
+            seen.append(tp._solo['root'])
+            if kwargs.get('boom'):
+                raise RuntimeError('boom')
+            return {'value': 1}
+        p.rollout, p.Policies.rank = inner_rollout, inner_rank
+        tp.install_solo_rollout()
+        tp.install_solo_rollout()                                          # idempotent
+        self.assertIs(p.rollout.__wrapped__, inner_rollout)
+        self.assertIs(p.Policies.rank.__wrapped__, inner_rank)
+        return tp, p, calls, seen
+
+    @staticmethod
+    def _cands(*actions):
+        return {'player': 1, 'candidates': [{'action': a} for a in actions]}
+
+    def test_solo_off_and_root_seat(self):
+        tp, p, calls, seen = self._solo_env()
+        snap = self._cands({'type': 'Build'}, {'type': 'Pass'})
+        tp._solo['root'] = 0
+        self.assertEqual(p.Policies.rank(None, None, snap)[1], (0.5, 'inner'))   # off: inner rank
+        tp._guide['solo_rollout'] = True
+        tp._solo['root'] = None
+        self.assertEqual(p.Policies.rank(None, None, snap)[1], (0.5, 'inner'))   # no rollout: inner rank
+        tp._solo['root'] = 1
+        self.assertEqual(p.Policies.rank(None, None, snap)[1], (0.5, 'inner'))   # root seat: inner rank
+        self.assertEqual(len(calls), 3)
+        wrapper = p.rollout
+        tp._guide['solo_rollout'] = False
+        tp._solo['root'] = None
+        wrapper(None, {'player': 0}, 1, None, None, 0)
+        self.assertIsNone(seen[-1])                                        # off: no root recorded
+
+    def test_solo_other_seat_passes_or_declines(self):
+        from four_factions.preparation import best_index
+        tp, p, calls, seen = self._solo_env()
+        tp._guide['solo_rollout'] = True
+        tp._solo['root'] = 0
+        snap = self._cands({'type': 'Build'}, {'type': 'Pass', 'booster': 3}, {'type': 'Pass', 'booster': 4})
+        scores = p.Policies.rank(None, None, snap)
+        self.assertEqual(best_index(scores, range(3)), 1)                  # first Pass
+        charge = self._cands({'type': 'ChargePower', 'accept': True}, {'type': 'ChargePower', 'accept': False})
+        self.assertEqual(best_index(p.Policies.rank(None, None, charge), range(2)), 1)
+        other = self._cands({'type': 'Build'}, {'type': 'Research'})
+        p.Policies.rank(None, None, other)                                 # no Pass, no decline: normal ranking
+        self.assertEqual(calls, [1])
+        self.assertEqual(len([h for h in tp.SWITCH_HITS if h[0] == 'solo_rollout']), 2)
+
+    def test_solo_context_cleared(self):
+        tp, p, calls, seen = self._solo_env()
+        wrapper = p.rollout
+        tp._guide['solo_rollout'] = True
+        self.assertEqual(wrapper(None, {'player': 2}, 1, None, None, 0), {'value': 1})
+        self.assertEqual(seen[-1], 2)
+        self.assertIsNone(tp._solo['root'])
+        with self.assertRaises(RuntimeError):
+            wrapper(None, {'player': 3}, 1, None, None, 0, boom=True)
+        self.assertEqual(seen[-1], 3)
+        self.assertIsNone(tp._solo['root'])
+
+    def test_solo_registered(self):
+        tp = self._own_env()
+        self.assertEqual(tp.SWITCHES['solo_rollout']['flag'], 'solo_rollout')
+        self.assertEqual(tp.SWITCHES['solo_rollout']['entry'], 'E741')
+        self.assertFalse(tp._guide.get('solo_rollout'))
+
     def test_specs_load(self):
         for name in ('teacher-current-cap60-p2.json', 'teacher-current-pinow-fillshort-cap60-p2.json'):
             spec = json.loads((TOOLS/name).read_text())

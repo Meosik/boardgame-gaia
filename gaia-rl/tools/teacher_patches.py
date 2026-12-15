@@ -2233,6 +2233,61 @@ def install_charge_r3():
     p.rollout, p.leaf_value = rollout, leaf_value
 
 
+# switch solo_rollout (E741, owner 2026-12-15): inside a search rollout the seats other than the rollout's root seat
+# (snapshot['player'] of the rollout's first snapshot, the seat whose decision is searched) are not ranked: a Pass
+# candidate is taken (the first one), else the decline of a charge offer (ChargePower accept=False), else the normal
+# ranking. The deciding seat is the same snapshot['player'] preparation.rollout tests against its actor.
+_solo = {'root': None}
+
+
+def solo_scores(snapshot):
+    """Synthetic scores (best_index picks the one live entry) for a non-root seat, or None to rank normally."""
+    from current_actions.conservation import BLOCKED, PREFIX
+    cands = snapshot['candidates']
+    pick = next((i for i, c in enumerate(cands) if c['action'].get('type') == 'Pass'), None)
+    if pick is None:
+        pick = next((i for i, c in enumerate(cands)
+                     if c['action'].get('type') == 'ChargePower' and c['action'].get('accept') is False), None)
+    if pick is None:
+        return None
+    return [(1.0, 'solo_rollout') if i == pick else (BLOCKED, PREFIX+'solo_rollout') for i in range(len(cands))]
+
+
+def install_solo_rollout():
+    """Wrappers on preparation.rollout (records the root seat for the rollout's duration) and Policies.rank
+    (idempotent). Off (flag not set) or outside a rollout: calls straight through."""
+    import four_factions.preparation as p
+    inner_rollout, inner_rank = p.rollout, p.Policies.rank
+    if not getattr(inner_rollout, '_solo_rollout', False):
+        def rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs):
+            if not _guide.get('solo_rollout'):
+                return inner_rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs)
+            saved = _solo['root']
+            _solo['root'] = snapshot['player']
+            try:
+                return inner_rollout(env, snapshot, first, goal, policies, deadline, *args, **kwargs)
+            finally:
+                _solo['root'] = saved
+        rollout.__wrapped__ = getattr(inner_rollout, '__wrapped__', inner_rollout)
+        rollout._inner = inner_rollout
+        rollout._solo_rollout = True
+        p.rollout = rollout
+    if not getattr(inner_rank, '_solo_rollout', False):
+        def rank(self, env, snapshot):
+            root = _solo['root']
+            if root is not None and _guide.get('solo_rollout') and snapshot['player'] != root:
+                scores = solo_scores(snapshot)
+                if scores is not None:
+                    switch_hit('solo_rollout', snapshot)
+                    return scores
+            return inner_rank(self, env, snapshot)
+        rank.__wrapped__ = inner_rank
+        rank._solo_rollout = True
+        if getattr(inner_rank, '_parallel', False):
+            rank._parallel = True
+        p.Policies.rank = rank
+
+
 def guide_r1_charge3(seed, **kwargs):
     """Teacher factory: guide_r1 with rounds 0-3 compared at round 4 in charges, not VP."""
     teacher = guide_r1(seed, **kwargs)
@@ -10748,6 +10803,8 @@ SWITCHES = {
                   'what': 'a comparison identical to an earlier one in the same decision reuses its result (same slot, no new rollout)'},
     'own3': {'flag': 'own3', 'status': 'trial', 'entry': 'E628', 'hits': True,
              'what': 'rounds 1-3: a comparison ends after the root seat finished 3 of its own turns (charge leaf there), not at the start of round 4'},
+    'solo_rollout': {'flag': 'solo_rollout', 'status': 'trial', 'entry': 'E741', 'hits': True,
+                     'what': 'owner 2026-12-15: in search rollouts the seats other than the root seat do not run the ranking: they pass (first Pass candidate) or decline charge offers, else rank as usual; the root seat is unchanged'},
     'bigbooster_value': {'flag': 'bigbooster_value', 'status': 'trial', 'entry': 'E707/E715', 'hits': False,
                          'what': "starting booster: the big-building booster counts full pass VP with a planned big building, else sits just below the mine 1-VP booster (4 power as 0.01 tie-break, above plain 4-charge boosters); round-tile priority only with a planned big building; Taklons/Nevlas first boosters unchanged"},
     'needs_per_booster': {'flag': 'needs_per_booster', 'status': 'trial', 'entry': 'E710', 'hits': False,
@@ -10827,6 +10884,8 @@ def teacher_current(seed, switches=(), **kwargs):
         install_kind_slots()
     if 'reuse_dup' in switches:
         install_reuse_dup()
+    if 'solo_rollout' in switches:
+        install_solo_rollout()
     if 'place_rules' in switches:
         install_place_rules_choose()
     if 'bescods_rules' in switches:
