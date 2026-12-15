@@ -21,6 +21,7 @@ KEYS = ('ore', 'credits', 'knowledge', 'qic', 'power_bowls', 'power')
 def res(snap, seat):
     p = snap['state']['players'][seat]
     out = {k: v for k, v in p.items() if isinstance(v, dict) and any(x in str(v) for x in ('qic', 'ore'))}
+    out['research'] = p.get('research_tracks')
     return out or sorted(p)
 
 
