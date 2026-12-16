@@ -142,9 +142,18 @@ class SourceTracksTests(unittest.TestCase):
         out, _ = self.run_src(acts, scores=scores)
         self.assertIs(out, scores)
 
-    def test_rebellion_tile_family(self):
+    def test_rebellion_different_tiles_untouched(self):
+        """E369: a good tile on an off-source column vs another tile on a source column is the tile prune's call."""
         acts = [{'type': 'RebellionGainTechTile', 'tile': 2, 'track': 'ArtificialIntelligence'},
                 {'type': 'RebellionGainTechTile', 'tile': 4, 'track': 'Economy'}, PASS]
+        out, scores = self.run_src(acts)
+        self.assertIs(out, scores)
+
+    def test_same_tile_track_choice(self):
+        """A free-track tile: the same tile on AI or Economy -> Economy."""
+        tile = {'kind': 'Standard', 'tile': 13}
+        acts = [{'type': 'Upgrade', 'coord': '0,0', 'tech_tile_choice': dict(tile, advance_track='ArtificialIntelligence')},
+                {'type': 'Upgrade', 'coord': '0,0', 'tech_tile_choice': dict(tile, advance_track='Economy')}, PASS]
         out, _ = self.run_src(acts)
         self.assertEqual(live(out), [False, True, True])
 
