@@ -88,14 +88,19 @@ def credit_ratio(player):
     return credits/ore if ore else ORE_CREDIT_RATIO
 
 
-def balanced_materials(state, resources, ore_income=0, ratio=ORE_CREDIT_RATIO):
+def balanced_materials(state, resources, ore_income=0, ratio=ORE_CREDIT_RATIO, credit_income=None):
     """materials() with B1-1 balance (uiqoo B01 principle 1: resources in balance, ore always short).
     Credits convert to nothing (only ore -> credits exists), so credits beyond ratio x (ore held + next
     income's ore) are worth 0 until more ore arrives; ratio = credit_ratio(player) (situational, E788),
-    1.8 = the source's average. Other resources unchanged."""
+    1.8 = the source's average. Other resources unchanged.
+    With ore_credit (E816) ore converts to nothing either, so ore beyond (credits + next credit income) / ratio
+    is worth 0 until credits arrive (E823); pass credit_income to turn this on."""
     capped = dict(resources)
     capped['credits'] = min(resources.get('credits', 0),
                             ratio*(resources.get('ore', 0) + max(0, ore_income)))
+    if credit_income is not None:
+        capped['ore'] = min(resources.get('ore', 0),
+                            (resources.get('credits', 0) + max(0, credit_income))/ratio)
     return materials(state, capped)
 
 
