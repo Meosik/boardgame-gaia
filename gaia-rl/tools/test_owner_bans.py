@@ -500,38 +500,31 @@ class MineFirstFedGatherBase(unittest.TestCase):
         return live(fn(None, s, [(1.0 - 0.1*i, 'x') for i in range(len(actions))]))
 
 
-class UpgradeOreTests(MineFirstFedGatherBase):
-    """Owner 2026-12-16: Taklons and Nevlas keep ore for the cheapest open mine when upgrading."""
-    # ore_now 3: mine 0 -> 2 left (cost 1), mine 1 -> 1 left (cost 2); upgrade 2 -> 0 left, upgrade 3 -> 1 left
+class OreTerraformTests(unittest.TestCase):
+    """Owner 2026-12-16: no 3-ore terraform steps for a mine (terraforming level 0-1)."""
+    # ore_now 6: mine 0 -> 1 spent (kept), mine 1 -> 4 spent (banned), power action with coord -> 5 spent (banned)
     ACTS = [{'type': 'Build', 'coord': '8,0'}, {'type': 'Build', 'coord': '5,0'},
-            {'type': 'Upgrade', 'coord': '0,0', 'to': 'TradingStation'},
-            {'type': 'Upgrade', 'coord': '1,0', 'to': 'TradingStation'}, PASS]
-    AFTER = {0: 2, 1: 1, 2: 0, 3: 1, 4: 3}
+            {'type': 'PowerAction', 'coord': '3,0'}, PASS]
+    AFTER = {0: 5, 1: 2, 2: 1, 3: 6}
 
-    def run_(self, faction='Taklons', rnd=2, acts=None):
-        acts = self.ACTS if acts is None else acts
-        s = snap(acts, {}, faction=faction)
-        s['state']['round'] = rnd
-        s['state']['players'][0]['resources']['ore'] = 3
-        scores = [(1.0 - 0.1 * i, 'x') for i in range(len(acts))]
-        out = owner_bans._upgrade_ore_banned(s['state'], 0, s, scores, lambda i: self.AFTER[i])
+    def run_(self, level=0, faction='Xenos', supply=0):
+        s = snap(self.ACTS, {}, faction=faction)
+        s['state']['players'][0]['research_tracks']['terraforming'] = level
+        s['state']['players'][0]['resources']['ore'] = 6
+        scores = [(1.0 - 0.1 * i, 'x') for i in range(len(self.ACTS))]
+        out = owner_bans._ore_terraform_banned(s['state'], 0, s, scores, lambda i: self.AFTER[i], lambda: supply)
         return sorted(out)
 
-    def test_upgrade_below_cheapest_mine_banned(self):
-        self.assertEqual(self.run_(), [2])
+    def test_level_0_four_ore_banned_one_ore_kept(self):
+        self.assertEqual(self.run_(0), [1, 2])
+        self.assertEqual(self.run_(1), [1, 2])
 
-    def test_nevlas_and_round_3(self):
-        self.assertEqual(self.run_('Nevlas', 3), [2])
+    def test_level_2_nothing_banned(self):
+        self.assertEqual(self.run_(2), [])
 
-    def test_round_1_and_4_nothing(self):
-        self.assertEqual(self.run_(rnd=1), [])
-        self.assertEqual(self.run_(rnd=4), [])
-
-    def test_terrans_nothing(self):
-        self.assertEqual(self.run_('Terrans'), [])
-
-    def test_no_live_mine_nothing(self):
-        self.assertEqual(self.run_(acts=self.ACTS[2:]), [])
+    def test_darkanians_without_supply_nothing_banned(self):
+        self.assertEqual(self.run_(0, 'Darkanians', 0), [])
+        self.assertEqual(self.run_(0, 'Darkanians', 1), [1, 2])
 
 
 class FedGatherTests(MineFirstFedGatherBase):

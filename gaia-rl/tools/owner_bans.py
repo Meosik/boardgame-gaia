@@ -46,9 +46,10 @@
 11. fed_adjacent: in rounds 1-5, no mine (Build-type candidates and every bonus_build_coord free mine) on a hex at distance 1 from the acting player's own federated hexes, all factions except Ivits; no exception for the own formed Gaia planet (owner E775: it should have joined the federation earlier). Owner 2026-12-16 「이미 연방 지어진 곳 바로 옆에 주황색 행성 테라포밍했던데」 (E774); lab 193 Terrans terraformed and mined a planet right next to their own federation. Engine reason (gaia-engine/src/rules/engine.rs federation_touches_an_existing_federation): a new federation may not have a building or satellite adjacent to an own federated hex, so such a mine can never join a later federation.
 12. approach: in rounds 1-4, all factions, when none of the acting seat's structures is within 2 hexes of an opponent structure (and an opponent structure exists), mine candidates (Build-type and proto-TF coords, not FormFederation) are narrowed toward the opponents: if the best candidate gets within 2, every mine farther than 2 is banned, otherwise every mine farther than the best distance is banned. Mines on a current federation-plan coordinate and on the own formed Gaia planet are exempt and do not count for the best distance; non-mine candidates are never touched. Owner 2026-12-16 「배치가 이상한 경우 어디에도 상대방과 근접하지 않은 경우가 있지. 그럴 때 최대한 상대방에게 가까워지려는 시도를 했으면」 (E773 · E775).
 13. nevlas_pi_knowledge: Nevlas FreeAction PowerToGaiaKnowledge is banned when it moves more than 2 tokens before the Planetary Institute (more than 1 after it), or does not complete a research step (allowed only with knowledge < 4 and knowledge + count >= 4), any round. Owner 2026-12-16 「네블라스 의회 이후 파워->지식 최대 2」 (E777), revised 「의회 열기전은 2개 의회 연 후 한개」 (E778).
-14. upgrade_ore: Taklons and Nevlas, rounds 2-3 (round 1 keeps the source openings), action phase: a live Upgrade that leaves less ore than the cheapest live mine costs is banned (ore read by forking each candidate). Owner 2026-12-16.
+14. (removed 2026-12-16, owner 「지우고」: upgrade_ore read only stock ore, not income)
 15. fed_gather: Ambas and Itars, rounds 1-3, before the first federation: when a live mine lies within 2 of the main building group (highest power chain, link distance 2), live mines not near it are banned (federation-plan and formed Gaia coords exempt). Owner 2026-12-16.
 16. resource_balance (env GAIA_RESOURCE_BALANCE=1): the stock value counts credits only up to 1.8 x (ore + next ore income), B1-1. Owner 2026-12-16 「자료에 기반해서 자원 밸런스를 맞출 수 있도록」.
+17. ore_terraform: a mine whose terraform steps are paid at 3 ore per step (terraforming level 0–1) is banned, every faction and round; Darkanians with no terraforming supply excepted (source C1 B01-S47 · SH03-S05, SHDK-S18). Owner 2026-12-16 「테라포밍에 2 3광석 쓰는거 금지」 — 2-ore steps (level 2) stay allowed (B1-8 soft).
 
 All are hard bans through teacher_patches._block_out, which never empties the menu."""
 import json
@@ -627,10 +628,9 @@ def approach_scores(env, snapshot, scores):
     return result
 
 
-UPGRADE_ORE_FACTIONS = frozenset({'Taklons', 'Nevlas'})
-UPGRADE_ORE_FIRST_ROUND = 2
-UPGRADE_ORE_LAST_ROUND = 3
-UPGRADE_ORE_REASON = 'owner 2026-12-16: Taklons and Nevlas keep ore for the cheapest open mine when upgrading in rounds 2-3 (upgrade_ore)'
+ORE_TERRAFORM_MAX_LEVEL = 1       # engine terraforming.rs COST_PER_STEP = [3,3,2,1,1,1]: levels 0-1 pay 3 ore per step
+ORE_TERRAFORM_MIN_SPENT = 4       # the mine's 1 ore + at least one 3-ore step
+ORE_TERRAFORM_REASON = 'B01-S47 · SH03-S05 (conflicts/general-and-lf.md C1): no 3-ore terraform step for a mine; Darkanians without terraforming supply excepted (ore_terraform)'
 
 FED_GATHER_FACTIONS = frozenset({'Ambas', 'Itars'})
 FED_GATHER_LAST_ROUND = 3
@@ -654,22 +654,26 @@ def _live_mines(snapshot, scores):
     return found
 
 
-def _upgrade_ore_banned(state, actor, snapshot, scores, ore_after):
-    """Upgrades after which the seat could not pay its cheapest live mine; ore_after(i) = ore after candidate i."""
+def _ore_terraform_banned(state, actor, snapshot, scores, ore_after, darkanian_supply):
+    """Mine candidates (live mines and PowerAction with a coord) that spend >= 4 ore at terraforming level 0-1; ore_after(i) = ore after candidate i."""
     player = state['players'][actor]
-    if player.get('faction') not in UPGRADE_ORE_FACTIONS or not UPGRADE_ORE_FIRST_ROUND <= (state.get('round') or 0) <= UPGRADE_ORE_LAST_ROUND:
+    if ((player.get('research_tracks') or {}).get('terraforming') or 0) > ORE_TERRAFORM_MAX_LEVEL:
         return set()
-    mines = _live_mines(snapshot, scores)
-    if not mines:
+    if player.get('faction') == 'Darkanians' and darkanian_supply() == 0:
         return set()
     from current_actions.conservation import blocked
+    cands = set(_live_mines(snapshot, scores))
+    for i, c in enumerate(snapshot['candidates']):
+        a = c['action']
+        if a.get('type') == 'PowerAction' and a.get('coord') is not None and not blocked(scores[i]):
+            cands.add(i)
+    if not cands:
+        return set()
     ore_now = (player.get('resources') or {}).get('ore') or 0
-    cheapest = min(max(0, ore_now - ore_after(i)) for i in mines)
-    return {i for i, c in enumerate(snapshot['candidates'])
-            if c['action'].get('type') == 'Upgrade' and not blocked(scores[i]) and ore_after(i) < cheapest}
+    return {i for i in cands if ore_now - ore_after(i) >= ORE_TERRAFORM_MIN_SPENT}
 
 
-def upgrade_ore_scores(env, snapshot, scores):
+def ore_terraform_scores(env, snapshot, scores):
     found = _acting(snapshot)
     if not found:
         return scores
@@ -680,12 +684,12 @@ def upgrade_ore_scores(env, snapshot, scores):
         after = json.loads(env.fork(snapshot['decision_id'], i).snapshot_json())
         return (after['state']['players'][actor]['resources'] or {}).get('ore') or 0
 
-    out = _upgrade_ore_banned(state, actor, snapshot, scores, ore_after)
+    out = _ore_terraform_banned(state, actor, snapshot, scores, ore_after, lambda: tp.darkanian_terraforming(snapshot))
     if not out:
         return scores
-    result = tp._block_out(scores, out, UPGRADE_ORE_REASON)
+    result = tp._block_out(scores, out, ORE_TERRAFORM_REASON)
     if result is not scores:
-        tp.switch_hit('upgrade_ore', snapshot)
+        tp.switch_hit('ore_terraform', snapshot)
         _remember(tp, snapshot, result, out)
     return result
 
@@ -956,8 +960,8 @@ def install():
     tp._wrap_rank('_fed_adjacent', fed_adjacent_scores)
     tp._guide['approach'] = True
     tp._wrap_rank('_approach', approach_scores)
-    tp._guide['upgrade_ore'] = True
-    tp._wrap_rank('_upgrade_ore', upgrade_ore_scores)
+    tp._guide['ore_terraform'] = True
+    tp._wrap_rank('_ore_terraform', ore_terraform_scores)
     tp._guide['fed_gather'] = True
     tp._wrap_rank('_fed_gather', fed_gather_scores)
     tp._guide['pa_first'] = True
