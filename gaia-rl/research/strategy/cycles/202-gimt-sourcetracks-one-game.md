@@ -76,7 +76,15 @@ was on it). Economy tile side of this game: **VictoryPoints (back) → Economy c
 - **Idle resources at pass** (mid-game, carried over, not lost): Taklons R1 c10 o8, R4 c7 o7 k5; Geodens R5 c14 o9 k5;
   Moweyds R2 k6; QIC 3 at R3 pass for Moweyds and Geodens. End stock small (≤ c8). Free actions over the game:
   power burned Itars 10 (6×1, 2×2), Taklons 5, Moweyds 3, Geodens 1; QIC → ore Moweyds 3, Taklons 2, Geodens 1;
-  ore → credits Taklons 8, Moweyds 3, Geodens 3, Itars 2 (decision log count).
+  ore → credits Taklons 6 (E814 said 8 — corrected E815), Moweyds 3, Geodens 3, Itars 2 (decision log count).
+- E815 (user 「광석 돈으로 바꾸는거 아직도 안막았어? 파워는 의회 능력때문에 10개 태운거지?」): ore → credits is already
+  payment-only (E368, `teacher_patches.py:8283` CONV_PAY); all 7 conversions are followed by a paid action of the same
+  seat (lab, TS ×2, PI, mine, Moweyds ship credit-terraform) except Itars R5 2 ore → next action a federation (no
+  credit cost) — open. Moweyds R4 3 ore → credits → ship credit-terraform: ore turned into terraforming money, a way
+  around ore_terraform (E788) — open. Itars burns: engine puts each burned token in the Gaia area
+  (`gaia-engine/src/rules/engine.rs:7828`, faction ability, no token lost); 4 there at the Gaia phase → tech tile
+  with the institute (built R3). Burns R1 1 · R2 1 (before the institute) · R3 2 · R5 6 → one tile (R5 step 258,
+  standard 6); R3's 2 gave no tile.
 
 ## Proposal (user decision, nothing queued)
 
