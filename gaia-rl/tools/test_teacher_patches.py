@@ -2485,6 +2485,18 @@ class OpeningBudgetTests(unittest.TestCase):
         self.assertTrue(any(INCOME['science'][2]))                # the table rows used above are not empty
         self.assertTrue(any(a != b for a, b in zip(economy[3], economy[2])))
 
+    def test_economy_cap_by_lost_fleet_economy_tile_side(self):
+        power = {'research_board': {'economy_research_tile_side': 'Power'}}
+        vp = {'research_board': {'economy_research_tile_side': 'VictoryPoints'}}
+        self.assertEqual(tp._economy_cap(power), 2)
+        self.assertEqual(tp._economy_cap(vp), 4)
+        self.assertEqual(tp._economy_cap({}), 2)
+        self.assertEqual(tp._economy_cap(None), 2)
+        player = {'faction': 'Taklons', 'research_tracks': {}}
+        with mock.patch.object(tp, '_part', lambda p, name: name == 'mj01'):
+            self.assertEqual(tp._track_caps(player, state=power)['economy'], 2)
+            self.assertEqual(tp._track_caps(player, state=vp)['economy'], 4)
+
     def test_research_when_land_leads_range_without_land_and_economy_when_safe(self):
         state = {'round': 2, 'phase': {'ActionPhase': {}},
                  'players': [{'faction': 'Terrans', 'research_tracks': {'economy': 0}}]}

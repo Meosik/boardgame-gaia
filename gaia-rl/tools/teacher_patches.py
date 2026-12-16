@@ -955,7 +955,7 @@ def _track_income_excess(state, player):
     level = player['research_tracks']['economy']
     counted = level if tracks[:1] == ('economy',) else min(level, ECONOMY_COUNTED.get(faction, ECONOMY_SWEET))
     if _part(player, 'mj01'):
-        cap = MJ_ECONOMY_CAP
+        cap = _economy_cap(state)
         if _guide.get('darkanians_rules') and faction == 'Darkanians':           # R4-1 Economy 4 when it pays (E676)
             import darkanians_rules
             cap = darkanians_rules.economy_counted(state, player, cap)
@@ -3419,6 +3419,15 @@ TRACK_STEPS = {'Gleens': ((1, 'navigation', 2),),
 # steps a round are enough); Darkanians skip Terraforming and get Navigation 3 early, then Economy / AI (MJ01-11, the
 # TF Mars and Eclipse ships carry the expansion); Geodens may take Gaia 1 (MJ01-20). Order and scope only.
 MJ_ECONOMY_CAP = 2
+MJ_ECONOMY_CAP_VP_SIDE = 4      # owner 2026-12-16 (E811): SH11-06, the VictoryPoints back side level 4 is slightly better
+
+
+def _economy_cap(state):
+    """mj01 Economy cap by the Lost Fleet economy tile side (E811): Power side 2 (MJ01-10), VictoryPoints side 4 (SH11-06)."""
+    side = ((state or {}).get('research_board') or {}).get('economy_research_tile_side')
+    return MJ_ECONOMY_CAP_VP_SIDE if side == 'VictoryPoints' else MJ_ECONOMY_CAP
+
+
 MJ_TRACK_CAPS = {'Terrans': {'gaia': 1}, 'SpaceGiants': {'terraforming': 0},
                  'Darkanians': {'terraforming': 0}, 'Geodens': {'gaia': 1}, 'Taklons': {'gaia': 1}}
 MJ_TRACK_STEPS = {'Firaks': ((1, 'economy', 2), (3, 'navigation', 2)),
@@ -3511,6 +3520,8 @@ def _track_caps(player, table=True, state=None):
     """{track: cap} — TRACK_CAPS (when `table`), with the mj01 Economy cap and corrections on top; ambas_rules (with
     `state`): the Gaia cap by its condition (E667)."""
     caps = _track_caps_table(player, table)
+    if state is not None and _part(player, 'mj01') and _economy_cap(state) > MJ_ECONOMY_CAP:   # E811 VictoryPoints side
+        caps['economy'] = min(TRACK_CAPS.get(player['faction'], {}).get('economy', 5) if table else 5, _economy_cap(state))
     if state is not None and _guide.get('ambas_rules') and player['faction'] == 'Ambas':   # R4-4/R10-3 (E667)
         import ambas_rules
         caps['gaia'] = ambas_rules.gaia_cap(state, player)
