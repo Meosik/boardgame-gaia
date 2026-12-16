@@ -507,8 +507,9 @@ class OreTerraformTests(unittest.TestCase):
             {'type': 'PowerAction', 'coord': '3,0'}, PASS]
     AFTER = {0: 5, 1: 2, 2: 1, 3: 6}
 
-    def run_(self, level=0, faction='Xenos', supply=0):
+    def run_(self, level=0, faction='Xenos', supply=0, rnd=1):
         s = snap(self.ACTS, {}, faction=faction)
+        s['state']['round'] = rnd
         s['state']['players'][0]['research_tracks']['terraforming'] = level
         s['state']['players'][0]['resources']['ore'] = 6
         scores = [(1.0 - 0.1 * i, 'x') for i in range(len(self.ACTS))]
@@ -525,6 +526,10 @@ class OreTerraformTests(unittest.TestCase):
     def test_darkanians_without_supply_nothing_banned(self):
         self.assertEqual(self.run_(0, 'Darkanians', 0), [])
         self.assertEqual(self.run_(0, 'Darkanians', 1), [1, 2])
+
+    def test_darkanians_exception_round_1_only(self):
+        self.assertEqual(self.run_(0, 'Darkanians', 0, rnd=1), [])
+        self.assertEqual(self.run_(0, 'Darkanians', 0, rnd=2), [1, 2])
 
 
 class FedGatherTests(MineFirstFedGatherBase):
