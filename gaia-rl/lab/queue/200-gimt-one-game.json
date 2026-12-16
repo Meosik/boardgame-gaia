@@ -1,0 +1,7 @@
+{
+  "kind": "command",
+  "note": "사용자(2026-12-16 「기오덴, 아이타, 타클론, 모웨이드로 겜 돌려보자. 뭐가 문젠지」, E803 · E804): 관찰 한 판, A/B 아님. 199 스펙(teacher_current 전 규칙 + owner_bans tf_reserve) 그대로, 네 좌석 같은 교사, 새 고정 시드 gimt-quartet-729(Moweyds · Itars · Geodens · Taklons, find_seeds.py로 찾음), 6R 끝까지(멈춤 없음). 읽을 것: ① 건강 — 완주, 오류 · 타임아웃 · 폴백 0 ② 종족별 라운드별 새 건물(lab/scratch_199_rounds.py 방식; 199 좌석당 지오덴 1.8 · 아이타 2.0 · 타클론 2.5 · 모웨이드 5.5) ③ 첫 연방 라운드 · 6R까지 연방 수(federation_token_counts) ④ 지오덴 · 아이타 · 타클론 R2–R3 차례마다 고른 것과 그때 광산 후보 유무, 모웨이드는 건물 덩어리 파워값 · 합법 연방 기회 ⑤ 최종 VP(참고). 한계: 한 판. 예상 ≈15–25분, 제한 2시간.",
+  "run": ["bash", "-c", "set -e; /home/sohegi/.cargo/bin/cargo build --release --features python --config \"env.PYO3_PYTHON='$0'\"; \"$0\" tools/engine_copy.py runs/lab-200-gimt-one-game-engine; export GAIA_ENGINE_FIXES_2=1 GAIA_RESOURCE_BALANCE=1 GAIA_FEDERATION_SATELLITE_CAP=4,5 GAIA_FEDERATION_ONE_ROUTE=1 GAIA_ENGINE_COPY=\"$PWD/runs/lab-200-gimt-one-game-engine\" PYTHONPATH=\"$PWD/runs/lab-200-gimt-one-game-engine:baseline-teacher-20260917:tools\"; \"$0\" tools/teacher_ab.py run --teacher-a \"$1\" --teacher-b \"$1\" --games 1 --single --seeds gimt-quartet-729 --comparisons 4 --jobs \"$2\" --fast-copy --output runs/lab-200-gimt-one-game; exec \"$0\" tools/federation_token_counts.py runs/lab-200-gimt-one-game --list", "{python}", "tools/teacher-current-allrules-advlead-bigbooster-cmp4-cap15-p4.json", "{jobs}"],
+  "metrics": "runs/lab-200-gimt-one-game/results.json",
+  "timeout_hours": 2
+}
