@@ -49,7 +49,7 @@
 14. (removed 2026-12-16, owner 「지우고」: upgrade_ore read only stock ore, not income)
 15. fed_gather: Ambas and Itars, rounds 1-3, before the first federation: when a live mine lies within 2 of the main building group (highest power chain, link distance 2), live mines not near it are banned (federation-plan and formed Gaia coords exempt). Owner 2026-12-16.
 16. resource_balance (env GAIA_RESOURCE_BALANCE=1): the stock value counts credits only up to 1.8 x (ore + next ore income), B1-1. Owner 2026-12-16 「자료에 기반해서 자원 밸런스를 맞출 수 있도록」.
-17. ore_terraform: a mine that spends at least 4 ore (the mine's 1 ore + more than 2 terraform ore) is banned, at every terraforming level, every faction and round: at most 2 ore of terraforming per mine; Darkanians with no terraforming supply in round 1 excepted (source C1 B01-S47 · SH03-S05, SHDK-S18, B1-8). Owner 2026-12-16 「광산 하나에 건설비 말고 테라포밍 광석 합계 2개까지는 인정」.
+17. ore_terraform: a mine that spends at least 4 ore (the mine's 1 ore + more than 2 terraform ore) is banned, at every terraforming level, every faction and round: at most 2 ore of terraforming per mine; Darkanians with no terraforming supply in round 1 excepted (source C1 B01-S47 · SH03-S05, SHDK-S18, B1-8). Owner 2026-12-16 「광산 하나에 건설비 말고 테라포밍 광석 합계 2개까지는 인정」. Companion (E793): in rounds 1-2, when this ban leaves no live mine and a live Pass with the terraform or range booster exists, the other live Passes are banned too.
 
 All are hard bans through teacher_patches._block_out, which never empties the menu."""
 import json
@@ -670,6 +670,29 @@ def _ore_terraform_banned(state, actor, snapshot, scores, ore_after, darkanian_s
     return {i for i in cands if ore_now - ore_after(i) >= ORE_TERRAFORM_MIN_SPENT}
 
 
+TF_SUPPLY_REASON = 'owner 2026-12-16: no mine without a 3-ore terraform step is left, pass with the terraform or range booster (ore_terraform supply, E793)'
+
+
+def _supply_pass_banned(state, snapshot, scores, out):
+    """Rounds 1-2, every live mine banned by ore_terraform and a live terraform/range booster pass exists: the other live passes."""
+    if (state.get('round') or 0) > 2:
+        return set()
+    mines = _live_mines(snapshot, scores)
+    if any(i not in out for i in mines):
+        return set()
+    from current_actions.conservation import blocked
+    tp = _tp()
+    passes = {}
+    for i, c in enumerate(snapshot['candidates']):
+        a = c['action']
+        if a.get('type') == 'Pass' and not blocked(scores[i]):
+            passes[i] = a.get('booster_id')
+    wanted = {tp.TERRA_B, tp.RANGE_B}
+    if not any(b in wanted for b in passes.values()):
+        return set()
+    return {i for i, b in passes.items() if b not in wanted}
+
+
 def ore_terraform_scores(env, snapshot, scores):
     found = _acting(snapshot)
     if not found:
@@ -688,6 +711,13 @@ def ore_terraform_scores(env, snapshot, scores):
     if result is not scores:
         tp.switch_hit('ore_terraform', snapshot)
         _remember(tp, snapshot, result, out)
+    extra = _supply_pass_banned(state, snapshot, scores, out)
+    if extra:
+        supplied = tp._block_out(result, extra, TF_SUPPLY_REASON)
+        if supplied is not result:
+            tp.switch_hit('ore_terraform_supply', snapshot)
+            _remember(tp, snapshot, supplied, extra)
+            result = supplied
     return result
 
 

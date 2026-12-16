@@ -541,6 +541,34 @@ class OreTerraformTests(unittest.TestCase):
         self.assertEqual(self.run_(0, 'Darkanians', 0, rnd=2), [1, 2])
 
 
+class OreTerraformSupplyTests(unittest.TestCase):
+    """E793: no allowed mine left in rounds 1-2 -> pass with the terraform or range booster."""
+    def run_(self, acts, out, rnd=1):
+        s = snap(acts, {})
+        s['state']['round'] = rnd
+        scores = [(1.0 - 0.1 * i, 'x') for i in range(len(acts))]
+        return sorted(owner_bans._supply_pass_banned(s['state'], s, scores, set(out)))
+
+    def passes(self, *ids):
+        return [{'type': 'Pass', 'booster_id': b} for b in ids]
+
+    def test_all_mines_banned_other_pass_banned(self):
+        acts = [{'type': 'Build', 'coord': '8,0'}, {'type': 'Build', 'coord': '5,0'}] + self.passes(12, 3)
+        self.assertEqual(self.run_(acts, [0, 1]), [3])
+
+    def test_allowed_mine_left_nothing(self):
+        acts = [{'type': 'Build', 'coord': '8,0'}, {'type': 'Build', 'coord': '5,0'}] + self.passes(12, 3)
+        self.assertEqual(self.run_(acts, [1]), [])
+
+    def test_round_3_nothing(self):
+        acts = [{'type': 'Build', 'coord': '8,0'}] + self.passes(12, 3)
+        self.assertEqual(self.run_(acts, [0], rnd=3), [])
+
+    def test_no_terraform_or_range_pass_nothing(self):
+        acts = [{'type': 'Build', 'coord': '8,0'}] + self.passes(3, 4)
+        self.assertEqual(self.run_(acts, [0]), [])
+
+
 class FedGatherTests(MineFirstFedGatherBase):
     """Owner 2026-12-16: Ambas and Itars gather their mines for the first federation."""
     OWN = [{'hex': '0,0', 'kind': 'TradingStation'}, {'hex': '1,0', 'kind': 'Mine'}, {'hex': '8,0', 'kind': 'Mine'}]
