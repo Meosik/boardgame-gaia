@@ -162,9 +162,11 @@ def source_tracks_scores(env, snapshot, scores):
     state, actor = found
     player = state['players'][actor]
     tp = _tp()
-    allowed = {t for t in tp._faction_tracks(player)
-               if player['research_tracks'].get(t, 0) < tp._track_caps(player, state=state).get(t, 5)}
-    allowed |= set(tp.prune_tracks(player, state, actor))
+    # Caps (mj01 Economy 2, MJ01-10) apply to the prune_tracks extras too: prune_tracks reads TRACK_CAPS only,
+    # so Taklons Economy 3-4 would pass through it.
+    caps = tp._track_caps(player, state=state)
+    allowed = {t for t in set(tp._faction_tracks(player)) | set(tp.prune_tracks(player, state, actor))
+               if player['research_tracks'].get(t, 0) < caps.get(t, 5)}
     families = {}
     for i, candidate in enumerate(snapshot['candidates']):
         action = candidate['action']

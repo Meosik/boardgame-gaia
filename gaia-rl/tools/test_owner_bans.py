@@ -173,6 +173,21 @@ class SourceTracksTests(unittest.TestCase):
             out = owner_bans.source_tracks_scores(None, s, scores)
         self.assertIs(out, scores)
 
+    def test_cap_applies_to_prune_extras(self):
+        """Taklons Economy at the mj01 cap 2: prune_tracks still lists it, the cap removes it."""
+        import teacher_patches as tp
+        from unittest import mock
+        acts = [{'type': 'ResearchAdvance', 'track': 'Economy'},
+                {'type': 'ResearchAdvance', 'track': 'Science'}, PASS]
+        s = snap(acts, hexes('0,0'), faction='Taklons')
+        s['state']['players'][0]['research_tracks'] = {'economy': 2, 'science': 1}
+        scores = [(1.0, 'a'), (0.8, 'b'), (0.1, 'c')]
+        with mock.patch.object(tp, '_faction_tracks', lambda p: ('economy', 'science')), \
+                mock.patch.object(tp, '_track_caps', lambda p, table=True, state=None: {'economy': 2}), \
+                mock.patch.object(tp, 'prune_tracks', lambda p, state=None, actor=None: {'economy', 'science'}):
+            out = owner_bans.source_tracks_scores(None, s, scores)
+        self.assertEqual(live(out), [False, True, True])
+
 
 def fed(n):
     return {'type': 'FormFederation', 'satellite_hexes': [f'{q},1' for q in range(n)]}
