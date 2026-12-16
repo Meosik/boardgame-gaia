@@ -51,6 +51,7 @@
 16. resource_balance (env GAIA_RESOURCE_BALANCE=1): the stock value counts credits only up to 1.8 x (ore + next ore income), B1-1. Owner 2026-12-16 「자료에 기반해서 자원 밸런스를 맞출 수 있도록」.
 17. ore_terraform: a mine that spends at least 4 ore (the mine's 1 ore + more than 2 terraform ore) is banned, at every terraforming level, every faction and round: at most 2 ore of terraforming per mine; Darkanians with no terraforming supply in round 1 excepted (source C1 B01-S47 · SH03-S05, SHDK-S18, B1-8). Owner 2026-12-16 「광산 하나에 건설비 말고 테라포밍 광석 합계 2개까지는 인정」. Companion (E793): in rounds 1-2, when this ban leaves no live mine and a live Pass with the terraform or range booster exists, the other live Passes are banned too. Companion tf_reserve (E797): in rounds 1-3, when this ban leaves no live mine, power actions other than the 1/2 terraform ones and power-to-resource conversions that leave bowl III under 3 are banned, so next round's terraform power action stays affordable.
 18. source_tracks: every research step (ResearchAdvance, EclipseResearchBoost, RebellionGainTechTile, any action with a tech_tile_choice) must be on a faction source track: the guide tracks below their cap plus teacher_patches.prune_tracks (Navigation below 2, per-faction extras). Candidates are grouped in families (the action without its track; the tile stays, so only the track variants of one and the same tile compete — between different tiles the tile prune decides, owner E369 「좋은 기술 + 적당한 트랙 ≥ 안 좋은 기술 + 좋은 트랙」, 2026-12-16 question); in a family with a live on-track candidate every live off-track one is banned, in a family with none nothing is banned. All rounds, all factions. Owner 2026-12-16 「트랙도 무조건 자료 추천대로 가게해야지. 물론 다른 요소들도 있겠지」 (E809); lab 201: Taklons R3 ResearchAdvance ArtificialIntelligence (6.67) over Economy (6.03), Taklons RebellionGainTechTile tile 2 in the AI column, Itars R4 EclipseResearchBoost AI.
+19. ore_credit: the free conversion ore to credits (FreeAction OreToCredit) is banned completely, in every round and for every faction, also as a payment step (teacher_patches CONV_PAY / _prune_convs, E368) and inside formed_mine chains; other conversion kinds are untouched. Owner 2026-12-17 「광석 >돈을 막아야 자원 밸런스를 지키려고 노력이나 하지」 (E816); lab 202: 7 ore to credits conversions, Taklons 6 ore, Moweyds R4 3 ore to credits to a ship credit-terraform around ore_terraform (E788).
 
 All are hard bans through teacher_patches._block_out, which never empties the menu."""
 import json
@@ -194,6 +195,22 @@ def source_tracks_scores(env, snapshot, scores):
     result = tp._block_out(scores, out, 'owner 2026-12-16: research only on the faction source tracks (source_tracks, E809)')
     if result is not scores:
         tp.switch_hit('source_tracks', snapshot)
+        _remember(tp, snapshot, result, out)
+    return result
+
+
+def ore_credit_scores(env, snapshot, scores):
+    found = _acting(snapshot)
+    if not found:
+        return scores
+    out = {i for i, candidate in enumerate(snapshot['candidates'])
+           if candidate['action'].get('type') == 'FreeAction' and candidate['action'].get('kind') == 'OreToCredit'}
+    if not out:
+        return scores
+    tp = _tp()
+    result = tp._block_out(scores, out, 'owner 2026-12-17: no ore to credits (ore_credit, E816)')
+    if result is not scores:
+        tp.switch_hit('ore_credit', snapshot)
         _remember(tp, snapshot, result, out)
     return result
 
@@ -1102,5 +1119,7 @@ def install():
     tp._wrap_rank('_nav_first', nav_first_scores)
     tp._guide['source_tracks'] = True
     tp._wrap_rank('_source_tracks', source_tracks_scores)
+    tp._guide['ore_credit'] = True
+    tp._wrap_rank('_ore_credit', ore_credit_scores)
     import prefilter
     prefilter.install()

@@ -198,6 +198,25 @@ class SourceTracksTests(unittest.TestCase):
         self.assertEqual(live(out), [False, True, True])
 
 
+class OreCreditTests(unittest.TestCase):
+    """E816: the free conversion ore to credits is never chosen."""
+
+    def test_ore_to_credit_blocked_other_kept(self):
+        acts = [{'type': 'FreeAction', 'kind': 'OreToCredit'},
+                {'type': 'FreeAction', 'kind': 'PowerToCredit'}, PASS]
+        s = snap(acts, hexes('0,0'))
+        scores = [(1.0, 'a'), (0.8, 'b'), (0.1, 'c')]
+        out = owner_bans.ore_credit_scores(None, s, scores)
+        self.assertEqual(live(out), [False, True, True])
+        self.assertTrue(out[0][1].startswith(PREFIX))
+
+    def test_no_ore_to_credit_untouched(self):
+        acts = [{'type': 'FreeAction', 'kind': 'PowerToCredit'}, PASS]
+        s = snap(acts, hexes('0,0'))
+        scores = [(1.0, 'a'), (0.1, 'c')]
+        self.assertIs(owner_bans.ore_credit_scores(None, s, scores), scores)
+
+
 def fed(n):
     return {'type': 'FormFederation', 'satellite_hexes': [f'{q},1' for q in range(n)]}
 
