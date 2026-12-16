@@ -16,6 +16,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 os.environ.setdefault('GAIA_ENGINE_FIXES_2', '1')
+if not os.environ.get('GAIA_REPLAY_LEGACY'):
+    os.environ.setdefault('GAIA_FEDERATION_SATELLITE_CAP', '4,5')   # lab default since 192 (E744); set GAIA_REPLAY_LEGACY=1 for older runs
+    os.environ.setdefault('GAIA_FEDERATION_ONE_ROUTE', '1')
 sys.path[:0] = [str(ROOT/'python'), str(ROOT/'tools')]
 
 TARGETS = ['TradingStation', 'ResearchLab', 'PlanetaryInstitute', 'Academy']
