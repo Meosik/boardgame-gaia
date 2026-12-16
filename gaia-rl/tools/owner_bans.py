@@ -49,7 +49,7 @@
 14. (removed 2026-12-16, owner 「지우고」: upgrade_ore read only stock ore, not income)
 15. fed_gather: Ambas and Itars, rounds 1-3, before the first federation: when a live mine lies within 2 of the main building group (highest power chain, link distance 2), live mines not near it are banned (federation-plan and formed Gaia coords exempt). Owner 2026-12-16.
 16. resource_balance (env GAIA_RESOURCE_BALANCE=1): the stock value counts credits only up to 1.8 x (ore + next ore income), B1-1. Owner 2026-12-16 「자료에 기반해서 자원 밸런스를 맞출 수 있도록」.
-17. ore_terraform: a mine whose terraform steps are paid at 3 ore per step (terraforming level 0–1) is banned, every faction and round; Darkanians with no terraforming supply in round 1 excepted (source C1 B01-S47 · SH03-S05, SHDK-S18). Owner 2026-12-16 「테라포밍에 2 3광석 쓰는거 금지」 — 2-ore steps (level 2) stay allowed (B1-8 soft).
+17. ore_terraform: a mine that spends at least 4 ore (the mine's 1 ore + more than 2 terraform ore) is banned, at every terraforming level, every faction and round: at most 2 ore of terraforming per mine; Darkanians with no terraforming supply in round 1 excepted (source C1 B01-S47 · SH03-S05, SHDK-S18, B1-8). Owner 2026-12-16 「광산 하나에 건설비 말고 테라포밍 광석 합계 2개까지는 인정」.
 
 All are hard bans through teacher_patches._block_out, which never empties the menu."""
 import json
@@ -628,9 +628,8 @@ def approach_scores(env, snapshot, scores):
     return result
 
 
-ORE_TERRAFORM_MAX_LEVEL = 1       # engine terraforming.rs COST_PER_STEP = [3,3,2,1,1,1]: levels 0-1 pay 3 ore per step
-ORE_TERRAFORM_MIN_SPENT = 4       # the mine's 1 ore + at least one 3-ore step
-ORE_TERRAFORM_REASON = 'B01-S47 · SH03-S05 (conflicts/general-and-lf.md C1): no 3-ore terraform step for a mine; Darkanians without terraforming supply in round 1 excepted (ore_terraform)'
+ORE_TERRAFORM_MIN_SPENT = 4       # the mine's 1 ore + more than 2 terraform ore (owner 2026-12-16: at most 2 terraform ore per mine)
+ORE_TERRAFORM_REASON = 'B01-S47 · SH03-S05, SHDK-S18, B1-8 (conflicts/general-and-lf.md C1): at most 2 ore of terraforming per mine, every level; Darkanians without terraforming supply in round 1 excepted (ore_terraform)'
 
 FED_GATHER_FACTIONS = frozenset({'Ambas', 'Itars'})
 FED_GATHER_LAST_ROUND = 3
@@ -655,10 +654,8 @@ def _live_mines(snapshot, scores):
 
 
 def _ore_terraform_banned(state, actor, snapshot, scores, ore_after, darkanian_supply):
-    """Mine candidates (live mines and PowerAction with a coord) that spend >= 4 ore at terraforming level 0-1; ore_after(i) = ore after candidate i."""
+    """Mine candidates (live mines and PowerAction with a coord) that spend >= 4 ore (more than 2 terraform ore beyond the mine's 1), every terraforming level; ore_after(i) = ore after candidate i."""
     player = state['players'][actor]
-    if ((player.get('research_tracks') or {}).get('terraforming') or 0) > ORE_TERRAFORM_MAX_LEVEL:
-        return set()
     if player.get('faction') == 'Darkanians' and state.get('round') == 1 and darkanian_supply() == 0:
         return set()
     from current_actions.conservation import blocked

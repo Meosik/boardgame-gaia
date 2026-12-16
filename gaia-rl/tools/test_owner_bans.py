@@ -501,27 +501,36 @@ class MineFirstFedGatherBase(unittest.TestCase):
 
 
 class OreTerraformTests(unittest.TestCase):
-    """Owner 2026-12-16: no 3-ore terraform steps for a mine (terraforming level 0-1)."""
+    """Owner 2026-12-16: at most 2 terraform ore per mine, every level."""
     # ore_now 6: mine 0 -> 1 spent (kept), mine 1 -> 4 spent (banned), power action with coord -> 5 spent (banned)
     ACTS = [{'type': 'Build', 'coord': '8,0'}, {'type': 'Build', 'coord': '5,0'},
             {'type': 'PowerAction', 'coord': '3,0'}, PASS]
     AFTER = {0: 5, 1: 2, 2: 1, 3: 6}
 
-    def run_(self, level=0, faction='Xenos', supply=0, rnd=1):
+    def run_(self, level=0, faction='Xenos', supply=0, rnd=1, after=None):
+        after = after or self.AFTER
         s = snap(self.ACTS, {}, faction=faction)
         s['state']['round'] = rnd
         s['state']['players'][0]['research_tracks']['terraforming'] = level
         s['state']['players'][0]['resources']['ore'] = 6
         scores = [(1.0 - 0.1 * i, 'x') for i in range(len(self.ACTS))]
-        out = owner_bans._ore_terraform_banned(s['state'], 0, s, scores, lambda i: self.AFTER[i], lambda: supply)
+        out = owner_bans._ore_terraform_banned(s['state'], 0, s, scores, lambda i: after[i], lambda: supply)
         return sorted(out)
 
     def test_level_0_four_ore_banned_one_ore_kept(self):
         self.assertEqual(self.run_(0), [1, 2])
         self.assertEqual(self.run_(1), [1, 2])
 
-    def test_level_2_nothing_banned(self):
-        self.assertEqual(self.run_(2), [])
+    def test_level_2_one_step_allowed_two_steps_banned(self):
+        # spent: cand 0 -> 3 (1 step of 2 + mine), cand 1 -> 5, cand 2 -> 4
+        after = {0: 3, 1: 1, 2: 2, 3: 6}
+        self.assertEqual(self.run_(2, after=after), [1, 2])
+        self.assertEqual(self.run_(2), [1, 2])
+
+    def test_level_3_three_ore_allowed_four_banned(self):
+        after = {0: 3, 1: 2, 2: 6, 3: 6}  # spent 3, 4, 0
+        self.assertEqual(self.run_(3, after=after), [1])
+        self.assertEqual(self.run_(5, after=after), [1])
 
     def test_darkanians_without_supply_nothing_banned(self):
         self.assertEqual(self.run_(0, 'Darkanians', 0), [])
