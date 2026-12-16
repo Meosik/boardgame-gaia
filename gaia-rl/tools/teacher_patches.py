@@ -8086,25 +8086,31 @@ PRUNE_TILE_TABLE = {
 }
 PRUNE_TILE_COMMON = (13, 4, 11, 10)    # 1.2 공통: ore + 3 knowledge, this round's mine tiles, charge 4
 # E369 tiers by (tile class, track on plan): lower is kept, the rest of the tile family is blocked.
-PRUNE_TILE_TIERS = {('good', True): 0, ('good', False): 1, ('ok', True): 1, ('ok', False): 2,
-                    ('avoid', True): 2, ('later', True): 3, ('avoid', False): 4, ('later', False): 4}
+# E817: a good tile off the track plan beats an ok tile on it (owner E812/E369).
+PRUNE_TILE_TIERS = {('good', True): 0, ('good', False): 1, ('ok', True): 2, ('ok', False): 3,
+                    ('avoid', True): 3, ('later', True): 4, ('avoid', False): 5, ('later', False): 5}
+
+
+def _tile13_good(state):
+    """Tile 13 (1 ore + 3 knowledge now) is good for every faction in round 1 only (candidate-pruning-tables.md:54, E817)."""
+    return {13} if (state or {}).get('round') == 1 else set()
 
 
 def _tile_class(state, player, tile):
     """'good' / 'ok' / 'avoid' / 'later' for one standard tile (table 1.2 with its conditions, 1.3 ship tiles)."""
     row = PRUNE_TILE_TABLE.get(player['faction'])
-    good = set(row['good'] if row else PRUNE_TILE_COMMON) | {13}
+    good = set(row['good'] if row else PRUNE_TILE_COMMON) | _tile13_good(state)
     if _guide.get('gleens_rules') and player['faction'] == 'Gleens':          # R5-1/R5-6 (E662)
         import gleens_rules
-        good = set(gleens_rules.prune_good(player)) | {13}
+        good = set(gleens_rules.prune_good(player)) | _tile13_good(state)
     baltaks = _guide.get('baltaks_rules') and player['faction'] == 'BalTaks'
     if baltaks:                                                               # R5-1/R5-3/R5-4/R5-5 (E666)
         import baltaks_rules
-        good = set(baltaks_rules.prune_good(state, player)) | {13}
+        good = set(baltaks_rules.prune_good(state, player)) | _tile13_good(state)
     avoid = set((row or {}).get('avoid', ()))
     if _guide.get('ambas_rules') and player['faction'] == 'Ambas':          # R5-2/R5-3/R5-4 (E667)
         import ambas_rules
-        good = set(ambas_rules.prune_good(state)) | {13}
+        good = set(ambas_rules.prune_good(state)) | _tile13_good(state)
         avoid = set(ambas_rules.PRUNE_AVOID)
     if _guide.get('xenos_rules') and player['faction'] == 'Xenos':          # R4-8 tile 8, R5-3 tile 6 (E669)
         import xenos_rules
