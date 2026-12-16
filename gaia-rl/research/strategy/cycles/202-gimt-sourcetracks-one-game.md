@@ -55,6 +55,29 @@ federation-token list; no tile-vs-tile check this turn.
 
 No code or deployment change. Lab queue empty.
 
+## Addendum E814 (user 「ㄱ 대로 해」, bot turn) — off-guide steps, Moweyds tracks, buildings, resources
+
+Tool: `lab/scratch_202_replay.py` (replays the game with the 202 spec installed; per research step: the allowed set
+as `source_tracks` computes it — guide ∪ prune_tracks below caps — and whether a candidate of the same action type
+was on it). Economy tile side of this game: **VictoryPoints (back) → Economy cap 4**.
+
+- **Leaks 0.** Every off-guide step had no allowed candidate (E809 exception): Moweyds R4–R6 7 steps (allowed set
+  only Science until Science 4, then empty), Taklons R6 Eclipse Navigation (allowed set empty: Science 5, Economy 4,
+  Navigation capped).
+- **Why Moweyds ran AI first**: opening TS → lab → knowledge academy in R1 (lab start, no institute). moweyds_rules
+  gives (navigation, science, ai), but Navigation is capped at 0 by the mj01 range-tile rule (MJ01-08: with the +1
+  range tile Navigation stops; `teacher_patches.py:3563`). Left: Science · AI → AI 5 by R3.
+  Source SH-MW (`conflicts/general-and-lf.md:119`): lab start = Navigation 2 → Gaia 3-VP tile → Gaia/AI, institute
+  R3–R4; council start = knowledge · AI. Two code gaps: the lab-start set has Science where the source has Gaia
+  (code-plan R6-1 bot reading), and the range-tile cap overrides the source's Navigation 2. Moweyds never built the
+  institute (end: 7 mines, 2 labs, 1 academy).
+- **Buildings**: no rule limit per round; end totals Geodens 15 · Taklons 12 · Itars 11 · Moweyds 10 (new per round
+  mostly 0–2, Geodens 4 · 4 in R4–R5). B20-04 (14 buildings → 3 federations, 15 → 4) — only Geodens reaches it.
+- **Idle resources at pass** (mid-game, carried over, not lost): Taklons R1 c10 o8, R4 c7 o7 k5; Geodens R5 c14 o9 k5;
+  Moweyds R2 k6; QIC 3 at R3 pass for Moweyds and Geodens. End stock small (≤ c8). Free actions over the game:
+  power burned Itars 10 (6×1, 2×2), Taklons 5, Moweyds 3, Geodens 1; QIC → ore Moweyds 3, Taklons 2, Geodens 1;
+  ore → credits Taklons 8, Moweyds 3, Geodens 3, Itars 2 (decision log count).
+
 ## Proposal (user decision, nothing queued)
 
 - (ㄱ) Moweyds R4–R6 · Taklons R6 off-guide steps: per decision, was a guide-track candidate in the same action group
