@@ -106,6 +106,74 @@ class NavFirstTests(unittest.TestCase):
         self.assertIs(out, scores)
 
 
+class SourceTracksTests(unittest.TestCase):
+    """E809: research only on faction source tracks when an on-source step is offered in the same family."""
+
+    def run_src(self, actions, scores=None, allowed=('economy', 'science')):
+        import teacher_patches as tp
+        from unittest import mock
+        s = snap(actions, hexes('0,0'), faction='Taklons')
+        s['state']['research_board'] = {'tech_tile_slots': []}
+        player = s['state']['players'][0]
+        player['research_tracks'] = {t: 0 for t in tp.TRACK_KEYS.values()}
+        scores = scores or [(1.0 - 0.1 * i, str(i)) for i in range(len(actions))]
+        with mock.patch.object(tp, '_faction_tracks', lambda p: tuple(allowed)), \
+                mock.patch.object(tp, '_track_caps', lambda p, table=True, state=None: {}), \
+                mock.patch.object(tp, 'prune_tracks', lambda p, state=None, actor=None: set()):
+            return owner_bans.source_tracks_scores(None, s, scores), scores
+
+    def test_research_advance_off_track_blocked(self):
+        acts = [{'type': 'ResearchAdvance', 'track': 'ArtificialIntelligence'},
+                {'type': 'ResearchAdvance', 'track': 'Economy'}, PASS]
+        out, _ = self.run_src(acts)
+        self.assertEqual(live(out), [False, True, True])
+        self.assertTrue(out[0][1].startswith(PREFIX))
+
+    def test_only_off_track_family_untouched(self):
+        acts = [{'type': 'ResearchAdvance', 'track': 'ArtificialIntelligence'},
+                {'type': 'ResearchAdvance', 'track': 'Navigation'}, PASS]
+        out, scores = self.run_src(acts)
+        self.assertIs(out, scores)
+
+    def test_blocked_on_track_does_not_count(self):
+        acts = [{'type': 'ResearchAdvance', 'track': 'ArtificialIntelligence'},
+                {'type': 'ResearchAdvance', 'track': 'Economy'}, PASS]
+        scores = [(1.0, 'a'), (BLOCKED, PREFIX + 'x'), (0.1, 'c')]
+        out, _ = self.run_src(acts, scores=scores)
+        self.assertIs(out, scores)
+
+    def test_rebellion_tile_family(self):
+        acts = [{'type': 'RebellionGainTechTile', 'tile': 2, 'track': 'ArtificialIntelligence'},
+                {'type': 'RebellionGainTechTile', 'tile': 4, 'track': 'Economy'}, PASS]
+        out, _ = self.run_src(acts)
+        self.assertEqual(live(out), [False, True, True])
+
+    def test_separate_families_independent(self):
+        acts = [{'type': 'ResearchAdvance', 'track': 'ArtificialIntelligence'},
+                {'type': 'EclipseResearchBoost', 'track': 'Economy'}, PASS]
+        out, scores = self.run_src(acts)
+        self.assertIs(out, scores)
+
+    def test_candidate_without_track_untouched(self):
+        acts = [{'type': 'Build', 'coord': '1,0'}, {'type': 'ResearchAdvance', 'track': 'Economy'}, PASS]
+        out, scores = self.run_src(acts)
+        self.assertIs(out, scores)
+
+    def test_prune_tracks_extend_allowed(self):
+        import teacher_patches as tp
+        from unittest import mock
+        acts = [{'type': 'ResearchAdvance', 'track': 'ArtificialIntelligence'},
+                {'type': 'ResearchAdvance', 'track': 'Economy'}, PASS]
+        s = snap(acts, hexes('0,0'), faction='Taklons')
+        s['state']['players'][0]['research_tracks'] = {'ai': 0, 'economy': 0}
+        scores = [(1.0, 'a'), (0.8, 'b'), (0.1, 'c')]
+        with mock.patch.object(tp, '_faction_tracks', lambda p: ('economy',)), \
+                mock.patch.object(tp, '_track_caps', lambda p, table=True, state=None: {}), \
+                mock.patch.object(tp, 'prune_tracks', lambda p, state=None, actor=None: {'ai'}):
+            out = owner_bans.source_tracks_scores(None, s, scores)
+        self.assertIs(out, scores)
+
+
 def fed(n):
     return {'type': 'FormFederation', 'satellite_hexes': [f'{q},1' for q in range(n)]}
 
