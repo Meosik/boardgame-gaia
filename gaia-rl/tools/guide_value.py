@@ -60,14 +60,42 @@ def materials(state, resources):
 ORE_CREDIT_RATIO = 1.8   # B1-1 (b01-b02-strategy-power-buildings.md, uiqoo B01 principle 1): ore:credits = 1:1.8
 
 
-def balanced_materials(state, resources, ore_income=0):
-    """materials() with B1-1 balance (uiqoo B01 principle 1: resources in balance, ore:credits
-    ideal 1:1.8, ore always short). Credits convert to nothing (only ore -> credits exists), so
-    credits beyond ORE_CREDIT_RATIO x (ore held + next income's ore) are worth 0 until more ore
-    arrives. Other resources unchanged."""
+# Rulebook building costs (ore, credits); the trading station costs 3 credits next to an opponent, else 6 -> 4.5.
+BUILD_COSTS = {'Mine': (1, 2), 'TradingStation': (2, 4.5), 'ResearchLab': (3, 5),
+               'PlanetaryInstitute': (4, 6), 'Academy': (6, 6)}
+BUILD_LIMITS = {'Mine': 8, 'TradingStation': 4, 'ResearchLab': 3, 'PlanetaryInstitute': 1, 'Academy': 2}
+BUILD_FROM = {'TradingStation': 'Mine', 'ResearchLab': 'TradingStation',
+              'PlanetaryInstitute': 'TradingStation', 'Academy': 'ResearchLab'}
+
+
+def credit_ratio(player):
+    """Credits per ore of the buildings this seat can build next (situational B1-1, E788): every type with
+    supply left whose predecessor stands on the board, costs summed (rulebook). Start (mines, stations) 2.17,
+    after a station 1.75, after a lab 1.47; ORE_CREDIT_RATIO when nothing is buildable."""
+    counts = {}
+    for s in player.get('structures') or ():
+        kind = s.get('kind')
+        kind = next(iter(kind)) if isinstance(kind, dict) else kind
+        counts[kind] = counts.get(kind, 0) + 1
+    ore = credits = 0
+    for kind, (o, c) in BUILD_COSTS.items():
+        if counts.get(kind, 0) >= BUILD_LIMITS[kind]:
+            continue
+        if kind in BUILD_FROM and not counts.get(BUILD_FROM[kind]):
+            continue
+        ore += o
+        credits += c
+    return credits/ore if ore else ORE_CREDIT_RATIO
+
+
+def balanced_materials(state, resources, ore_income=0, ratio=ORE_CREDIT_RATIO):
+    """materials() with B1-1 balance (uiqoo B01 principle 1: resources in balance, ore always short).
+    Credits convert to nothing (only ore -> credits exists), so credits beyond ratio x (ore held + next
+    income's ore) are worth 0 until more ore arrives; ratio = credit_ratio(player) (situational, E788),
+    1.8 = the source's average. Other resources unchanged."""
     capped = dict(resources)
     capped['credits'] = min(resources.get('credits', 0),
-                            ORE_CREDIT_RATIO*(resources.get('ore', 0) + max(0, ore_income)))
+                            ratio*(resources.get('ore', 0) + max(0, ore_income)))
     return materials(state, capped)
 
 

@@ -1015,7 +1015,8 @@ def guide_potential(state, actor, *, home=None, guide_tracks=False):
         result += gv.research_value(state, player)
         if _guide.get('resource_balance'):
             # B1-1 (uiqoo B01 principle 1): credits beyond 1.8 x ore are worth nothing yet.
-            stock = gv.balanced_materials(state, player['resources'], v.production(state, player, include_booster=False)[0])
+            stock = gv.balanced_materials(state, player['resources'], v.production(state, player, include_booster=False)[0],
+                                          gv.credit_ratio(player))
         else:
             stock = gv.materials(state, player['resources'])
         if _guide['lf_frozen']:

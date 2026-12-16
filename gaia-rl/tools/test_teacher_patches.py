@@ -5958,6 +5958,19 @@ class ResourceBalanceTest(unittest.TestCase):
         self.assertAlmostEqual(gv.balanced_materials(state, {'ore': 5, 'credits': 6}, 0),
                                gv.materials(state, {'ore': 5, 'credits': 6}))
         self.assertAlmostEqual(gv.balanced_materials(state, {'credits': 15}, -3), 0)
+        self.assertAlmostEqual(gv.balanced_materials(state, {'credits': 15}, 1, 3.0),
+                               gv.materials(state, {'credits': 3.0}))
+
+    def test_credit_ratio_by_stage(self):
+        import guide_value as gv
+        mine = {'kind': 'Mine'}
+        self.assertAlmostEqual(gv.credit_ratio({'structures': [mine]}), 6.5/3)
+        self.assertAlmostEqual(gv.credit_ratio({'structures': [mine, {'kind': 'TradingStation'}]}), 17.5/10)
+        self.assertAlmostEqual(gv.credit_ratio({'structures': [mine, {'kind': 'TradingStation'},
+                                                                {'kind': 'ResearchLab'}]}), 23.5/16)
+        self.assertAlmostEqual(gv.credit_ratio({'structures': [{'kind': 'Mine'}]*8 + [{'kind': {'Academy': 'Science'}}]*2
+                                                + [{'kind': 'TradingStation'}]*4 + [{'kind': 'ResearchLab'}]*3
+                                                + [{'kind': 'PlanetaryInstitute'}]}), gv.ORE_CREDIT_RATIO)
 
     def test_flag_default_off(self):
         self.assertIn('resource_balance', tp._guide)
