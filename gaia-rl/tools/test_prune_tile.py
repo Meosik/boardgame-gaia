@@ -103,5 +103,30 @@ class PruneTile(unittest.TestCase):
         self.assertEqual(got, set())
 
 
+    def test_top_level_tile_actions_E821(self):
+        state, player = make_state('Taklons')
+        reb = lambda tile, track: {'type': 'RebellionGainTechTile', 'tile': tile, 'track': track, 'bonus_build_coord': None}
+        self.assertEqual(tp._prune_tile(state, player, reb(5, 'Economy')), 0)
+        self.assertGreater(tp._prune_tile(state, player, reb(8, 'Economy')), 0)
+        self.assertIsNotNone(tp._prune_tile(state, player, dict(reb(5, 'Economy'), type='ItarsGaiaTechTile')))
+        self.assertIsNone(tp._prune_tile(state, player, {'type': 'RebellionGainTechTile'}))
+        self.assertIsNone(tp._prune_tile(state, player, {'type': 'RebellionGainTechTile', 'tile': None, 'track': 'Economy'}))
+
+    def test_indices_top_level_tile_group_E821(self):
+        state, _ = make_state('Taklons')
+        reb = lambda tile, track, bb=None: {'type': 'RebellionGainTechTile', 'tile': tile, 'track': track, 'bonus_build_coord': bb}
+        got = self.run_indices(state, [reb(5, 'Economy'), reb(8, 'Economy', 'y'), reb(5, 'Terraforming')])
+        self.assertEqual(got, {1, 2})
+
+    def test_indices_itars_gaia_phase_E821(self):
+        state, _ = make_state('Taklons')
+        state['phase'] = {'GaiaPhase': {}}
+        itars = lambda tile, track: {'type': 'ItarsGaiaTechTile', 'tile': tile, 'track': track, 'bonus_build_coord': None}
+        got = self.run_indices(state, [itars(5, 'Economy'), itars(8, 'Economy')])
+        self.assertEqual(got, {1})
+        got = self.run_indices(state, [upgrade(5, 'Economy'), upgrade(8, 'Economy')])
+        self.assertEqual(got, set())
+
+
 if __name__ == '__main__':
     unittest.main()

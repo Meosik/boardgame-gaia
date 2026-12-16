@@ -8161,10 +8161,26 @@ def _tile_class(state, player, tile):
     return 'avoid' if tile in avoid else 'good' if tile in good else 'ok'
 
 
+TOP_LEVEL_TILE_ACTIONS = ('RebellionGainTechTile', 'ItarsGaiaTechTile')
+
+
+def _prune_tile_base(action):
+    """Group key of tile candidates: the action minus the tile choice (E821: minus tile/track/bonus_build_coord
+    for the top-level tile actions)."""
+    drop = {'tech_tile_choice'}
+    if action.get('type') in TOP_LEVEL_TILE_ACTIONS:
+        drop |= {'tile', 'track', 'bonus_build_coord'}
+    return {k: v for k, v in action.items() if k not in drop}
+
+
 def _prune_tile(state, player, action):
     """E369 tier of a standard-tile choice (None when the action takes none): tile class from table 1.2,
     track on plan = prune_tracks (on-track tiles advance their own column)."""
     choice = action.get('tech_tile_choice') if isinstance(action, dict) else None
+    if (isinstance(action, dict) and action.get('type') in TOP_LEVEL_TILE_ACTIONS and isinstance(action.get('tile'), int)
+            and not isinstance(action.get('tile'), bool)):
+        # E821: these two carry the tile at the top level, no tech_tile_choice (203: 3 of 5 off-good tiles)
+        choice = {'kind': 'Standard', 'tile': action['tile'], 'advance_track': action.get('track')}
     if not isinstance(choice, dict) or choice.get('kind') != 'Standard':
         return None
     slots = (state.get('research_board') or {}).get('tech_tile_slots') or []
@@ -8735,15 +8751,19 @@ def prune_indices(snapshot):
     decision log). A family left empty by the filter is restored whole; blocked conversions are not
     restored (the turn's other actions remain), unless nothing else would be left."""
     state, actor = snapshot['state'], snapshot.get('player')
-    if actor is None or 'ActionPhase' not in str(state.get('phase')):
-        return set()
-    player = state['players'][actor]
     candidates = snapshot['candidates']
+    if actor is None:
+        return set()
+    if 'ActionPhase' not in str(state.get('phase')):
+        # E821: ItarsGaiaTechTile is chosen in the Gaia phase; only the tile family applies there
+        if not any(isinstance(c['action'], dict) and c['action'].get('type') == 'ItarsGaiaTechTile' for c in candidates):
+            return set()
+    player = state['players'][actor]
     families = {'mine': (set(), set()), 'power_tf': (set(), set())}
     tiers = {i: t for i, c in enumerate(candidates) if (t := _prune_tile(state, player, c['action'])) is not None}
     groups = {}
     for i in tiers:
-        base = {k: v for k, v in candidates[i]['action'].items() if k != 'tech_tile_choice'}
+        base = _prune_tile_base(candidates[i]['action'])
         groups.setdefault(json.dumps(base, sort_keys=True, default=str), []).append(i)
     tile_out = set()
     for idxs in groups.values():
