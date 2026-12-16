@@ -61,13 +61,13 @@ class PruneTile(unittest.TestCase):
         self.assertEqual(tp._tile_class(state, player, 12), 'good')
         state, player = make_state('Ambas', rnd=3, navigation=0)
         self.assertEqual(tp._tile_class(state, player, 12), 'avoid')
-        self.assertNotEqual(tp._tile_class(state, player, 13), 'good')    # E817: tile 13 good in round 1 only
+        self.assertEqual(tp._tile_class(state, player, 13), 'good')    # E820: tile 13 good in every round
 
-    def test_tile13_good_in_round_1_only(self):
+    def test_tile13_good_every_round(self):
         state, player = make_state('Taklons', rnd=1)
         self.assertEqual(tp._tile_class(state, player, 13), 'good')
         state, player = make_state('Taklons', rnd=3)
-        self.assertEqual(tp._tile_class(state, player, 13), 'ok')
+        self.assertEqual(tp._tile_class(state, player, 13), 'good')
 
     def test_good_off_track_beats_ok_on_track(self):
         self.assertLess(tp.PRUNE_TILE_TIERS[('good', False)], tp.PRUNE_TILE_TIERS[('ok', True)])

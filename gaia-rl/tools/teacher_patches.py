@@ -8092,8 +8092,8 @@ PRUNE_TILE_TIERS = {('good', True): 0, ('good', False): 1, ('ok', True): 2, ('ok
 
 
 def _tile13_good(state):
-    """Tile 13 (1 ore + 3 knowledge now) is good for every faction in round 1 only (candidate-pruning-tables.md:54, E817)."""
-    return {13} if (state or {}).get('round') == 1 else set()
+    """Tile 13 (1 ore + 3 knowledge now, advance on any track) is good for every faction in every round (owner 2026-12-17, E820)."""
+    return {13}
 
 
 def _tile_class(state, player, tile):
