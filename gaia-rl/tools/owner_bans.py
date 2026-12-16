@@ -49,7 +49,7 @@
 14. (removed 2026-12-16, owner 「지우고」: upgrade_ore read only stock ore, not income)
 15. fed_gather: Ambas and Itars, rounds 1-3, before the first federation: when a live mine lies within 2 of the main building group (highest power chain, link distance 2), live mines not near it are banned (federation-plan and formed Gaia coords exempt). Owner 2026-12-16.
 16. resource_balance (env GAIA_RESOURCE_BALANCE=1): the stock value counts credits only up to 1.8 x (ore + next ore income), B1-1. Owner 2026-12-16 「자료에 기반해서 자원 밸런스를 맞출 수 있도록」.
-17. ore_terraform: a mine that spends at least 4 ore (the mine's 1 ore + more than 2 terraform ore) is banned, at every terraforming level, every faction and round: at most 2 ore of terraforming per mine; Darkanians with no terraforming supply in round 1 excepted (source C1 B01-S47 · SH03-S05, SHDK-S18, B1-8). Owner 2026-12-16 「광산 하나에 건설비 말고 테라포밍 광석 합계 2개까지는 인정」. Companion (E793): in rounds 1-2, when this ban leaves no live mine and a live Pass with the terraform or range booster exists, the other live Passes are banned too.
+17. ore_terraform: a mine that spends at least 4 ore (the mine's 1 ore + more than 2 terraform ore) is banned, at every terraforming level, every faction and round: at most 2 ore of terraforming per mine; Darkanians with no terraforming supply in round 1 excepted (source C1 B01-S47 · SH03-S05, SHDK-S18, B1-8). Owner 2026-12-16 「광산 하나에 건설비 말고 테라포밍 광석 합계 2개까지는 인정」. Companion (E793): in rounds 1-2, when this ban leaves no live mine and a live Pass with the terraform or range booster exists, the other live Passes are banned too. Companion tf_reserve (E797): in rounds 1-3, when this ban leaves no live mine, power actions other than the 1/2 terraform ones and power-to-resource conversions that leave bowl III under 3 are banned, so next round's terraform power action stays affordable.
 
 All are hard bans through teacher_patches._block_out, which never empties the menu."""
 import json
@@ -693,6 +693,38 @@ def _supply_pass_banned(state, snapshot, scores, out):
     return {i for i, b in passes.items() if b not in wanted}
 
 
+TF_RESERVE_BOWL3 = 3
+TF_RESERVE_LAST_ROUND = 3
+TF_RESERVE_REASON = 'owner 2026-12-16: no mine without a 3-ore terraform step is left, keep bowl III at 3 for next round terraform power action (tf_reserve, E797)'
+
+
+def _tf_reserve_banned(state, actor, snapshot, scores, out, bowl3_after):
+    """Rounds 1-3, every live mine banned by ore_terraform: power actions (not the 1/2 terraform ones) and power FreeActions that leave bowl III under 3."""
+    if not 1 <= (state.get('round') or 0) <= TF_RESERVE_LAST_ROUND or not out:
+        return set()
+    if any(i not in out for i in _live_mines(snapshot, scores)):
+        return set()
+    from current_actions.conservation import blocked
+    now = (((state['players'][actor].get('resources') or {}).get('power')) or {}).get('bowl3') or 0
+    banned = set()
+    for i, c in enumerate(snapshot['candidates']):
+        a = c['action']
+        if blocked(scores[i]):
+            continue
+        kind = a.get('type')
+        if kind == 'PowerAction':
+            spends = a.get('id') not in (2, 6)
+        elif kind == 'FreeAction':
+            spends = str(a.get('kind') or '').startswith('Power')
+        else:
+            spends = False
+        if spends:
+            after = bowl3_after(i)
+            if after < TF_RESERVE_BOWL3 and after < now:
+                banned.add(i)
+    return banned
+
+
 def ore_terraform_scores(env, snapshot, scores):
     found = _acting(snapshot)
     if not found:
@@ -703,6 +735,10 @@ def ore_terraform_scores(env, snapshot, scores):
     def ore_after(i):
         after = json.loads(env.fork(snapshot['decision_id'], i).snapshot_json())
         return (after['state']['players'][actor]['resources'] or {}).get('ore') or 0
+
+    def bowl3_after(i):
+        after = json.loads(env.fork(snapshot['decision_id'], i).snapshot_json())
+        return ((after['state']['players'][actor]['resources'] or {}).get('power') or {}).get('bowl3') or 0
 
     out = _ore_terraform_banned(state, actor, snapshot, scores, ore_after, lambda: tp.darkanian_terraforming(snapshot))
     if not out:
@@ -718,6 +754,13 @@ def ore_terraform_scores(env, snapshot, scores):
             tp.switch_hit('ore_terraform_supply', snapshot)
             _remember(tp, snapshot, supplied, extra)
             result = supplied
+    reserve = _tf_reserve_banned(state, actor, snapshot, scores, out, bowl3_after)
+    if reserve:
+        reserved = tp._block_out(result, reserve, TF_RESERVE_REASON)
+        if reserved is not result:
+            tp.switch_hit('tf_reserve', snapshot)
+            _remember(tp, snapshot, reserved, reserve)
+            result = reserved
     return result
 
 

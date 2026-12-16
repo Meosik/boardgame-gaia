@@ -569,6 +569,37 @@ class OreTerraformSupplyTests(unittest.TestCase):
         self.assertEqual(self.run_(acts, [0]), [])
 
 
+class TfReserveTests(unittest.TestCase):
+    """E797: no allowed mine left in rounds 1-3 -> bowl III stays at 3 or more."""
+    MINE = {'type': 'Build', 'coord': '8,0'}
+
+    def run_(self, act, after, out=(0,), rnd=2, extra_mine=False):
+        acts = [self.MINE, act] + ([{'type': 'Build', 'coord': '5,0'}] if extra_mine else [])
+        s = snap(acts, {})
+        s['state']['round'] = rnd
+        s['state']['players'][0]['resources']['power'] = {'bowl1': 0, 'bowl2': 0, 'bowl3': 4}
+        scores = [(1.0 - 0.1 * i, 'x') for i in range(len(acts))]
+        return sorted(owner_bans._tf_reserve_banned(s['state'], 0, s, scores, set(out), lambda i: after))
+
+    def test_power_action_leaving_bowl3_low_banned(self):
+        self.assertEqual(self.run_({'type': 'PowerAction', 'id': 3, 'coord': None}, 0), [1])
+
+    def test_terraform_power_action_kept(self):
+        self.assertEqual(self.run_({'type': 'PowerAction', 'id': 6, 'coord': '3,0'}, 1), [])
+
+    def test_power_to_credit_leaving_three_kept(self):
+        self.assertEqual(self.run_({'type': 'FreeAction', 'kind': 'PowerToCredit'}, 3), [])
+
+    def test_allowed_mine_left_nothing(self):
+        self.assertEqual(self.run_({'type': 'PowerAction', 'id': 3, 'coord': None}, 0, extra_mine=True), [])
+
+    def test_round_4_nothing(self):
+        self.assertEqual(self.run_({'type': 'PowerAction', 'id': 3, 'coord': None}, 0, rnd=4), [])
+
+    def test_burn_power_kept(self):
+        self.assertEqual(self.run_({'type': 'FreeAction', 'kind': 'BurnPower'}, 0), [])
+
+
 class FedGatherTests(MineFirstFedGatherBase):
     """Owner 2026-12-16: Ambas and Itars gather their mines for the first federation."""
     OWN = [{'hex': '0,0', 'kind': 'TradingStation'}, {'hex': '1,0', 'kind': 'Mine'}, {'hex': '8,0', 'kind': 'Mine'}]
