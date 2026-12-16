@@ -245,6 +245,30 @@ class ItarsRulesTest(unittest.TestCase):
         out = ir.burn_scores(snap(actions, me=three), scores, three)
         self.assertEqual([blocked(s) for s in out], [False, True, False])
 
+    # A-8 E817 fill the Gaia area to a multiple of 4 before passing
+    def _fill(self, gaia_forming, bowl2, structures=('Mine', 'PlanetaryInstitute'), best_pass=True):
+        actions = [{'type': 'FreeAction', 'kind': 'BurnPower', 'count': 1}, {'type': 'Pass', 'booster_id': 1}]
+        scores = [(1.0, 'b'), (5.0, 'p')] if best_pass else [(9.0, 'b'), (5.0, 'p')]
+        if best_pass:                                        # else the live burn (9.0) is the best move
+            scores = tp._block_out(scores, {0}, 'blocked burn')
+        me = player(structures=structures, bowls=(0, bowl2, 0))
+        me['resources']['power']['gaia_forming'] = gaia_forming
+        return scores, ir.gaia_fill_scores(snap(actions, me=me), scores, me)
+
+    def test_gaia_fill(self):
+        scores, out = self._fill(3, 2)
+        self.assertEqual(max(range(2), key=lambda i: out[i][0]), 0)
+        self.assertFalse(blocked(out[0]))
+        self.assertEqual(out[1], scores[1])
+
+    def test_gaia_fill_unchanged(self):
+        scores, out = self._fill(2, 2)                       # need 2, bowl II 2 < 4
+        self.assertIs(out, scores)
+        scores, out = self._fill(3, 2, structures=('Mine',))  # no institute
+        self.assertIs(out, scores)
+        scores, out = self._fill(3, 2, best_pass=False)       # best is not Pass
+        self.assertIs(out, scores)
+
     def test_switch_entry(self):
         entry = tp.SWITCHES['itars_rules']
         self.assertEqual((entry['status'], entry['entry'], entry['hits']), ('trial', 'E668', True))

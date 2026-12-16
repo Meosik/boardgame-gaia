@@ -5,7 +5,7 @@ prune_tracks, the artifact token floor in artifact_tokens_scores) next to the ex
 TECH_FEDERATION_OPENINGS, LOST_FLEET_OPENINGS, PRUNE_TILE_TABLE, BAD_ADVANCED - all left as they are) and wraps
 Policies.rank with `scores_adjust`.
 
-D items: D-1 R6-1 the guide tracks Navigation, Science, AI after a lab opening (a lab or academy stands, no institute),
+D items: D-1 R6-1 the guide tracks (SH-MW lab start: Navigation 2, Gaia, AI; institute by round 3; E817) after a lab opening (a lab or academy stands, no institute),
 Science, AI after a council start (guide_tracks; track_set_scores no longer swaps Navigation research for Science / AI) ·
 D-2 R9-3a/R9-4 the artifact token floor 4 (MJ01-09) is lowered to 2 for Moweyds when the tokens left in the bowls plus the
 next income tokens are 3 or more (artifact_ok; ExamineArtifact is the only artifact candidate type).
@@ -26,7 +26,9 @@ RebellionGainTechTile, TFMarsTechBonus, EclipsePlanetTypeBonus, TwilightReplayFe
 ExamineArtifact."""
 NAME = 'moweyds_rules'
 FACTION = 'Moweyds'
-TRACKS_LAB = ('navigation', 'science', 'ai')                   # D-1
+TRACKS_LAB = ('navigation', 'gaia', 'ai')                      # D-1 SH-MW lab start: Navigation 2, Gaia, AI (E817)
+NAV_LAB_FLOOR = 2                                              # D-1 E817
+INSTITUTE_DUE_ROUND = 3                                        # D-1 E817
 TRACKS_COUNCIL = ('science', 'ai')                             # D-1
 LAB_KINDS = frozenset({'ResearchLab', 'Academy'})              # D-1
 INSTITUTE = 'PlanetaryInstitute'
@@ -77,11 +79,23 @@ def _kinds(player):
 
 
 # ── D-1 R6-1: the guide tracks by the opening ───────────────────────────────────────────────────────────────────────
-def guide_tracks(player):
+def lab_start(player):
     kinds = _kinds(player)
-    if INSTITUTE not in kinds and kinds & LAB_KINDS:
-        return TRACKS_LAB
-    return TRACKS_COUNCIL
+    return INSTITUTE not in kinds and bool(kinds & LAB_KINDS)
+
+
+def guide_tracks(player):
+    return TRACKS_LAB if lab_start(player) else TRACKS_COUNCIL
+
+
+def nav_floor(player):
+    """SH-MW lab start: Navigation 2 (E817)."""
+    return NAV_LAB_FLOOR if lab_start(player) else 0
+
+
+def institute_due(player):
+    """SH-MW lab start: the institute in rounds 3-4 (E817)."""
+    return ('PlanetaryInstitute', INSTITUTE_DUE_ROUND) if lab_start(player) else None
 
 
 # ── D-2 R9-3a/R9-4: the artifact token floor ────────────────────────────────────────────────────────────────────────

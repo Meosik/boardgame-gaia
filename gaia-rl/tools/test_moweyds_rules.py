@@ -54,19 +54,26 @@ class MoweydsRulesTest(unittest.TestCase):
 
     # D-1 guide tracks by the opening
     def test_guide_tracks_by_opening(self):
-        self.assertEqual(kr.guide_tracks(player(structures=('Mine', 'ResearchLab'))), ('navigation', 'science', 'ai'))
-        self.assertEqual(kr.guide_tracks(player(structures=('Mine', 'Academy'))), ('navigation', 'science', 'ai'))
+        self.assertEqual(kr.guide_tracks(player(structures=('Mine', 'ResearchLab'))), ('navigation', 'gaia', 'ai'))
+        self.assertEqual(kr.guide_tracks(player(structures=('Mine', 'Academy'))), ('navigation', 'gaia', 'ai'))
         self.assertEqual(kr.guide_tracks(player(structures=('PlanetaryInstitute', 'Mine'))), ('science', 'ai'))
         self.assertEqual(kr.guide_tracks(player(structures=('PlanetaryInstitute', 'ResearchLab'))), ('science', 'ai'))
         self.assertEqual(kr.guide_tracks(player()), ('science', 'ai'))
+
+    def test_lab_start_floor_and_institute_due(self):
+        lab = player(structures=('Mine', 'Academy'))
+        council = player(structures=('PlanetaryInstitute', 'Academy'))
+        self.assertEqual((kr.nav_floor(lab), kr.nav_floor(council)), (2, 0))
+        self.assertEqual(kr.institute_due(lab), ('PlanetaryInstitute', 3))
+        self.assertIsNone(kr.institute_due(council))
 
     def test_tracks_through_hooks_and_off(self):
         lab = player(structures=('Mine', 'ResearchLab'))
         council = player(structures=('PlanetaryInstitute', 'Mine'))
         with mock.patch.object(tp, '_part', return_value=False):
-            self.assertEqual(tp._faction_tracks(lab), ('navigation', 'science', 'ai'))
+            self.assertEqual(tp._faction_tracks(lab), ('navigation', 'gaia', 'ai'))
             self.assertEqual(tp._faction_tracks(council), ('science', 'ai'))
-        self.assertEqual(tp.prune_tracks(lab), {'navigation', 'science'})
+        self.assertEqual(tp.prune_tracks(lab), {'navigation', 'gaia'})
         self.assertEqual(tp.prune_tracks(council), {'science', 'ai', 'navigation'})
         tp._guide['moweyds_rules'] = False
         with mock.patch.object(tp, '_part', return_value=False):

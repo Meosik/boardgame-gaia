@@ -3562,6 +3562,9 @@ def _track_caps_table(player, table):
         active =set(player.get('tech_tiles') or ()) - set(player.get('covered_tech_tiles') or ())
         if RANGE_TILE in active:      # MJ01-08: with the +1 range tile Navigation is not raised any more
             caps['navigation'] = min(caps.get('navigation', 5), (player.get('research_tracks') or {}).get('navigation', 0))
+            if _guide.get('moweyds_rules') and player['faction'] == 'Moweyds':
+                import moweyds_rules      # SH-MW lab start Navigation 2 over MJ01-08 (E817)
+                caps['navigation'] = max(caps['navigation'], moweyds_rules.nav_floor(player))
     return caps
 
 
@@ -4184,7 +4187,11 @@ def building_due_scores(env, snapshot, scores):
     if geodens:                                                            # R6-3b institute round by the round tiles (E673)
         import geodens_rules
         due = geodens_rules.institute_due(state, player)
-    if due is None or not (ambas or geodens or _part(player, 'building_due')) or state['round'] < due[1]:
+    moweyds = _guide.get('moweyds_rules') and player['faction'] == 'Moweyds'
+    if moweyds:                                                            # SH-MW lab start: institute by round 3 (E817)
+        import moweyds_rules
+        due = moweyds_rules.institute_due(player)
+    if due is None or not (ambas or geodens or moweyds or _part(player, 'building_due')) or state['round'] < due[1]:
         return scores
     building = due[0]
     if any(_structure_kind(s) == building for s in player['structures']):

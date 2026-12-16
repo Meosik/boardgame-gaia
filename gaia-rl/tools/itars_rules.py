@@ -17,7 +17,8 @@ in rounds 3-4 -> academy ('1AC+1M', '1AC+2M'); a big-building round tile in roun
 opening adds Gaia 1 from round 2 (until the institute; then its own Gaia-1 entry applies) · A-3 R4-8b Gaia cap 1 with
 a BalTaks opponent · A-4 R4-6a no paid research (ResearchAdvance) on a track whose column standard tile we do not hold
 (ban) · A-6 R6-3 after 4 uses of the institute's tile ability, FinishGaiaDecision leads a 5th (order) · A-7 R8-1a
-with Gaia 1+ and a free former, rounds 1-5: no burn leaving fewer bowl tokens than the next formation + 2 (ban).
+with Gaia 1+ and a free former, rounds 1-5: no burn leaving fewer bowl tokens than the next formation + 2 (ban) ·
+A-8 E817 with the institute, rounds 1-5, best move Pass: burn up to a multiple of 4 Gaia-area tokens when bowl II holds 2 per token (order).
 cut_bad (Q-cutbad-1, open-questions.md: "아이타 9" released without a condition): advanced tile 9 (2 VP per Gaia planet)
 is not cut for Itars under the switch; the other cut_bad tiles stay cut.
 Not coded: A-5 (R5-4/R5-5/R5-6) the advanced tile preference order (LEAD_ADVANCED) waits for a separate analysis
@@ -331,6 +332,36 @@ def burn_scores(snapshot, scores, player):
     return result
 
 
+def gaia_fill_scores(snapshot, scores, player):
+    """A-8 E817: before a pass, burn to bring the Gaia area to a multiple of 4 (institute tile at the Gaia phase)."""
+    tp = _tp()
+    state = snapshot['state']
+    if not _phase(state, 'ActionPhase') or not 1 <= (state.get('round') or 0) <= BURN_LAST_ROUND \
+            or 'PlanetaryInstitute' not in _kinds(player) or ability_uses(player) >= ABILITY_USES:
+        return scores
+    power = (player.get('resources') or {}).get('power') or {}
+    need = (-(power.get('gaia_forming') or 0)) % 4
+    if need == 0 or (power.get('bowl2') or 0) < 2 * need:
+        return scores
+    import bescods_rules
+    live = _live(scores)
+    if not live:
+        return scores
+    best = bescods_rules._best(scores, live)
+    act = [c['action'] for c in snapshot['candidates']]
+    if act[best].get('type') != 'Pass':
+        return scores
+    burns = [i for i in range(len(act)) if tp._free_kind(act[i], 'BurnPower') and act[i].get('count', 1) <= need]
+    if not burns:
+        return scores
+    i = max(burns, key=lambda j: act[j].get('count', 1))
+    lifted = list(scores)
+    lifted[i] = (scores[best][0] + 1e-6, 'itars_rules E817: burn to fill the Gaia area to 4 before passing (institute tile)',
+                 *scores[i][2:])
+    _hit(snapshot)
+    return lifted
+
+
 def scores_adjust(env, snapshot, scores):
     """Policies.rank wrapper (installed when the switch is named)."""
     player = ours(snapshot)
@@ -338,6 +369,7 @@ def scores_adjust(env, snapshot, scores):
         return scores
     scores = research_scores(snapshot, scores, player)
     scores = burn_scores(snapshot, scores, player)
+    scores = gaia_fill_scores(snapshot, scores, player)
     scores = ability_count_scores(snapshot, scores, player)
     return academy_tile_scores(snapshot, scores, player)
 
