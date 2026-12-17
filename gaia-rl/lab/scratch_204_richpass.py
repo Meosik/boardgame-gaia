@@ -122,6 +122,13 @@ for i, row in enumerate(rows):
                 print(f'  blocked {v:2d}  {k[0]:20s} {k[1]}')
             kept = Counter(short(c['action']).split(':')[0] for j, c in enumerate(cands) if j not in full)
             print('  left:', dict(kept))
+            for j, c in enumerate(cands):
+                a = c['action']
+                if j not in full and isinstance(a, dict) and a.get('type') in ('Build', 'Upgrade') and a.get('coord'):
+                    h = state['board']['hexes'].get(a['coord'], {}).get('planet') or {}
+                    kind = h.get('planet_type')
+                    steps = tp._terraform_steps(state, p, kind) if kind else None
+                    print(f"    left {a['type']} {a['coord']} {kind} tf_steps {steps} {json.dumps(a)[:90]}")
         if fac == 'Itars' and isinstance(chosen, dict) and ('Tile' in chosen.get('type', '') or 'Gaia' in chosen.get('type', '')):
             print(f"R{rnd} step {row['step']} Itars chose {json.dumps(chosen)[:120]}")
         if fac == 'Itars':
