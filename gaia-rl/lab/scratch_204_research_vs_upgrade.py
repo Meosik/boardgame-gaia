@@ -27,6 +27,8 @@ import budget_teacher
 gv = __import__('guide_value')
 v = tp._value
 CH = 1.5  # charges per VP
+BONUS = float(os.environ.get('STATION_BONUS', '0'))
+print('STATION_BONUS', BONUS)
 
 
 def is_action(st):
@@ -96,7 +98,7 @@ for step, row in enumerate(rows):
     snap = json.loads(env.snapshot_json())
     st = snap['state']
     seat = snap['player']
-    if (is_action(st) and 1 <= st['round'] <= 5 and not st['players'][seat]['passed']
+    if (is_action(st) and 1 <= st['round'] <= 6 and not st['players'][seat]['passed']
             and (seat, st['round']) not in scene
             and any(is_research(c) for c in snap['candidates']) and any(is_upgrade(c) for c in snap['candidates'])):
         scene[(seat, st['round'])] = step
@@ -111,6 +113,7 @@ for arm in ('A', 'B'):
     budget_teacher.set_horizon(spec.get('horizon_incomes', 1))
     module, _, name = spec['factory'].partition(':')
     getattr(importlib.import_module(module), name)(seed, **spec.get('kwargs', {}))
+    tp._guide['upgrade_station_bonus'] = BONUS
     steps = {scene[k]: k for k in scene if k[0] in seats}
     env = Environment(seed, 2000)
     for step, row in enumerate(rows):
@@ -147,7 +150,7 @@ out = []
 allres = []
 for seat in range(4):
     fac = facs.get(seat, '?')[:8]
-    for rnd in range(1, 6):
+    for rnd in range(1, 7):
         if (seat, rnd) not in rec:
             print(f'{seat} {fac} R{rnd} -')
             continue
@@ -157,7 +160,7 @@ for seat in range(4):
         low, high = g-R, g-R+U
         ok = 0 < R < U
         out.append((rnd, R, U, low, high, ok))
-        print(f'{seat} {fac} R{rnd} {step} | research {tr[:5]}{"+fu" if rdid else ""} R={R:.2f} (g={g:.2f} K={K:.2f})'
+        print(f'{"[R6] " if rnd == 6 else ""}{seat} {fac} R{rnd} {step} | research {tr[:5]}{"+fu" if rdid else ""} R={R:.2f} (g={g:.2f} K={K:.2f})'
               f' | upgrade {ud}{"+fu" if udid else ""} U={U:.2f}'
               f' | x [{low:.2f}, {high:.2f}] VP = [{low*CH:.2f}, {high*CH:.2f}] ch{" | ok_now" if ok else ""}')
         for net, trk, did, g_, K_ in sorted(res, key=lambda x: -x[0]):
@@ -184,5 +187,6 @@ def summary(label, sel):
               f'K [{min(x[3] for x in ar):.2f}, {max(x[3] for x in ar):.2f}]')
 
 
-summary('R1-R5', lambda r: True)
+summary('R1-R5', lambda r: r <= 5)
 summary('R1-R3', lambda r: r <= 3)
+summary('R6', lambda r: r == 6)

@@ -495,6 +495,7 @@ _guide = {'qic_reach': True,            # False: install_guide_r1 (QIC priced on
           'charge_vp': False,           # True: guide_r1_charge3_lf_tiles (VP held kept in charge_value)
           'lf_more': False,             # True: guide_r1_charge3_lf_more (see lf_more_value)
           'lf_frozen': False,           # True: guide_r1_charge3_lf_more_vm_lf (see install_lf_frozen)
+          'upgrade_station_bonus': 0.0,   # charges per building at trading-station level or above (TS, lab, PI, academy), every round incl. R6; 0 = off (owner 2026-12-19, E833)
           'ts_chain_direct': False,     # True: guide_r1_charge3_lf_more_vm_lf_ts (see ts_chain_scores)
           'knowledge_spend': False,     # True: guide_r1_charge3_lf_more_vm_lf_ts (see knowledge_spend_scores)
           'resource_balance': False,    # True: stock credits count only up to 1.8 x (ore + ore income), B1-1 (guide_value.balanced_materials)
@@ -1055,6 +1056,10 @@ def guide_potential(state, actor, *, home=None, guide_tracks=False):
     if state['round'] >= 1 and not player['passed'] and _action_phase(state):
         result += booster_pass_vp(state, player)
     result += gv.planet_value(state)*len(player['structures'])
+    bonus = _guide.get('upgrade_station_bonus') or 0
+    if bonus:
+        upper = sum(v.kind(s['kind']) in ('TradingStation', 'ResearchLab', 'PlanetaryInstitute', 'Academy') for s in player['structures'])
+        result += gv.to_vp(state, bonus*upper)
     if _guide['lf_tables']:
         result += gv.ships_value(state, player) + gv.green_tokens_value(state, player)
     else:
