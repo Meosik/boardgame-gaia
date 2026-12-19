@@ -141,13 +141,24 @@ def split(state):
     t['rest'] = r(total-sum(t.values()))
     t['TOTAL'] = r(total)
     res = player['resources']
-    return t, [r(x) for x in raw], [r(x) for x in adj], res['ore'], res['credits']
+    cratio = gv.credit_ratio(player)
+    extra = {'credit_ratio': cratio,
+             'booster_max_all': max((tp._booster_value(state, player, b) for b in state['boosters']), default=0)
+             if horizon else 0,
+             'pass_vp_raw': tp.booster_pass_vp(state, player) if state['round'] >= 1 else 0,
+             'credit_cap': cratio*(res['ore'] + max(0, raw[0]))}
+    extra = {k: r(x) for k, x in extra.items()}
+    return t, [r(x) for x in raw], [r(x) for x in adj], res['ore'], res['credits'], extra
+
+
+shown_rule = [False]
 
 
 def show(label, state):
-    t, raw, adj, ore, cr = split(state)
+    t, raw, adj, ore, cr, extra = split(state)
     print(label, t)
     print('    production raw', raw, 'adjusted', adj, 'ore', ore, 'credits', cr)
+    print('    extra', extra)
 
 
 show('before', snap['state'])
@@ -155,5 +166,22 @@ for i, c in enumerate(snap['candidates']):
     text = json.dumps(c['action'])
     if 'FreeAction' in text or not any(w in text for w in want):
         continue
-    after = json.loads(env.fork(snap['decision_id'], i).snapshot_json())
+    after_env = env.fork(snap['decision_id'], i)
+    shown = False
+    for _ in range(10):
+        s = json.loads(after_env.snapshot_json())
+        texts = [json.dumps(x['action']) for x in s['candidates']]
+        if not any(w in t_.lower() for t_ in texts for w in ('leech', 'decline', 'chargepower', 'charge')):
+            break
+        if not shown_rule[0]:
+            shown_rule[0] = True
+            print('  first leech decision: keys', sorted(s.keys()), 'candidates', texts)
+        k = next((j for j, t_ in enumerate(texts) if 'decline' in t_.lower() or '"accept": false' in t_), None)
+        if k is None:
+            k = 0
+            print('  no decline candidate, using 0')
+        print('  leech seat', s.get('actor', s.get('player', '?')), '->', texts[k][:80])
+        after_env = after_env.fork(s['decision_id'], k)
+    after = json.loads(after_env.snapshot_json())
     show(f'{i} {text[:90]}', after['state'])
+    print('    action_phase', tp._action_phase(after['state']))
