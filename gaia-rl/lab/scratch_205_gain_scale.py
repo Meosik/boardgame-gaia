@@ -198,6 +198,23 @@ for seat in range(4):
     for m in sorted(ms, key=lambda m: -abs(m[2]))[:3]:
         print(f'   top R{m[0]} {m[1]} step {m[4]} gain={m[2]:+.1f} | {fmt(m[3])}')
 
+print('== real moves by type (charges): n, median, share in 3-5, share >10, top terms summed ==')
+bytype = collections.defaultdict(list)
+for seat in range(4):
+    for m in moves[seat]:
+        key = m[1]
+        if key == 'Upgrade':
+            key = 'Upgrade-R1' if m[0] == 1 else 'Upgrade-R2+'
+        bytype[key].append(m)
+for key, ms in sorted(bytype.items(), key=lambda kv: -len(kv[1])):
+    g = sorted(m[2] for m in ms)
+    t = collections.Counter()
+    for m in ms:
+        t.update(m[3])
+    n = len(g)
+    print(f'{key[:24]:24s} n {n:3d} med {g[n//2]:+6.1f} 3-5 {sum(3 <= x <= 5 for x in g)} >10 {sum(x > 10 for x in g)}'
+          f' | {fmt({k: x/n for k, x in t.items()}, 4)}')
+
 print('== terms summed over all real moves (charges), all seats ==')
 tot = collections.Counter()
 for seat in range(4):
