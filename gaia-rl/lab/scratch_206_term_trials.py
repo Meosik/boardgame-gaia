@@ -36,6 +36,36 @@ import budget_teacher
 import guide_value as gv
 v = tp._value
 CH = 1.5
+
+# E839: term recording (as scratch_205) for the top-1 candidate of each condition.
+REC = collections.Counter()
+DEPTH = [0]
+
+
+def wrap(mod, name, label=None):
+    f = getattr(mod, name)
+
+    def g(*a, **k):
+        DEPTH[0] += 1
+        try:
+            r = f(*a, **k)
+        finally:
+            DEPTH[0] -= 1
+        if DEPTH[0] == 1 and isinstance(r, (int, float)):
+            REC[label or name] += r
+        return r
+    setattr(mod, name, g)
+
+
+for n in ('research_value', 'balanced_materials', 'materials', 'power_value', 'ships_value', 'green_tokens_value'):
+    wrap(gv, n, {'balanced_materials': 'stock', 'materials': 'stock'}.get(n))
+for n in ('standings', 'gaia_value', 'expansion_value', 'research_options'):
+    wrap(v, n)
+for n in ('endgame_stock_vp', 'lf_power_value', 'former_qic_value', 'income_term', '_booster_value',
+          'booster_pass_vp', 'colony_options', 'lf_research_options', 'federation_progress',
+          'lf_leech_value', 'leech_value', '_guide_tiles'):
+    if hasattr(tp, n):
+        wrap(tp, n)
 _gp = tp.guide_potential
 _income = tp.income_term
 _fp = tp.federation_progress
@@ -68,6 +98,29 @@ def gps(state, seat, home):
     finally:
         tp.federation_progress = _fp
     return out
+
+
+def terms(state, seat, home, k):
+    """Term breakdown (VP) of guide_potential under condition k; misc = total - recorded - vp."""
+    REC.clear()
+    DEPTH[0] = 1
+    try:
+        if k == 1:
+            tp.income_term = income_next
+        if k == 2:
+            tp.federation_progress = lambda s, p: 0.0
+        tot = _gp(state, seat, home=home)
+    finally:
+        tp.income_term, tp.federation_progress = _income, _fp
+        DEPTH[0] = 0
+    out = dict(REC)
+    out['vp'] = state['players'][seat]['vp']
+    out['misc'] = tot-sum(out.values())
+    return out
+
+
+def tdiff(t0, t1):
+    return {key: (t1.get(key, 0)-t0.get(key, 0))*CH for key in set(t0) | set(t1)}
 
 
 def is_action(st):
@@ -151,18 +204,24 @@ for arm in ('A', 'B'):
             fed0 = set(map(str, st['players'][seat].get('federated_hexes') or []))
             cand = []
             real = None
+            best_st = [None]*3
             for i, c in enumerate(snap['candidates']):
                 e2, s2 = followup(*settle(env.fork(row['decision_id'], i)), seat, home)
                 a = gps(s2['state'], seat, home)
                 g = [(x-y)*CH for x, y in zip(a, b)]
                 cand.append((i, atype(c), g))
+                for k in range(3):
+                    if best_st[k] is None or g[k] > best_st[k][0]:
+                        best_st[k] = (g[k], s2['state'])
                 if i == row['index']:
                     fed1 = set(map(str, s2['state']['players'][seat].get('federated_hexes') or []))
                     coord = c['action'].get('coord') if isinstance(c['action'], dict) else None
                     real = dict(g=g, new_fed=sorted(fed1-fed0), coord=str(coord) if coord is not None else None)
             top = [max(cand, key=lambda x: x[2][k]) for k in range(3)]
             scenes.append(dict(seat=seat, step=step, ri=row['index'], round=st['round'], type=atype(snap['candidates'][row['index']]),
-                               n=len(cand), real=real, top=[(t[0], t[1], t[2][k]) for k, t in enumerate(top)]))
+                               n=len(cand), real=real, top=[(t[0], t[1], t[2][k]) for k, t in enumerate(top)],
+                               tdiff=[tdiff(terms(st, seat, home, k), terms(best_st[k][1], seat, home, k))
+                                      for k in range(3)]))
         env.step(row['decision_id'], row['index'])
     if stopped:
         break
@@ -211,3 +270,18 @@ for s in scenes:
     print(f"{s['seat']} {facs[s['seat']][:8]} R{s['round']} step {s['step']} hexes {len(hexes)} build moves {len(builds)} "
           f"| nofp sum {tot_nofp:+.1f} (form {s['real']['g'][2]:+.1f}) per move {tot_nofp/(len(builds)+1):+.1f} "
           f"| base sum {tot_base:+.1f} (form {s['real']['g'][0]:+.1f})")
+
+print('== E839 top-1 candidate gain by term, mean per scene (charges), condition x round ==')
+for k in range(3):
+    for r in (None, 1, 2, 3, 4, 5, 6):
+        ss = [s for s in scenes if r is None or s['round'] == r]
+        if not ss:
+            continue
+        t = collections.Counter()
+        for s in ss:
+            t.update(s['tdiff'][k])
+        mean = {key: x/len(ss) for key, x in t.items()}
+        tot = sum(mean.values())
+        items = sorted(mean.items(), key=lambda kv: -abs(kv[1]))[:8]
+        print(f"{NAMES[k]} {'all' if r is None else 'R%d' % r} n{len(ss)} total {tot:+.1f} | "
+              + ' '.join(f'{key}={x:+.1f}' for key, x in items))
