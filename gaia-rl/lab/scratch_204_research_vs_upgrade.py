@@ -144,6 +144,7 @@ for arm in ('A', 'B'):
         env.step(row['decision_id'], row['index'])
 
 out = []
+allres = []
 for seat in range(4):
     fac = facs.get(seat, '?')[:8]
     for rnd in range(1, 6):
@@ -159,6 +160,9 @@ for seat in range(4):
         print(f'{seat} {fac} R{rnd} {step} | research {tr[:5]}{"+fu" if rdid else ""} R={R:.2f} (g={g:.2f} K={K:.2f})'
               f' | upgrade {ud}{"+fu" if udid else ""} U={U:.2f}'
               f' | x [{low:.2f}, {high:.2f}] VP = [{low*CH:.2f}, {high*CH:.2f}] ch{" | ok_now" if ok else ""}')
+        for net, trk, did, g_, K_ in sorted(res, key=lambda x: -x[0]):
+            allres.append((rnd, net, g_, K_))
+            print(f"    res {trk[:8]}{'+fu' if did else ''} net={net:.2f} g={g_:.2f} K={K_:.2f} rest={net-g_-K_:.2f}")
 
 
 def summary(label, sel):
@@ -170,6 +174,14 @@ def summary(label, sel):
     print(f'{label}: scenes {len(sub)} R>0 {sum(r[1] > 0 for r in sub)} R<U {sum(r[1] < r[2] for r in sub)} '
           f'both {sum(r[5] for r in sub)} | intersection x [{lo*CH:.2f}, {hi*CH:.2f}] ch '
           f'({"empty" if lo > hi else "nonempty"})')
+    ar = [x for x in allres if sel(x[0])]
+    if ar:
+        rests = [x[1]-x[2]-x[3] for x in ar]
+        print(f'  all research candidates: n {len(ar)} net<=0 {sum(x[1] <= 0 for x in ar)} '
+              f'net [{min(x[1] for x in ar):.2f}, {max(x[1] for x in ar):.2f}] '
+              f'rest [{min(rests):.2f}, {max(rests):.2f}] '
+              f'g [{min(x[2] for x in ar):.2f}, {max(x[2] for x in ar):.2f}] '
+              f'K [{min(x[3] for x in ar):.2f}, {max(x[3] for x in ar):.2f}]')
 
 
 summary('R1-R5', lambda r: True)
