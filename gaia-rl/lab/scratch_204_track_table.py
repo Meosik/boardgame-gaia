@@ -69,10 +69,13 @@ def parts(state, seat):
         adj = [a-b for a, b in zip(raw, tp._track_income_excess(state, player))]
     elif not ti:
         adj = [a-b for a, b in zip(raw, tp._track_income(state, player))]
-    return gv.research_value(state, player), gv.incomes_value(state, adj)
+    end = not max(0, 6-state['round']) and (g['endgame_prices'] or tp._part(player, 'endgame_prices'))
+    rv = tp.endgame_stock_vp(player) if end else gv.research_value(state, player)
+    return rv, gv.incomes_value(state, adj), bool(end)
 
 
-cells, hits = [], [0, 0]
+CLASSES = ['all_tied', 'src_sole', 'src_shared', 'src_only_tied', 'nonsrc']
+counts = []  # (round, class)
 for arm in ('A', 'B'):
     seats = [s for s in range(4) if (s in a_seats) == (arm == 'A')]
     step0 = next(first[(s, 1)][0] for s in seats if (s, 1) in first)
@@ -99,7 +102,7 @@ for arm in ('A', 'B'):
             player = state['players'][seat]
             src = set(tp._faction_tracks(player))
             base = potential(state, seat, home)
-            rv0, inc0 = parts(state, seat)
+            rv0, inc0, endp = parts(state, seat)
             d, drv, dinc = {}, {}, {}
             for tr in TRACKS:
                 k = key_for(player['research_tracks'], tr)
@@ -109,15 +112,31 @@ for arm in ('A', 'B'):
                 s2 = copy.deepcopy(state)
                 s2['players'][seat]['research_tracks'][k] += 1
                 d[tr] = potential(s2, seat, home) - base
-                rv1, inc1 = parts(s2, seat)
+                rv1, inc1, _ = parts(s2, seat)
                 drv[tr], dinc[tr] = rv1-rv0, inc1-inc0
             ok = {t: x for t, x in d.items() if x is not None}
-            best = max(ok, key=ok.get) if ok else '-'
+            is_src = lambda t: any(key_for([s], t) for s in src)
+            cls, winners = '-', []
+            if ok:
+                top = max(ok.values())
+                winners = [t for t in ok if abs(ok[t]-top) <= 1e-6]
+                ws = [t for t in winners if is_src(t)]
+                if len(winners) == len(ok):
+                    cls = 'all_tied'
+                elif not ws:
+                    cls = 'nonsrc'
+                elif len(winners) == 1:
+                    cls = 'src_sole'
+                elif len(ws) == len(winners):
+                    cls = 'src_only_tied'
+                else:
+                    cls = 'src_shared'
+                counts.append((rnd, cls))
             fmt = lambda x: '   -' if x is None else f'{x:5.2f}'
             cols = ' | '.join(f'{SHORT[t]}{"*" if any(key_for([s], t) for s in src) else " "} {fmt(d[t])}' for t in TRACKS)
-            print(f'{seat} {fac[:8]} R{rnd} {step} | {cols} | src: {",".join(sorted(src))} | best: {best}')
-            print('    rv  ' + ' '.join(f'{SHORT[t]} {drv[t]:.2f}' for t in drv) + '  | inc ' +
+            print(f'{seat} {fac[:8]} R{rnd} {step} | {cols} | src: {",".join(sorted(src))} | {cls}: {",".join(SHORT[t] for t in winners)}')
+            print(f'    {"rv(end)" if endp else "rv"} ' + ' '.join(f'{SHORT[t]} {drv[t]:.2f}' for t in drv) + '  | inc ' +
                   ' '.join(f'{SHORT[t]} {dinc[t]:.2f}' for t in dinc))
-            if ok:
-                hits[any(key_for([s], best) for s in src)] += 1
-print(f'best track is a source track in {hits[1]} cells, not in {hits[0]} cells')
+for label, sel in (('all rounds', lambda r: True), ('excluding R6', lambda r: r != 6)):
+    sub = [c for r, c in counts if sel(r)]
+    print(label, len(sub), 'cells:', ', '.join(f'{c} {sub.count(c)}' for c in CLASSES))
