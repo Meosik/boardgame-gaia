@@ -4779,7 +4779,7 @@ class FormerQicTests(unittest.TestCase):
             tp._guide['former_qic'] = True
             self.assertEqual(tp.guide_potential(state, 0, home=home), off)
 
-    def test_upgrade_station_bonus_counts_station_level_buildings_every_round(self):
+    def test_station_gain_counts_station_level_buildings(self):
         import copy
         import guide_value as gv
         from faction_teachers.profiles import profiles
@@ -4790,11 +4790,13 @@ class FormerQicTests(unittest.TestCase):
         mines['players'][0]['structures'] = [{'kind': 'Mine', 'hex': '0,0'}, {'kind': 'Mine', 'hex': '1,0'}]
         home = profiles()[state['players'][0]['faction']].home
         with mock.patch.dict(tp._guide):
-            for rnd in (1, 6):
+            for rnd, r6 in ((1, None), (6, None), (6, 11.0)):
                 state['round'] = mines['round'] = rnd
-                tp._guide['upgrade_station_bonus'] = 0.0
+                tp._guide['station_gain'] = None
+                tp._guide['station_gain_r6'] = None
                 off, off_mines = tp.guide_potential(state, 0, home=home), tp.guide_potential(mines, 0, home=home)
-                tp._guide['upgrade_station_bonus'] = 13.5
+                tp._guide['station_gain'] = 1.9
+                tp._guide['station_gain_r6'] = r6
                 on, on_mines = tp.guide_potential(state, 0, home=home), tp.guide_potential(mines, 0, home=home)
                 self.assertAlmostEqual(on - off, gv.to_vp(state, 13.5))
                 self.assertAlmostEqual(on_mines, off_mines)

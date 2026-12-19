@@ -27,8 +27,9 @@ import budget_teacher
 gv = __import__('guide_value')
 v = tp._value
 CH = 1.5  # charges per VP
-BONUS = float(os.environ.get('STATION_BONUS', '0'))
-print('STATION_BONUS', BONUS)
+GAIN = os.environ.get('STATION_GAIN')
+GAIN_R6 = os.environ.get('STATION_GAIN_R6')
+print('STATION_GAIN', GAIN, 'STATION_GAIN_R6', GAIN_R6)
 
 
 def is_action(st):
@@ -113,7 +114,8 @@ for arm in ('A', 'B'):
     budget_teacher.set_horizon(spec.get('horizon_incomes', 1))
     module, _, name = spec['factory'].partition(':')
     getattr(importlib.import_module(module), name)(seed, **spec.get('kwargs', {}))
-    tp._guide['upgrade_station_bonus'] = BONUS
+    tp._guide['station_gain'] = float(GAIN) if GAIN else None
+    tp._guide['station_gain_r6'] = float(GAIN_R6) if GAIN_R6 else None
     steps = {scene[k]: k for k in scene if k[0] in seats}
     env = Environment(seed, 2000)
     for step, row in enumerate(rows):
@@ -131,7 +133,7 @@ for arm in ('A', 'B'):
                 home = profiles()[fac].home
             base = tp.guide_potential(st, seat, home=home)
             rv0, sk0 = gv.research_value(st, p0), stock_of(st, seat)
-            res, upg = [], []
+            res, upg, tslines = [], [], []
             for i, c in enumerate(snap['candidates']):
                 if not (is_research(c) or is_upgrade(c)):
                     continue
@@ -143,7 +145,16 @@ for arm in ('A', 'B'):
                     res.append((net, c['action']['track'], did, g, stock_of(s2['state'], seat)-sk0))
                 else:
                     upg.append((net, f"{json.dumps(c['action']['to'])[:14]} {c['action']['coord']}", did))
-            rec[(seat, rnd)] = (step, res, upg)
+                    if 'TradingStation' in json.dumps(c['action']['to']):
+                        p2 = s2['state']['players'][seat]
+                        sc = p0['resources']['credits']-p2['resources']['credits']
+                        so = p0['resources']['ore']-p2['resources']['ore']
+                        face = (sc+so)/3*CH if rnd == 6 else sc*1.2+so*4
+                        b_ = tp.station_value(st)-face
+                        i_ = (tp.income_term(s2['state'], p2)-tp.income_term(st, p0))*CH
+                        t_ = net*CH
+                        tslines.append(f"    ts {c['action']['coord']} paid c={sc} o={so} | base={b_:.2f} income={i_:.2f} other={t_-b_-i_:.2f} total={t_:.2f}")
+            rec[(seat, rnd)] = (step, res, upg, tslines)
         env.step(row['decision_id'], row['index'])
 
 out = []
@@ -154,7 +165,7 @@ for seat in range(4):
         if (seat, rnd) not in rec:
             print(f'{seat} {fac} R{rnd} -')
             continue
-        step, res, upg = rec[(seat, rnd)]
+        step, res, upg, tslines = rec[(seat, rnd)]
         R, tr, rdid, g, K = max(res, key=lambda x: x[0])
         U, ud, udid = max(upg, key=lambda x: x[0])
         low, high = g-R, g-R+U
@@ -166,6 +177,8 @@ for seat in range(4):
         for net, trk, did, g_, K_ in sorted(res, key=lambda x: -x[0]):
             allres.append((rnd, net, g_, K_))
             print(f"    res {trk[:8]}{'+fu' if did else ''} net={net:.2f} g={g_:.2f} K={K_:.2f} rest={net-g_-K_:.2f}")
+        for line in tslines:
+            print(line)
 
 
 def summary(label, sel):

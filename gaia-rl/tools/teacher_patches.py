@@ -495,7 +495,8 @@ _guide = {'qic_reach': True,            # False: install_guide_r1 (QIC priced on
           'charge_vp': False,           # True: guide_r1_charge3_lf_tiles (VP held kept in charge_value)
           'lf_more': False,             # True: guide_r1_charge3_lf_more (see lf_more_value)
           'lf_frozen': False,           # True: guide_r1_charge3_lf_more_vm_lf (see install_lf_frozen)
-          'upgrade_station_bonus': 0.0,   # charges per building at trading-station level or above (TS, lab, PI, academy), every round incl. R6; 0 = off (owner 2026-12-19, E833)
+          'station_gain': None,      # charges: base gain of a cheap trading station (3 credits + 2 ore) after its face cost; building value per TS/lab/PI/academy = gain + 11.6 (3*1.2 + 2*4, guide_value.CHARGE). None = off (owner 2026-12-19, E834)
+          'station_gain_r6': None,   # round 6 base gain of a cheap TS at final-scoring prices: building value = gain + 2.5 ((3+2)/3 VP * 1.5). None = same building value as rounds 1-5
           'ts_chain_direct': False,     # True: guide_r1_charge3_lf_more_vm_lf_ts (see ts_chain_scores)
           'knowledge_spend': False,     # True: guide_r1_charge3_lf_more_vm_lf_ts (see knowledge_spend_scores)
           'resource_balance': False,    # True: stock credits count only up to 1.8 x (ore + ore income), B1-1 (guide_value.balanced_materials)
@@ -999,6 +1000,34 @@ def former_qic_value(state, player):
     return result
 
 
+def station_value(state):
+    """Charges per building at trading-station level or above (E834); 0 when station_gain is None."""
+    import guide_value as gv
+    gain = _guide.get('station_gain')
+    if gain is None:
+        return 0.0
+    value = gain + 3*gv.CHARGE['credits'] + 2*gv.CHARGE['ore']
+    if state['round'] >= 6 and _guide.get('station_gain_r6') is not None:
+        value = _guide['station_gain_r6'] + (3+2)/3*gv.CHARGES_PER_VP[6]
+    return value
+
+
+def income_term(state, player):
+    import guide_value as gv
+    v = _value
+    income = v.production(state, player, include_booster=False)
+    track_income = _guide['track_income']
+    if track_income is False and _part(player, 'track_income'):
+        track_income = 'sweet'
+    if track_income == 'sweet':
+        income = [a-b for a, b in zip(income, _track_income_excess(state, player))]
+    elif not track_income:
+        # research_value already prices every level at 16 charges "for the research advance"
+        # (LF01 §2.4), so the Economy/Science levels' income is not counted a second time.
+        income = [a-b for a, b in zip(income, _track_income(state, player))]
+    return gv.incomes_value(state, income)
+
+
 def guide_potential(state, actor, *, home=None, guide_tracks=False):
     import guide_value as gv
     v = _value
@@ -1037,17 +1066,7 @@ def guide_potential(state, actor, *, home=None, guide_tracks=False):
         result += {'Area1': .5, 'Area2': 1.5, 'Area3': 4.2, 'Gaia': 0, None: 0}[power['brainstone']]
         if not _guide['lf_frozen']:
             result += (.6 if player['faction'] == 'Terrans' else .2)*power['gaia_forming']
-    income = v.production(state, player, include_booster=False)
-    track_income = _guide['track_income']
-    if track_income is False and _part(player, 'track_income'):
-        track_income = 'sweet'
-    if track_income == 'sweet':
-        income = [a-b for a, b in zip(income, _track_income_excess(state, player))]
-    elif not track_income:
-        # research_value already prices every level at 16 charges "for the research advance"
-        # (LF01 §2.4), so the Economy/Science levels' income is not counted a second time.
-        income = [a-b for a, b in zip(income, _track_income(state, player))]
-    result += gv.incomes_value(state, income)
+    result += income_term(state, player)
     if horizon and (player['passed'] or state['round'] == 0):
         result += _booster_value(state, player, player['booster'])
     elif horizon and _action_phase(state):
@@ -1056,10 +1075,10 @@ def guide_potential(state, actor, *, home=None, guide_tracks=False):
     if state['round'] >= 1 and not player['passed'] and _action_phase(state):
         result += booster_pass_vp(state, player)
     result += gv.planet_value(state)*len(player['structures'])
-    bonus = _guide.get('upgrade_station_bonus') or 0
-    if bonus:
+    value = station_value(state)
+    if value:
         upper = sum(v.kind(s['kind']) in ('TradingStation', 'ResearchLab', 'PlanetaryInstitute', 'Academy') for s in player['structures'])
-        result += gv.to_vp(state, bonus*upper)
+        result += gv.to_vp(state, value*upper)
     if _guide['lf_tables']:
         result += gv.ships_value(state, player) + gv.green_tokens_value(state, player)
     else:
