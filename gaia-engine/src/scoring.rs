@@ -87,7 +87,19 @@ impl ScoringEngine {
         let mut result = [FinalScoreBreakdown::default(); 4];
         for (index, player) in state.players.iter().enumerate().take(4) {
             let res = &player.resources;
-            let total_res = (res.ore as u32) + (res.credits as u32) + (res.knowledge as u32);
+            // House rule (owner 2026-12-19): after everyone has passed, QIC (→ ore) and Area III
+            // power (→ credits, Brainstone in Area III spends as 3) also count, 3 per VP. The
+            // rulebook forbids free actions after passing (p.16); this lifts that for final scoring.
+            let brainstone_iii = match res.power.brainstone {
+                Some(crate::game_state::BrainstoneLocation::Area3) => 3,
+                _ => 0,
+            };
+            let total_res = (res.ore as u32)
+                + (res.credits as u32)
+                + (res.knowledge as u32)
+                + (res.qic as u32)
+                + (res.power.bowl3 as u32)
+                + brainstone_iii;
             let faction_vp = player.faction.map_or(0, |faction| {
                 faction_registry()
                     .get(faction)

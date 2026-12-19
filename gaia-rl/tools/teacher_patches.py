@@ -973,7 +973,11 @@ FINAL_RESEARCH_VP = 4          # 4 VP per research level reached among 3, 4 and 
 def endgame_stock_vp(player):
     """What the final scoring pays for the stock held now (fractions kept so the ranking keeps a slope)."""
     res = player['resources']
-    stock = (res.get('ore', 0) + res.get('credits', 0) + res.get('knowledge', 0)) / FINAL_RESOURCES_PER_VP
+    # Owner 2026-12-19 house rule (engine scoring.rs): QIC and Area III power (Brainstone there = 3) count too.
+    power = res.get('power') or {}
+    brainstone_iii = 3 if power.get('brainstone') == 'Area3' else 0
+    stock = (res.get('ore', 0) + res.get('credits', 0) + res.get('knowledge', 0) + res.get('qic', 0)
+             + power.get('bowl3', 0) + brainstone_iii) / FINAL_RESOURCES_PER_VP
     levels = sum(min(3, max(0, level - 2)) for level in player['research_tracks'].values())
     return stock + FINAL_RESEARCH_VP*levels
 
@@ -1008,7 +1012,7 @@ def guide_potential(state, actor, *, home=None, guide_tracks=False):
         # endgame_prices (user 2026-10-20, 090 p003 Terrans: 9 QIC held in round 6 while the Twilight
         # token replay — 3 QIC for 8 VP — ranked −1.33 because a QIC was still 7 charges): in the last
         # round the stock is worth what the final scoring pays (scoring.rs): 1 VP per 3 ore + credits +
-        # knowledge, QIC and power nothing, 4 VP per research level reached among 3-5. Moves that turn
+        # knowledge + QIC + Area III power (house rule 2026-12-19), 4 VP per research level reached among 3-5. Moves that turn
         # the stock into VP within the round show their VP themselves.
         result += endgame_stock_vp(player)
     else:

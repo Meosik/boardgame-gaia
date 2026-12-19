@@ -1165,14 +1165,19 @@ class OpeningBudgetTests(unittest.TestCase):
         state['round'] = 6                                             # horizon 0: the last round
         player = state['players'][0]
         player['resources'].update(ore=4, credits=5, knowledge=3, qic=9)
+        player['resources']['power'].update(bowl3=2, brainstone=None)
         player['research_tracks'].update(economy=3, ai=5)
         home = profiles()[player['faction']].home
         before = tp.guide_potential(state, 0, home=home)
-        self.assertEqual(tp.endgame_stock_vp(player), 4 + 4*(1+3))   # 12/3 and levels 3 + 3,4,5
+        # House rule 2026-12-19: QIC and Area III power count too: (4+5+3+9+2)/3, levels 3 + 3,4,5.
+        self.assertAlmostEqual(tp.endgame_stock_vp(player), 23/3 + 4*(1+3))
+        player['resources']['power']['brainstone'] = 'Area3'
+        self.assertAlmostEqual(tp.endgame_stock_vp(player), 26/3 + 4*(1+3))
+        player['resources']['power']['brainstone'] = None
         tp._guide['endgame_prices'] = True                             # restored by setUp
         after = tp.guide_potential(state, 0, home=home)
         guide = gv.research_value(state, player) + gv.materials(state, player['resources']) + gv.power_value(state, player)
-        self.assertAlmostEqual(before - after, guide - 20)
+        self.assertAlmostEqual(before - after, guide - (23/3 + 16))
         self.assertGreater(before - after, 30)                         # 9 QIC alone were 42 VP
         # Earlier rounds keep the guide prices.
         state['round'] = 5

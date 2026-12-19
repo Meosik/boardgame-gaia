@@ -48,8 +48,10 @@ fn final_scoring_breakdown_reports_each_component() {
             player.resources.ore = 2;
             player.resources.credits = 4;
             player.resources.knowledge = 3;
-            player.resources.qic = 99;
-            player.resources.power.bowl3 = 99;
+            // House rule (owner 2026-12-19): QIC and Area III power count too.
+            player.resources.qic = 3;
+            player.resources.power.bowl3 = 4;
+            player.resources.power.bowl2 = 99;
             player.research_tracks.science = 5;
         })
         .with_player(1)
@@ -70,9 +72,10 @@ fn final_scoring_breakdown_reports_each_component() {
     // receives (18 + 12 + 6 + 0) / 4 = 9 VP per tile.
     assert_eq!(player_zero.final_tile_vp, 18);
     assert_eq!(player_zero.research_vp, 12);
-    assert_eq!(player_zero.resource_vp, 3);
+    // (2 + 4 + 3 + 3 QIC + 4 Area III) / 3 = 5; Area II power does not count.
+    assert_eq!(player_zero.resource_vp, 5);
     assert_eq!(player_zero.faction_vp, 0);
-    assert_eq!(player_zero.total_vp, 44);
+    assert_eq!(player_zero.total_vp, 46);
 
     let totals = ScoringEngine::calculate_final_scoring(&state);
     assert_eq!(totals[0], (player_zero.player_id, player_zero.total_vp));
