@@ -53,7 +53,7 @@
 18. source_tracks: every research step (ResearchAdvance, EclipseResearchBoost, RebellionGainTechTile, any action with a tech_tile_choice) must be on a faction source track: the guide tracks below their cap plus teacher_patches.prune_tracks (Navigation below 2, per-faction extras). Candidates are grouped in families (the action without its track; the tile stays, so only the track variants of one and the same tile compete — between different tiles the tile prune decides, owner E369 「좋은 기술 + 적당한 트랙 ≥ 안 좋은 기술 + 좋은 트랙」, 2026-12-16 question); in a family with a live on-track candidate every live off-track one is banned, in a family with none nothing is banned. All rounds, all factions. Owner 2026-12-16 「트랙도 무조건 자료 추천대로 가게해야지. 물론 다른 요소들도 있겠지」 (E809); lab 201: Taklons R3 ResearchAdvance ArtificialIntelligence (6.67) over Economy (6.03), Taklons RebellionGainTechTile tile 2 in the AI column, Itars R4 EclipseResearchBoost AI.
 19. ore_credit: the free conversion ore to credits (FreeAction OreToCredit) is banned completely, in every round and for every faction, also as a payment step (teacher_patches CONV_PAY / _prune_convs, E368) and inside formed_mine chains; other conversion kinds are untouched. Owner 2026-12-17 「광석 >돈을 막아야 자원 밸런스를 지키려고 노력이나 하지」 (E816); lab 202: 7 ore to credits conversions, Taklons 6 ore, Moweyds R4 3 ore to credits to a ship credit-terraform around ore_terraform (E788).
 20. income_next: income_term counts only the next round's income x 0.7. Owner 2026-12-20 「0.7로 해」 (E843). Replaced by income_all 0.5 (every remaining round's income x 0.5, owner 2026-12-21, E858).
-21. station_gain: per-round base gain of a cheap trading station so its total net gain is 1.5 charges (rounds 2-5 -6.4/-3.7/-2.6/-0.3, round 6 1.5, round 1 unset). Owner 2026-12-20 (E851).
+21. station_gain: per-round base gain of a cheap trading station so its total net gain is 1.5 charges (rounds 2-5 -9.3/-4.5/-3.2/-0.3, round 6 1.2, round 1 unset). Owner 2026-12-20 (E851); refit 2026-12-21 under income_all 0.5 + fed_progress_fixed (E860, scratch_214).
 22. range_site: a mine candidate (action types in teacher_patches.TARGET_MINE_TYPES: Build, RoundBoosterTerraformBuild, RoundBoosterRangeBuild, TwilightRangeBuild, SpaceshipCreditTerraform, EclipseAsteroidMine, plus PowerAction with a coord; not FormFederation) whose coord needs range QIC (economy.teacher.range_qic > 0, with the +3 range bonus for RoundBoosterRangeBuild/TwilightRangeBuild as in economy/teacher.py) is banned unless the coord is a federation-plan build coordinate (_fed_plan_moves value None) or the own formed Gaia planet; all rounds, all factions. Owner 2026-12-21 「날아가는 것도 연방 될 자리 안에서 날아가야지」 (E858).
 
 All are hard bans through teacher_patches._block_out, which never empties the menu."""
@@ -1134,8 +1134,8 @@ def install():
     tp._guide['income_all'] = 0.5     # E858 owner 2026-12-21, replaces E843 0.7 next round
     tp._guide['fed_progress_fixed'] = True
     # E851 (owner 2026-12-20): cheap TS total net gain 1.5 charges per round (E850 re-score, 3-credit TS only); round 1 not set (already +11 without it, owner to decide)
-    tp._guide['station_gain'] = {2: -6.4, 3: -3.7, 4: -2.6, 5: -0.3}
-    tp._guide['station_gain_r6'] = 1.5
+    tp._guide['station_gain'] = {2: -9.3, 3: -4.5, 4: -3.2, 5: -0.3}   # E860 refit under income_all 0.5 + fed_progress_fixed (scratch_214)
+    tp._guide['station_gain_r6'] = 1.2
     tp._guide['burn_floor'] = True
     tp._guide['proto_tf'] = True
     tp._wrap_rank('_proto_tf', proto_tf_scores)
