@@ -179,7 +179,8 @@ SHIP_ACTION_NET = {0: 4.0,   # Twilight: research lab +4 (1 knowledge +3 range: 
 # open and the closed 12 VP token, taken as LF01's fleet tokens (21-22 charges) minus the base
 # tokens (18-19): 3 charges. Token 1 is the closed (gray) 12 VP token (engine.rs
 # flip_a_federation_token).
-GREEN_TOKEN = 3.0
+# Owner 2026-12-20 (E846) 「뒤집기 값 10으로 해」: flip value 10 charges (B1-3: flips ~36 VP a game incl. the tiles' own points).
+GREEN_TOKEN = 10.0
 
 
 # LF02 §2 advanced special action tiles, resources per use in charges (no cost): "1정보 5돈이면
