@@ -214,7 +214,7 @@ for arm in ('A', 'B'):
     if stopped:
         break
 
-print('fed_progress3', tp._guide.get('fed_progress3'), 'fed_next', tp._guide.get('fed_next'), 'lf', tp._guide.get('lf'))
+print('fed_progress3', tp._guide.get('fed_progress3'), 'fed_next', tp._guide.get('fed_next'), 'lf_tables', tp._guide.get('lf_tables'), 'lf_frozen', tp._guide.get('lf_frozen'))
 print(f'mine candidates {len(mines)} scenes {len({(m["seat"], m["step"]) for m in mines})} seconds {time.time()-t0:.0f}'
       + (' STOPPED (limit)' if stopped else ''))
 NAMES = ('base', 'inc1', 'inc07')
