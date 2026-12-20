@@ -2466,6 +2466,28 @@ class OpeningBudgetTests(unittest.TestCase):
         # (tile 2 vs tile 4 stay); among one tile's track variants Economy leads (tile 10: 30.0 <-> 29.0).
         self.assertEqual([s[0] for s in lifted], [6.7, 0.0, 31.2, 30.5, 30.0, 29.0])
 
+    def test_income_next_counts_only_next_round_income_times_factor(self):
+        import guide_value as gv
+        income = [0, 3, 1, 4, 0, 0, 0]
+        old_guide = {k: tp._guide[k] for k in ('income_next', 'track_income')}
+        old_value = tp._value
+        class FakeValue:
+            @staticmethod
+            def production(state, player, include_booster=False):
+                return list(income)
+        tp._value = FakeValue
+        try:
+            tp._guide['track_income'] = True
+            tp._guide['income_next'] = 0.7
+            round2 = {'round': 2}
+            self.assertAlmostEqual(tp.income_term(round2, {'faction': 'Xenos'}), 0.7 * gv.income_value(round2, income))
+            self.assertEqual(tp.income_term({'round': 6}, {'faction': 'Xenos'}), 0.0)
+            tp._guide['income_next'] = None
+            self.assertAlmostEqual(tp.income_term(round2, {'faction': 'Xenos'}), gv.incomes_value(round2, income))
+        finally:
+            tp._value = old_value
+            tp._guide.update(old_guide)
+
     def test_track_income_sweet_counts_economy_to_two_and_science_on_guide_tracks(self):
         from four_factions.value import INCOME
         state = {'research_board': {'economy_research_tile_side': 'Power'}}

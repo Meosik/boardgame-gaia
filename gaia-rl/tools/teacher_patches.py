@@ -499,7 +499,8 @@ _guide = {'qic_reach': True,            # False: install_guide_r1 (QIC priced on
           'station_gain_r6': None,   # round 6 base gain of a cheap TS at final-scoring prices: building value = gain + 2.5 ((3+2)/3 VP * 1.5). None = same building value as rounds 1-5
           'ts_chain_direct': False,     # True: guide_r1_charge3_lf_more_vm_lf_ts (see ts_chain_scores)
           'knowledge_spend': False,     # True: guide_r1_charge3_lf_more_vm_lf_ts (see knowledge_spend_scores)
-          'resource_balance': False,    # True: stock credits count only up to 1.8 x (ore + ore income), B1-1 (guide_value.balanced_materials)
+          'income_next': None,          # float: income_term counts only the next round's income x this factor (owner 2026-12-20, E843)
+          'resource_balance': False,   # True: stock credits count only up to 1.8 x (ore + ore income), B1-1 (guide_value.balanced_materials)
           'ship_setup': False,          # True: guide_r1_charge3_lf_more_vm_lf_ts (see ship_setup_scores)
           'value_max': False,           # True: guide_r1_charge3_lf_more_vm (see install_value_max)
           'byfaction': False,           # True: ..._ships_byfaction (CANDIDATE_FACTION_PARTS on)
@@ -1025,6 +1026,8 @@ def income_term(state, player):
         # research_value already prices every level at 16 charges "for the research advance"
         # (LF01 §2.4), so the Economy/Science levels' income is not counted a second time.
         income = [a-b for a, b in zip(income, _track_income(state, player))]
+    if _guide.get('income_next'):
+        return float(_guide['income_next']) * gv.income_value(state, income) if state['round'] < 6 else 0.0
     return gv.incomes_value(state, income)
 
 
