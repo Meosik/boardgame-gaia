@@ -1102,14 +1102,22 @@ class OpeningBudgetTests(unittest.TestCase):
         after = self._fed_progress3(seven, weight=2.0, federated=['0,0', '1,0', '2,0'], federation_tokens=[3])
         self.assertAlmostEqual(before-after, tp.FED_PROGRESS_CHARGES/1.5)                        # exactly what the token pays (LF01 18)
 
-    def test_fed_progress3_forming_above_the_threshold_from_separate_components_stays_neutral(self):
-        # Debate 1/1: 3 · 3 · 2 one hex apart, joined by satellites, counted 8 and lost 1 when formed.
+    def test_fed_progress3_forming_above_the_threshold_from_separate_components_loses_the_power_above_the_threshold(self):
+        # E848: 3 · 3 · 2 one hex apart, joined by satellites, counted 8; the 1 above the threshold is lost too.
         spread = [('PlanetaryInstitute', '0,0'), ('Academy', '2,0'), ('TradingStation', '4,0')]
         before = self._fed_progress3(spread, weight=2.0)
         self.assertAlmostEqual(before, tp.FED_PROGRESS_CHARGES*16/7/1.5)
         after = self._fed_progress3(spread, weight=2.0, federated=['0,0', '1,0', '2,0', '3,0', '4,0'],
                                     federation_tokens=[3])
-        self.assertAlmostEqual(before-after, tp.FED_PROGRESS_CHARGES/1.5)                        # exactly the token
+        self.assertAlmostEqual(after, tp.FED_PROGRESS_CHARGES*7/7/1.5)                           # only the token's 7 remain
+        self.assertAlmostEqual(before-after, tp.FED_PROGRESS_CHARGES*9/7/1.5)                    # token 7 + the lost 2 above the threshold
+
+    def test_fed_progress3_formed_federation_gains_nothing_from_an_upgrade_inside_it(self):
+        # E848: weight 1, a formed federation keeps no progress above the threshold.
+        three = [('PlanetaryInstitute', '0,0'), ('Academy', '1,0'), ('Mine', '2,0')]
+        upgraded = [('PlanetaryInstitute', '0,0'), ('Academy', '1,0'), ('TradingStation', '2,0')]
+        kw = dict(weight=1.0, federated=['0,0', '1,0', '2,0'], federation_tokens=[3])
+        self.assertAlmostEqual(self._fed_progress3(three, **kw), self._fed_progress3(upgraded, **kw))
 
     def test_fed_progress3_forming_a_directly_adjacent_eight_keeps_no_bonus(self):
         # Already counted 7 before forming, so nothing above the threshold is kept (debate 1/1).
@@ -1119,7 +1127,7 @@ class OpeningBudgetTests(unittest.TestCase):
         after = self._fed_progress3(eight, weight=2.0, federated=['0,0', '1,0', '2,0'], federation_tokens=[3])
         self.assertAlmostEqual(before-after, tp.FED_PROGRESS_CHARGES/1.5)
 
-    def test_fed_progress3_forming_the_last_federation_at_the_goal_cap_stays_neutral(self):
+    def test_fed_progress3_forming_the_last_federation_at_the_goal_cap_loses_only_the_token(self):
         old = [('PlanetaryInstitute', '10,10'), ('Academy', '11,10'), ('Mine', '12,10'),
                ('Academy', '-5,-5'), ('Mine', '-4,-5'), ('TradingStation', '-3,-5'), ('Mine', '-2,-5')]
         new = [('TradingStation', '0,0'), ('Mine', '1,0'), ('TradingStation', '3,0'), ('Mine', '4,0'),
@@ -1131,8 +1139,8 @@ class OpeningBudgetTests(unittest.TestCase):
                                     '4,0', '5,0', '6,0'], federation_tokens=[3, 4, 5])
         self.assertAlmostEqual(before-after, tp.FED_PROGRESS_CHARGES/1.5)
 
-    def test_fed_progress3_an_old_federation_under_the_threshold_does_not_eat_a_new_excess(self):
-        # Debate 1/1: fed_plan evaluates TS x3 + mine as 5; summed over federations it hid the new 3 · 3 · 2 excess.
+    def test_fed_progress3_an_old_federation_under_the_threshold_does_not_change_the_new_loss(self):
+        # E848: the new 3 · 3 · 2 loses its power above the threshold as well; the old fed_plan 5 neither adds nor hides it.
         tp._guide['fed_plan'] = True                                        # restored by setUp's cleanup
         old = [('TradingStation', '10,10'), ('TradingStation', '11,10'), ('TradingStation', '12,10'),
                ('Mine', '12,11')]
@@ -1142,7 +1150,7 @@ class OpeningBudgetTests(unittest.TestCase):
         self.assertAlmostEqual(before, tp.FED_PROGRESS_CHARGES*23/7/1.5)                        # open 8 + goal 7+8
         after = self._fed_progress3(old+spread, weight=2.0, federated=old_hexes+['0,0', '1,0', '2,0', '3,0', '4,0'],
                                     federation_tokens=[3, 4])
-        self.assertAlmostEqual(before-after, tp.FED_PROGRESS_CHARGES/1.5)
+        self.assertAlmostEqual(before-after, tp.FED_PROGRESS_CHARGES*9/7/1.5)                   # token 7 + the lost 2
 
     def test_fed_progress3_stops_counting_after_the_goal(self):
         done = dict(weight=2.0, federated=['0,0'], federation_tokens=[3, 4, 5])
