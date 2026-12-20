@@ -2528,6 +2528,37 @@ class OpeningBudgetTests(unittest.TestCase):
             tp._value = old_value
             tp._guide.update(old_guide)
 
+    def test_income_all_counts_every_round_income_times_factor(self):
+        import guide_value as gv
+        income = [0, 3, 1, 4, 0, 0, 0]
+        old_guide = {k: tp._guide[k] for k in ('income_all', 'income_next', 'track_income')}
+        old_value = tp._value
+        class FakeValue:
+            @staticmethod
+            def production(state, player, include_booster=False):
+                return list(income)
+        tp._value = FakeValue
+        try:
+            tp._guide['track_income'] = True
+            tp._guide['income_next'] = 0.7
+            tp._guide['income_all'] = 0.5
+            for rnd in (2, 6):
+                state = {'round': rnd}
+                self.assertAlmostEqual(tp.income_term(state, {'faction': 'Xenos'}), 0.5 * gv.incomes_value(state, income))
+        finally:
+            tp._value = old_value
+            tp._guide.update(old_guide)
+
+    def test_fed_progress_fixed_skips_fed_next(self):
+        cluster = [('PlanetaryInstitute', '0,0'), ('Academy', '1,0'), ('Mine', '2,0'),
+                   ('Academy', '8,8'), ('TradingStation', '9,8'), ('TradingStation', '10,8')]
+        old = {k: tp._guide.get(k) for k in ('fed_next', 'fed_progress_fixed')}
+        self.addCleanup(tp._guide.update, old)
+        tp._guide['fed_next'] = True
+        tp._guide['fed_progress_fixed'] = True
+        with mock.patch.object(tp, '_fed_next', side_effect=AssertionError('fed_next must be skipped')):
+            self.assertAlmostEqual(self._fed_progress3(cluster), 2*tp.FED_PROGRESS_CHARGES/1.5)
+
     def test_track_income_sweet_counts_economy_to_two_and_science_on_guide_tracks(self):
         from four_factions.value import INCOME
         state = {'research_board': {'economy_research_tile_side': 'Power'}}

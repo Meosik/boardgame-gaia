@@ -52,8 +52,9 @@
 17. ore_terraform: a mine that spends at least 4 ore (the mine's 1 ore + more than 2 terraform ore) is banned, at every terraforming level, every faction and round: at most 2 ore of terraforming per mine; Darkanians with no terraforming supply in round 1 excepted (source C1 B01-S47 · SH03-S05, SHDK-S18, B1-8). Owner 2026-12-16 「광산 하나에 건설비 말고 테라포밍 광석 합계 2개까지는 인정」. Companion (E793): in rounds 1-2, when this ban leaves no live mine and a live Pass with the terraform or range booster exists, the other live Passes are banned too. Companion tf_reserve (E797): in rounds 1-3, when this ban leaves no live mine, power actions other than the 1/2 terraform ones and power-to-resource conversions that leave bowl III under 3 are banned, so next round's terraform power action stays affordable.
 18. source_tracks: every research step (ResearchAdvance, EclipseResearchBoost, RebellionGainTechTile, any action with a tech_tile_choice) must be on a faction source track: the guide tracks below their cap plus teacher_patches.prune_tracks (Navigation below 2, per-faction extras). Candidates are grouped in families (the action without its track; the tile stays, so only the track variants of one and the same tile compete — between different tiles the tile prune decides, owner E369 「좋은 기술 + 적당한 트랙 ≥ 안 좋은 기술 + 좋은 트랙」, 2026-12-16 question); in a family with a live on-track candidate every live off-track one is banned, in a family with none nothing is banned. All rounds, all factions. Owner 2026-12-16 「트랙도 무조건 자료 추천대로 가게해야지. 물론 다른 요소들도 있겠지」 (E809); lab 201: Taklons R3 ResearchAdvance ArtificialIntelligence (6.67) over Economy (6.03), Taklons RebellionGainTechTile tile 2 in the AI column, Itars R4 EclipseResearchBoost AI.
 19. ore_credit: the free conversion ore to credits (FreeAction OreToCredit) is banned completely, in every round and for every faction, also as a payment step (teacher_patches CONV_PAY / _prune_convs, E368) and inside formed_mine chains; other conversion kinds are untouched. Owner 2026-12-17 「광석 >돈을 막아야 자원 밸런스를 지키려고 노력이나 하지」 (E816); lab 202: 7 ore to credits conversions, Taklons 6 ore, Moweyds R4 3 ore to credits to a ship credit-terraform around ore_terraform (E788).
-20. income_next: income_term counts only the next round's income x 0.7. Owner 2026-12-20 「0.7로 해」 (E843).
+20. income_next: income_term counts only the next round's income x 0.7. Owner 2026-12-20 「0.7로 해」 (E843). Replaced by income_all 0.5 (every remaining round's income x 0.5, owner 2026-12-21, E858).
 21. station_gain: per-round base gain of a cheap trading station so its total net gain is 1.5 charges (rounds 2-5 -6.4/-3.7/-2.6/-0.3, round 6 1.5, round 1 unset). Owner 2026-12-20 (E851).
+22. range_site: a mine candidate (Build-type, proto-TF coords, not FormFederation) whose coord needs range QIC (economy.teacher.range_qic > 0) is banned unless the coord is a federation-plan build coordinate (_fed_plan_moves value None) or the own formed Gaia planet; all rounds, all factions. Owner 2026-12-21 「날아가는 것도 연방 될 자리 안에서 날아가야지」 (E858).
 
 All are hard bans through teacher_patches._block_out, which never empties the menu."""
 import json
@@ -693,7 +694,48 @@ def approach_scores(env, snapshot, scores):
     return result
 
 
-ORE_TERRAFORM_MIN_SPENT = 4       # the mine's 1 ore + more than 2 terraform ore (owner 2026-12-16: at most 2 terraform ore per mine)
+RANGE_SITE_REASON = 'owner 2026-12-21: QIC range jumps only onto a federation-plan site (range_site, E858)'
+
+
+def _range_site_banned(tp, state, actor, snapshot):
+    """Indices of mine candidates that need range QIC off a federation-plan site (item 22)."""
+    from economy.teacher import range_qic
+    player = state['players'][actor]
+    plan = _fed_plan_moves(tp, snapshot)
+    exempt = {c for c in plan if plan[c] is None} | {str(c) for c in tp._formed_gaia_hexes(state, actor)}
+    out = set()
+    for i, c in enumerate(snapshot['candidates']):
+        a = c['action']
+        kind = a.get('type') or ''
+        if kind == 'FormFederation' or not (kind in PROTO_TF_TYPES or kind.endswith('Build')):
+            continue
+        if a.get('coord') is None or str(a['coord']) in exempt:
+            continue
+        try:
+            if range_qic(state, player, a['coord']) > 0:
+                out.add(i)
+        except Exception:
+            continue
+    return out
+
+
+def range_site_scores(env, snapshot, scores):
+    found = _acting(snapshot)
+    if not found:
+        return scores
+    state, actor = found
+    tp = _tp()
+    out = _range_site_banned(tp, state, actor, snapshot)
+    if not out:
+        return scores
+    result = tp._block_out(scores, out, RANGE_SITE_REASON)
+    if result is not scores:
+        tp.switch_hit('range_site', snapshot)
+        _remember(tp, snapshot, result, out)
+    return result
+
+
+ORE_TERRAFORM_MIN_SPENT = 4      # the mine's 1 ore + more than 2 terraform ore (owner 2026-12-16: at most 2 terraform ore per mine)
 ORE_TERRAFORM_REASON = 'B01-S47 · SH03-S05, SHDK-S18, B1-8 (conflicts/general-and-lf.md C1): at most 2 ore of terraforming per mine, every level; Darkanians without terraforming supply in round 1 excepted (ore_terraform)'
 
 FED_GATHER_FACTIONS = frozenset({'Ambas', 'Itars'})
@@ -1088,7 +1130,8 @@ def install():
     tp = _tp()
     if os.environ.get('GAIA_RESOURCE_BALANCE') == '1':
         tp._guide['resource_balance'] = True
-    tp._guide['income_next'] = 0.7
+    tp._guide['income_all'] = 0.5     # E858 owner 2026-12-21, replaces E843 0.7 next round
+    tp._guide['fed_progress_fixed'] = True
     # E851 (owner 2026-12-20): cheap TS total net gain 1.5 charges per round (E850 re-score, 3-credit TS only); round 1 not set (already +11 without it, owner to decide)
     tp._guide['station_gain'] = {2: -6.4, 3: -3.7, 4: -2.6, 5: -0.3}
     tp._guide['station_gain_r6'] = 1.5
@@ -1099,6 +1142,8 @@ def install():
     tp._wrap_rank('_fed_adjacent', fed_adjacent_scores)
     tp._guide['approach'] = True
     tp._wrap_rank('_approach', approach_scores)
+    tp._guide['range_site'] = True
+    tp._wrap_rank('_range_site', range_site_scores)
     tp._guide['ore_terraform'] = True
     tp._wrap_rank('_ore_terraform', ore_terraform_scores)
     tp._guide['fed_gather'] = True

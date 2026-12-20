@@ -591,6 +591,42 @@ class ApproachTests(unittest.TestCase):
         self.assertEqual(self.run_(['7,0', '5,0', '3,0']), [True, True, False, True])
 
 
+class RangeSiteTests(unittest.TestCase):
+    """Owner 2026-12-21 (E858): a QIC range jump must land on a federation-plan site."""
+    def setUp(self):
+        import teacher_patches
+        import economy.teacher as et
+        self.tp = teacher_patches
+        self.et = et
+        self.saved = (teacher_patches._formed_gaia_hexes, owner_bans._fed_plan_moves, et.range_qic)
+        self.plan = {}
+        self.qic = {}
+        teacher_patches._formed_gaia_hexes = lambda state, actor: []
+        owner_bans._fed_plan_moves = lambda tp, snapshot: self.plan
+        et.range_qic = lambda state, player, coord: self.qic.get(str(coord), 0)
+
+    def tearDown(self):
+        self.tp._formed_gaia_hexes, owner_bans._fed_plan_moves, self.et.range_qic = self.saved
+
+    def run_(self, coords):
+        actions = [{'type': 'Build', 'coord': c} for c in coords] + [PASS]
+        s = snap(actions, {})
+        scores = [(1.0 - 0.1*i, 'x') for i in range(len(actions))]
+        return live(owner_bans.range_site_scores(None, s, scores))
+
+    def test_range_mine_off_plan_banned(self):
+        self.qic = {'5,0': 2}
+        self.assertEqual(self.run_(['5,0', '3,0']), [False, True, True])
+
+    def test_range_mine_on_plan_coordinate_kept(self):
+        self.qic = {'5,0': 2}
+        self.plan = {'5,0': None}
+        self.assertEqual(self.run_(['5,0', '3,0']), [True, True, True])
+
+    def test_mine_without_range_qic_kept(self):
+        self.assertEqual(self.run_(['5,0', '3,0']), [True, True, True])
+
+
 class MineFirstFedGatherBase(unittest.TestCase):
     def setUp(self):
         import teacher_patches

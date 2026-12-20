@@ -504,7 +504,9 @@ _guide = {'qic_reach': True,            # False: install_guide_r1 (QIC priced on
           'station_gain_r6': None,   # round 6 base gain of a cheap TS at final-scoring prices: building value = gain + 2.5 ((3+2)/3 VP * 1.5). None = same building value as rounds 1-5 (with a dict station_gain it is the only round >= 6 value)
           'ts_chain_direct': False,     # True: guide_r1_charge3_lf_more_vm_lf_ts (see ts_chain_scores)
           'knowledge_spend': False,     # True: guide_r1_charge3_lf_more_vm_lf_ts (see knowledge_spend_scores)
-          'income_next': None,          # float: income_term counts only the next round's income x this factor (owner 2026-12-20, E843)
+          'fed_progress_fixed': False,  # owner 2026-12-21 (E858): fed_progress3 counts 2 charges per power, no fed_next plan/satellite discount
+          'income_all': None,           # float: income_term counts every remaining round's income x this factor (owner 2026-12-21 「수입 가중 0.5」, E858); wins over income_next
+          'income_next': None,         # float: income_term counts only the next round's income x this factor (owner 2026-12-20, E843)
           'resource_balance': False,   # True: stock credits count only up to 1.8 x (ore + ore income), B1-1 (guide_value.balanced_materials)
           'ship_setup': False,          # True: guide_r1_charge3_lf_more_vm_lf_ts (see ship_setup_scores)
           'value_max': False,           # True: guide_r1_charge3_lf_more_vm (see install_value_max)
@@ -700,7 +702,7 @@ def _federation_progress3(state, player, left, capped, weight, federated=frozens
     remaining = max(0, FED_PROGRESS_GOAL - formed)
     total = _capped_components(state, player, left, capped, threshold)
     near = total
-    if _guide.get('fed_next') and remaining and left and player['faction'] not in FED_TS_FIRST_EXCEPT:
+    if _guide.get('fed_next') and not _guide.get('fed_progress_fixed') and remaining and left and player['faction'] not in FED_TS_FIRST_EXCEPT:
         # fed_next (E492): every federation still to form, one after the other, from the buildings outside (_fed_next).
         held, satellites, limit = _fed_next(state, player, {str(s['hex']): _fed_power(player, s, state) for s in left})
         near = held - satellites/(limit+1)
@@ -1017,6 +1019,8 @@ def income_term(state, player):
         # research_value already prices every level at 16 charges "for the research advance"
         # (LF01 §2.4), so the Economy/Science levels' income is not counted a second time.
         income = [a-b for a, b in zip(income, _track_income(state, player))]
+    if _guide.get('income_all') is not None:
+        return float(_guide['income_all']) * gv.incomes_value(state, income)
     if _guide.get('income_next'):
         return float(_guide['income_next']) * gv.income_value(state, income) if state['round'] < 6 else 0.0
     return gv.incomes_value(state, income)
