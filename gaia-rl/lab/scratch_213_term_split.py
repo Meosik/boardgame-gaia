@@ -22,7 +22,7 @@ import explain_decision as ed
 import fast_teacher
 import teacher_patches as tp
 
-LIMIT = float(sys.argv[1]) if len(sys.argv) > 1 else 300
+LIMIT = float(sys.argv[1]) if len(sys.argv) > 1 and not sys.argv[1].startswith('-') else 300
 game = next(RUN.glob('pair-*/game-*'))
 fast_teacher.install()
 import budget_teacher
@@ -75,6 +75,22 @@ for n in ('endgame_stock_vp', 'lf_power_value', 'former_qic_value', 'income_term
         wrap(tp, n)
 
 _fp3 = tp._federation_progress3
+SPLIT_UNCONN = '--split' in sys.argv
+FREE, BIG = int(os.environ.get('SPLIT_FREE', '12')), 99
+
+
+def _plan_held(state, player, left, limit, caps, enough):
+    """teacher_patches._fed_next with the satellite limit, caps and threshold replaced."""
+    import fed_reach
+    power = {str(s['hex']): tp._fed_power(player, s, state) for s in left}
+    board = state['board']
+    federated = {str(h) for h in player.get('federated_hexes') or ()}
+    closed = federated | {str(n) for h in federated for n in tp._hex_neighbors(h)}
+    closed |= {str(c) for c in (board.get('spaceship_tiles') or {}).values()}
+    space = [h for h, c in board['hexes'].items() if not c.get('planet') and not c.get('structures') and h not in closed]
+    count = max(0, tp.FED_PROGRESS_GOAL - tp._federations_formed(player))
+    feds = fed_reach.plan(space, power, limit, enough, count, tp._fed_two_cap(state, player, power), caps)
+    return sum(f[0] for f in feds)
 
 
 def federation_progress3(state, player, left, capped, weight, federated=frozenset()):
@@ -87,6 +103,15 @@ def federation_progress3(state, player, left, capped, weight, federated=frozense
     held, sats, limit = total, 0, 0
     if tp._guide.get('fed_next') and remaining and left and player['faction'] not in tp.FED_TS_FIRST_EXCEPT:
         held, sats, limit = tp._fed_next(state, player, {str(s['hex']): tp._fed_power(player, s, state) for s in left})
+        if SPLIT_UNCONN:
+            # codex debate 1/1: held-total mixes satellite budget/caps, the per-plan threshold and connectivity.
+            # Telescoping split: held-free (limit FREE, no caps) = satellite limits; free-big (enough BIG) = plan threshold;
+            # big-total = connectivity against the component-capped total.
+            free = _plan_held(state, player, left, FREE, None, thr)
+            big = _plan_held(state, player, left, FREE, None, BIG)
+            REC['u_satlim'] += gv.to_vp(state, tp.FED_PROGRESS_PER_POWER*(held-free))
+            REC['u_thr'] += gv.to_vp(state, tp.FED_PROGRESS_PER_POWER*(free-big))
+            REC['u_conn'] += gv.to_vp(state, tp.FED_PROGRESS_PER_POWER*(big-total))
     near = held - (sats/(limit+1) if sats else 0)
     open_share = min(near, remaining*thr)
     goal = min(formed*thr + total, tp.FED_PROGRESS_GOAL*thr)
@@ -250,4 +275,6 @@ for kind in BASE_ORE:
         print(f'    fed(all) {g("federation_progress", "all"):+.1f} = raw {g("f_raw", "all"):+.1f} compcap {g("f_compcap", "all"):+.1f}'
               f' unconn {g("f_unconn", "all"):+.1f} sat {g("f_sat", "all"):+.1f} remcap {g("f_remcap", "all"):+.1f}'
               f' goalcap {g("f_goalcap", "all"):+.1f} formed {g("f_formed", "all"):+.1f}'
-              f' | sats {g("n_sats", "all")/CH:+.2f} | fed(imm) {g("federation_progress"):+.1f}')
+              f' | sats {g("n_sats", "all")/CH:+.2f} | fed(imm) {g("federation_progress"):+.1f}'
+              + (f' | unconn = satlim {g("u_satlim", "all"):+.1f} thr {g("u_thr", "all"):+.1f} conn {g("u_conn", "all"):+.1f}'
+                 if SPLIT_UNCONN else ''))
