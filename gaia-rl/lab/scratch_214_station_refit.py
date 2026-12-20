@@ -98,6 +98,31 @@ for arm in ('A', 'B'):
         G.update(income_all=None, income_next=0.7, fed_progress_fixed=False)
     if 'refit' in sys.argv:   # verify arm: refit values from the first run
         G.update(station_gain={2: -9.3, 3: -4.5, 4: -3.2, 5: -0.3}, station_gain_r6=1.2)
+    if 'off' in sys.argv:     # E862: no station value at all (no face cost, no s)
+        G.update(station_gain=None, station_gain_r6=None)
+    if 'balinc' in sys.argv and not getattr(tp.income_term, 'bal', False):
+        # E862 owner: resource balance also on the income term. Ore income counts only up to what the credits
+        # (stock + credit income) can pay for, credit income only up to ratio x (ore stock + ore income).
+        import guide_value as gv
+        _it, _iv = tp.income_term, gv.incomes_value
+
+        def bal_term(state, player):
+            res = player['resources']
+            O, C, ratio = res.get('ore', 0), res.get('credits', 0), gv.credit_ratio(player)
+
+            def iv(st, income):
+                inc = list(income)
+                o, c = inc[0], inc[1]
+                inc[0] = min(o, max(0.0, (C+max(0, c))/ratio - O)) if o > 0 else o
+                inc[1] = min(c, max(0.0, ratio*(O+max(0, o)) - C)) if c > 0 else c
+                return _iv(st, inc)
+            gv.incomes_value = iv
+            try:
+                return _it(state, player)
+            finally:
+                gv.incomes_value = _iv
+        bal_term.bal = True
+        tp.income_term = bal_term
     print(f"arm {arm} income_all={G.get('income_all')} income_next={G.get('income_next')} "
           f"fed_progress_fixed={G.get('fed_progress_fixed')} resource_balance={G.get('resource_balance')} "
           f"station_gain={G.get('station_gain')} r6={G.get('station_gain_r6')}")
