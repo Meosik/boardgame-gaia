@@ -203,6 +203,12 @@ for r in range(1, 7):
 print('== by cost (credits paid) ==')
 for c in sorted({x['cost'] for x in recs}):
     print(line(f'cost {c}', [x for x in recs if x['cost'] == c]))
+print('== by round x cost (codex debate 1/1: s from the 3-credit TS only) ==')
+for r in range(1, 7):
+    for c in sorted({x['cost'] for x in recs}):
+        rs = [x for x in recs if x['round'] == r and x['cost'] == c]
+        if rs:
+            print(line(f'R{r} cost {c}', rs) + f' median {statistics.median(x["g"] for x in rs):+.1f}')
 print('== by faction ==')
 for fac in sorted({x['fac'] for x in recs}):
     rs = [x for x in recs if x['fac'] == fac]
