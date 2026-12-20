@@ -66,8 +66,12 @@ _income = tp.income_term
 _incomes = gv.incomes_value
 
 
+KS = (0, 1, 2)
+FACTOR = [1.0]
+
+
 def incomes_next(state, income):
-    return gv.income_value(state, income) if state['round'] < 6 else 0.0
+    return FACTOR[0]*gv.income_value(state, income) if state['round'] < 6 else 0.0
 
 
 def income_next(state, player):
@@ -79,7 +83,8 @@ def income_next(state, player):
 
 
 def gp(state, seat, home, k):
-    if k == 1:
+    if k:
+        FACTOR[0] = (1.0, 1.0, 0.7)[k]
         tp.income_term = income_next
     try:
         return _gp(state, seat, home=home)
@@ -91,7 +96,8 @@ def terms(state, seat, home, k):
     REC.clear()
     DEPTH[0] = 1
     try:
-        if k == 1:
+        if k:
+            FACTOR[0] = (1.0, 1.0, 0.7)[k]
             tp.income_term = income_next
         tot = _gp(state, seat, home=home)
     finally:
@@ -185,18 +191,22 @@ for arm in ('A', 'B'):
                 stopped = True
                 break
             home = homes[seat]
-            builds = [i for i, c in enumerate(snap['candidates']) if atype(c) == 'Build']
+            builds = [i for i, c in enumerate(snap['candidates']) if atype(c) in ('Build', 'Upgrade')]
             if builds:
-                b = [gp(st, seat, home, k) for k in (0, 1)]
-                tb = [terms(st, seat, home, k) for k in (0, 1)]
+                b = [gp(st, seat, home, k) for k in KS]
+                tb = [terms(st, seat, home, k) for k in KS]
                 for i in builds:
                     coord = snap['candidates'][i]['action'].get('coord')
                     e1, s1 = settle(env.fork(row['decision_id'], i))
                     cell, ore, qic = cell_of(st, s1['state'], seat, coord)
+                    if atype(snap['candidates'][i]) == 'Upgrade':
+                        cell_ = (s1['state']['board']['hexes'].get(coord) or {}).get('structures') or []
+                        new = [tp._structure_kind(x) for x in cell_ if x['owner'] == seat]
+                        cell = 'up ' + (new[0] if new else '?')
                     e2, s2 = followup(e1, s1, seat, home)
-                    g = [(gp(s2['state'], seat, home, k)-b[k])*CH for k in (0, 1)]
-                    ta = [terms(s2['state'], seat, home, k) for k in (0, 1)]
-                    td = [{key: (ta[k].get(key, 0)-tb[k].get(key, 0))*CH for key in set(ta[k]) | set(tb[k])} for k in (0, 1)]
+                    g = [(gp(s2['state'], seat, home, k)-b[k])*CH for k in KS]
+                    ta = [terms(s2['state'], seat, home, k) for k in KS]
+                    td = [{key: (ta[k].get(key, 0)-tb[k].get(key, 0))*CH for key in set(ta[k]) | set(tb[k])} for k in KS]
                     mines.append(dict(seat=seat, step=step, round=st['round'], cell=cell, ore=ore, qic=qic,
                                       real=i == row['index'], g=g, td=td,
                                       fac=st['players'][seat]['faction']))
@@ -204,9 +214,10 @@ for arm in ('A', 'B'):
     if stopped:
         break
 
+print('fed_progress3', tp._guide.get('fed_progress3'), 'fed_next', tp._guide.get('fed_next'), 'lf', tp._guide.get('lf'))
 print(f'mine candidates {len(mines)} scenes {len({(m["seat"], m["step"]) for m in mines})} seconds {time.time()-t0:.0f}'
       + (' STOPPED (limit)' if stopped else ''))
-NAMES = ('base', 'inc1')
+NAMES = ('base', 'inc1', 'inc07')
 
 
 def med(xs):
@@ -224,7 +235,7 @@ for c in CELLS + sorted(set(by) - set(CELLS)):
         print(f'{c:8s} 0')
         continue
     line = f"{c:8s} {len(ms):4d} ({sum(m['real'] for m in ms):2d})"
-    for k in (0, 1):
+    for k in KS:
         xs = [m['g'][k] for m in ms]
         line += f" | {NAMES[k]} {med(xs):+6.1f} [{sum(3 <= x <= 5 for x in xs)}, {sum(x > 10 for x in xs)}]"
     line += f" | ore {med([m['ore'] for m in ms])} qic {med([m['qic'] for m in ms])}"
@@ -234,7 +245,7 @@ for c in CELLS + sorted(set(by) - set(CELLS)):
         rr[m['round']].append(m)
     print('         by round base/inc1: ' + ' '.join(
         f"R{r}:{len(x)} {med([m['g'][0] for m in x]):+.1f}/{med([m['g'][1] for m in x]):+.1f}" for r, x in sorted(rr.items())))
-    for k in (0, 1):
+    for k in KS:
         t = collections.Counter()
         for m in ms:
             t.update(m['td'][k])
@@ -246,14 +257,14 @@ scn = collections.defaultdict(lambda: collections.defaultdict(list))
 for m in mines:
     scn[(m['seat'], m['step'])][m['cell']].append(m['g'])
 for c in CELLS[1:]:
-    gaps = [[med([g[k] for g in cs[c]])-med([g[k] for g in cs['tf0 qN']]) for k in (0, 1)]
+    gaps = [[med([g[k] for g in cs[c]])-med([g[k] for g in cs['tf0 qN']]) for k in KS]
             for cs in scn.values() if c in cs and 'tf0 qN' in cs]
     if gaps:
         print(f"{c:8s} scenes {len(gaps):3d} gap base {med([x[0] for x in gaps]):+.1f} inc1 {med([x[1] for x in gaps]):+.1f}")
 
 print('== constant shift of mine value to put a reference cell median at +3.5 (base / inc1): resulting cell medians ==')
 for ref in ('tf1 qN', 'tf0 qY', 'tf1 qY'):
-    for k in (0, 1):
+    for k in KS:
         if not by.get(ref):
             continue
         shift = 3.5-med([m['g'][k] for m in by[ref]])
