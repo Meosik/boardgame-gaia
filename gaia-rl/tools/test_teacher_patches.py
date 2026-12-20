@@ -1069,7 +1069,7 @@ class OpeningBudgetTests(unittest.TestCase):
     def test_fed_progress3_counts_every_federation_to_come_not_only_the_largest_group(self):
         two = [('PlanetaryInstitute', '0,0'), ('Academy', '1,0'), ('Mine', '2,0'),
                ('Academy', '8,8'), ('TradingStation', '9,8'), ('TradingStation', '10,8')]
-        self.assertAlmostEqual(self._fed_progress3(two), 2*18/1.5)           # 7 + 7 power, two tokens
+        self.assertAlmostEqual(self._fed_progress3(two), 2*tp.FED_PROGRESS_CHARGES/1.5)           # 7 + 7 power, two tokens
         tp._guide['fed_progress3'] = False
         state = self._fed_plan_fixture(two)['state']
         self.assertAlmostEqual(tp.federation_progress(state, state['players'][0]), 18/1.5)   # old term: largest only
@@ -1078,46 +1078,46 @@ class OpeningBudgetTests(unittest.TestCase):
         # Rulebook p.14: directly adjacent buildings cannot be split into two federations.
         cluster = [('PlanetaryInstitute', '0,0'), ('Academy', '1,0'), ('Academy', '2,0'),
                    ('TradingStation', '3,0'), ('TradingStation', '4,0')]                # 13 power, one component
-        self.assertAlmostEqual(self._fed_progress3(cluster), 18/1.5)
+        self.assertAlmostEqual(self._fed_progress3(cluster), tp.FED_PROGRESS_CHARGES/1.5)
         # One hex apart (a satellite between) they are two components and may form two federations.
         split = [('PlanetaryInstitute', '0,0'), ('Academy', '1,0'), ('Mine', '2,0'),
                  ('Academy', '4,0'), ('TradingStation', '5,0'), ('TradingStation', '6,0')]
-        self.assertAlmostEqual(self._fed_progress3(split), 2*18/1.5)
+        self.assertAlmostEqual(self._fed_progress3(split), 2*tp.FED_PROGRESS_CHARGES/1.5)
 
     def test_fed_progress3_power_four_tile_counts_every_big_building_until_covered(self):
         big = [('PlanetaryInstitute', '0,0'), ('Academy', '3,3'), ('Academy', '6,6')]   # three components of 3
-        self.assertAlmostEqual(self._fed_progress3(big), 18*9/7/1.5)
-        self.assertAlmostEqual(self._fed_progress3(big, tech_tiles=[6]), 18*12/7/1.5)   # +1 on all three
-        self.assertAlmostEqual(self._fed_progress3(big, tech_tiles=[6], covered_tech_tiles=[6]), 18*9/7/1.5)
+        self.assertAlmostEqual(self._fed_progress3(big), tp.FED_PROGRESS_CHARGES*9/7/1.5)
+        self.assertAlmostEqual(self._fed_progress3(big, tech_tiles=[6]), tp.FED_PROGRESS_CHARGES*12/7/1.5)   # +1 on all three
+        self.assertAlmostEqual(self._fed_progress3(big, tech_tiles=[6], covered_tech_tiles=[6]), tp.FED_PROGRESS_CHARGES*9/7/1.5)
 
     def test_fed_progress3_xenos_institute_threshold_is_six(self):
         six = [('PlanetaryInstitute', '0,0'), ('TradingStation', '1,0'), ('Mine', '2,0')]
-        self.assertAlmostEqual(self._fed_progress3(six, faction='Xenos'), 18/1.5)
-        self.assertAlmostEqual(self._fed_progress3(six), 18*6/7/1.5)
+        self.assertAlmostEqual(self._fed_progress3(six, faction='Xenos'), tp.FED_PROGRESS_CHARGES/1.5)
+        self.assertAlmostEqual(self._fed_progress3(six), tp.FED_PROGRESS_CHARGES*6/7/1.5)
 
     def test_fed_progress3_weight_keeps_forming_a_federation_neutral(self):
         seven = [('PlanetaryInstitute', '0,0'), ('Academy', '1,0'), ('Mine', '2,0')]
         before = self._fed_progress3(seven, weight=2.0)
-        self.assertAlmostEqual(before, 2*18/1.5)
+        self.assertAlmostEqual(before, 2*tp.FED_PROGRESS_CHARGES/1.5)
         after = self._fed_progress3(seven, weight=2.0, federated=['0,0', '1,0', '2,0'], federation_tokens=[3])
-        self.assertAlmostEqual(before-after, 18/1.5)                        # exactly what the token pays (LF01 18)
+        self.assertAlmostEqual(before-after, tp.FED_PROGRESS_CHARGES/1.5)                        # exactly what the token pays (LF01 18)
 
     def test_fed_progress3_forming_above_the_threshold_from_separate_components_stays_neutral(self):
         # Debate 1/1: 3 · 3 · 2 one hex apart, joined by satellites, counted 8 and lost 1 when formed.
         spread = [('PlanetaryInstitute', '0,0'), ('Academy', '2,0'), ('TradingStation', '4,0')]
         before = self._fed_progress3(spread, weight=2.0)
-        self.assertAlmostEqual(before, 18*16/7/1.5)
+        self.assertAlmostEqual(before, tp.FED_PROGRESS_CHARGES*16/7/1.5)
         after = self._fed_progress3(spread, weight=2.0, federated=['0,0', '1,0', '2,0', '3,0', '4,0'],
                                     federation_tokens=[3])
-        self.assertAlmostEqual(before-after, 18/1.5)                        # exactly the token
+        self.assertAlmostEqual(before-after, tp.FED_PROGRESS_CHARGES/1.5)                        # exactly the token
 
     def test_fed_progress3_forming_a_directly_adjacent_eight_keeps_no_bonus(self):
         # Already counted 7 before forming, so nothing above the threshold is kept (debate 1/1).
         eight = [('PlanetaryInstitute', '0,0'), ('Academy', '1,0'), ('TradingStation', '2,0')]
         before = self._fed_progress3(eight, weight=2.0)
-        self.assertAlmostEqual(before, 18*14/7/1.5)
+        self.assertAlmostEqual(before, tp.FED_PROGRESS_CHARGES*14/7/1.5)
         after = self._fed_progress3(eight, weight=2.0, federated=['0,0', '1,0', '2,0'], federation_tokens=[3])
-        self.assertAlmostEqual(before-after, 18/1.5)
+        self.assertAlmostEqual(before-after, tp.FED_PROGRESS_CHARGES/1.5)
 
     def test_fed_progress3_forming_the_last_federation_at_the_goal_cap_stays_neutral(self):
         old = [('PlanetaryInstitute', '10,10'), ('Academy', '11,10'), ('Mine', '12,10'),
@@ -1126,10 +1126,10 @@ class OpeningBudgetTests(unittest.TestCase):
                ('TradingStation', '6,0')]                                    # 3 · 3 · 2, remaining cap 7
         old_hexes = ['10,10', '11,10', '12,10', '-5,-5', '-4,-5', '-3,-5', '-2,-5']
         before = self._fed_progress3(old+new, weight=2.0, federated=old_hexes, federation_tokens=[3, 4])
-        self.assertAlmostEqual(before, 18*28/7/1.5)
+        self.assertAlmostEqual(before, tp.FED_PROGRESS_CHARGES*28/7/1.5)
         after = self._fed_progress3(old+new, weight=2.0, federated=old_hexes+['0,0', '1,0', '2,0', '3,0',
                                     '4,0', '5,0', '6,0'], federation_tokens=[3, 4, 5])
-        self.assertAlmostEqual(before-after, 18/1.5)
+        self.assertAlmostEqual(before-after, tp.FED_PROGRESS_CHARGES/1.5)
 
     def test_fed_progress3_an_old_federation_under_the_threshold_does_not_eat_a_new_excess(self):
         # Debate 1/1: fed_plan evaluates TS x3 + mine as 5; summed over federations it hid the new 3 · 3 · 2 excess.
@@ -1139,10 +1139,10 @@ class OpeningBudgetTests(unittest.TestCase):
         old_hexes = ['10,10', '11,10', '12,10', '12,11']
         spread = [('PlanetaryInstitute', '0,0'), ('Academy', '2,0'), ('TradingStation', '4,0')]
         before = self._fed_progress3(old+spread, weight=2.0, federated=old_hexes, federation_tokens=[3])
-        self.assertAlmostEqual(before, 18*23/7/1.5)                        # open 8 + goal 7+8
+        self.assertAlmostEqual(before, tp.FED_PROGRESS_CHARGES*23/7/1.5)                        # open 8 + goal 7+8
         after = self._fed_progress3(old+spread, weight=2.0, federated=old_hexes+['0,0', '1,0', '2,0', '3,0', '4,0'],
                                     federation_tokens=[3, 4])
-        self.assertAlmostEqual(before-after, 18/1.5)
+        self.assertAlmostEqual(before-after, tp.FED_PROGRESS_CHARGES/1.5)
 
     def test_fed_progress3_stops_counting_after_the_goal(self):
         done = dict(weight=2.0, federated=['0,0'], federation_tokens=[3, 4, 5])
@@ -5210,7 +5210,7 @@ class FedSeedTests(unittest.TestCase):
 
     def test_progress_ignores_fed_reach_flag(self):
         # E613: the fed_reach branch of federation_progress was removed (fed_next replaces it).
-        one = 18/7/1.5                                                               # one power toward the token, in VP
+        one = tp.FED_PROGRESS_CHARGES/7/1.5                                                              # one power toward the token, in VP
         touching, apart = ('0,0', '0,1', '0,2'), ('0,0', '0,1', '7,0')
         self.assertAlmostEqual(self.progress(touching, 2), 3*one)
         self.assertAlmostEqual(self.progress(apart, 2), 3*one)                       # the distance does not count
