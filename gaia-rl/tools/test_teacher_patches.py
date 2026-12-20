@@ -4863,6 +4863,18 @@ class FormerQicTests(unittest.TestCase):
                 self.assertAlmostEqual(on - off, gv.to_vp(state, 13.5))
                 self.assertAlmostEqual(on_mines, off_mines)
 
+    def test_station_gain_dict_per_round(self):
+        import guide_value as gv
+        with mock.patch.dict(tp._guide):
+            tp._guide['station_gain'] = {2: -6.4, 3: -3.7}
+            tp._guide['station_gain_r6'] = None
+            self.assertEqual(tp.station_value({'round': 1}), 0.0)
+            self.assertEqual(tp.station_value({'round': 6}), 0.0)
+            self.assertAlmostEqual(tp.station_value({'round': 3}), -3.7 + 3*gv.CHARGE['credits'] + 2*gv.CHARGE['ore'])
+            tp._guide['station_gain_r6'] = 1.5
+            self.assertAlmostEqual(tp.station_value({'round': 6}), 1.5 + (3+2)/3*gv.CHARGES_PER_VP[6])
+            self.assertAlmostEqual(tp.station_value({'round': 2}), -6.4 + 3*gv.CHARGE['credits'] + 2*gv.CHARGE['ore'])
+
     def test_factory_sets_former_qic(self):
         name = ('guide_r1_charge3_lf_more_vm_lf_ts_ships_menu1_all_tier_prune_fedplan_balance_formedmine_fednav_cutbad_'
                 'fedspread_gather3_fedprog2_fedfirst_fedtokens_fedup2_targetmine')

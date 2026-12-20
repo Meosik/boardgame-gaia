@@ -500,8 +500,8 @@ _guide = {'qic_reach': True,            # False: install_guide_r1 (QIC priced on
           'charge_vp': False,           # True: guide_r1_charge3_lf_tiles (VP held kept in charge_value)
           'lf_more': False,             # True: guide_r1_charge3_lf_more (see lf_more_value)
           'lf_frozen': False,           # True: guide_r1_charge3_lf_more_vm_lf (see install_lf_frozen)
-          'station_gain': None,      # charges: base gain of a cheap trading station (3 credits + 2 ore) after its face cost; building value per TS/lab/PI/academy = gain + 11.6 (3*1.2 + 2*4, guide_value.CHARGE). None = off (owner 2026-12-19, E834)
-          'station_gain_r6': None,   # round 6 base gain of a cheap TS at final-scoring prices: building value = gain + 2.5 ((3+2)/3 VP * 1.5). None = same building value as rounds 1-5
+          'station_gain': None,      # charges: base gain of a cheap trading station (3 credits + 2 ore) after its face cost; building value per TS/lab/PI/academy = gain + 11.6 (3*1.2 + 2*4, guide_value.CHARGE). None = off; a dict {round: gain} sets the gain per round (missing round = 0 value; round >= 6 uses station_gain_r6 when set) (owner 2026-12-19, E834; dict E851)
+          'station_gain_r6': None,   # round 6 base gain of a cheap TS at final-scoring prices: building value = gain + 2.5 ((3+2)/3 VP * 1.5). None = same building value as rounds 1-5 (with a dict station_gain it is the only round >= 6 value)
           'ts_chain_direct': False,     # True: guide_r1_charge3_lf_more_vm_lf_ts (see ts_chain_scores)
           'knowledge_spend': False,     # True: guide_r1_charge3_lf_more_vm_lf_ts (see knowledge_spend_scores)
           'income_next': None,          # float: income_term counts only the next round's income x this factor (owner 2026-12-20, E843)
@@ -992,6 +992,12 @@ def station_value(state):
     gain = _guide.get('station_gain')
     if gain is None:
         return 0.0
+    if isinstance(gain, dict):
+        if state['round'] >= 6 and _guide.get('station_gain_r6') is not None:
+            return _guide['station_gain_r6'] + (3+2)/3*gv.CHARGES_PER_VP[6]
+        gain = gain.get(state['round'])
+        if gain is None:
+            return 0.0
     value = gain + 3*gv.CHARGE['credits'] + 2*gv.CHARGE['ore']
     if state['round'] >= 6 and _guide.get('station_gain_r6') is not None:
         value = _guide['station_gain_r6'] + (3+2)/3*gv.CHARGES_PER_VP[6]
