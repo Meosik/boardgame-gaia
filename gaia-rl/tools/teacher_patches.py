@@ -579,7 +579,8 @@ def federation_progress(state, player):
 
 
 FED_PROGRESS_GOAL = 3       # fed_progress3: federations a seat aims for (E406 PPO start gate)
-FED_PROGRESS_CHARGES = 14.0  # fed_progress3: charges per full federation of progress, 2 per building power (owner E847 「파워 2로 해」); the token reward itself is valued elsewhere
+FED_PROGRESS_PER_POWER = 2.0  # fed_progress3: charges per building power of progress (owner E847 「파워 2로 해」), every faction incl. Xenos (threshold 6 -> 12); the token reward itself is valued elsewhere
+FED_PROGRESS_CHARGES = 7*FED_PROGRESS_PER_POWER   # one 7-power federation of progress (14)
 BIG_POWER_TILE = 6         # standard tech tile: planetary institute and academies have power value 4
 
 
@@ -723,7 +724,7 @@ def _federation_progress3(state, player, left, capped, weight, federated=frozens
         near = held - satellites/(limit+1) + _formed_excess(state, player, federated, capped, threshold)
     open_share = min(near, remaining*threshold)
     goal_share = min(formed*threshold + total, FED_PROGRESS_GOAL*threshold)
-    charges = FED_PROGRESS_CHARGES*(open_share + (weight-1)*goal_share)/threshold
+    charges = FED_PROGRESS_PER_POWER*(open_share + (weight-1)*goal_share)
     return gv.to_vp(state, charges)
 
 

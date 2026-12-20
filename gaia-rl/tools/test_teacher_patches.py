@@ -1092,7 +1092,7 @@ class OpeningBudgetTests(unittest.TestCase):
 
     def test_fed_progress3_xenos_institute_threshold_is_six(self):
         six = [('PlanetaryInstitute', '0,0'), ('TradingStation', '1,0'), ('Mine', '2,0')]
-        self.assertAlmostEqual(self._fed_progress3(six, faction='Xenos'), tp.FED_PROGRESS_CHARGES/1.5)
+        self.assertAlmostEqual(self._fed_progress3(six, faction='Xenos'), tp.FED_PROGRESS_PER_POWER*6/1.5)   # E847: 2 per power, also Xenos
         self.assertAlmostEqual(self._fed_progress3(six), tp.FED_PROGRESS_CHARGES*6/7/1.5)
 
     def test_fed_progress3_weight_keeps_forming_a_federation_neutral(self):
