@@ -1090,6 +1090,38 @@ class OpeningBudgetTests(unittest.TestCase):
         self.assertAlmostEqual(self._fed_progress3(big, tech_tiles=[6]), tp.FED_PROGRESS_CHARGES*12/7/1.5)   # +1 on all three
         self.assertAlmostEqual(self._fed_progress3(big, tech_tiles=[6], covered_tech_tiles=[6]), tp.FED_PROGRESS_CHARGES*9/7/1.5)
 
+    def test_federation_progress_is_lost_after_the_last_action_of_round_six(self):
+        # E849: federations can still form in round 6; progress left once the player passed is lost.
+        structures = [('PlanetaryInstitute', '0,0'), ('Academy', '1,0')]
+        state = self._fed_plan_fixture(structures, rnd=6)['state']
+        player = state['players'][0]
+        player['passed'] = False
+        self.assertGreater(tp.federation_progress(state, player), 0)
+        player['passed'] = True
+        self.assertEqual(tp.federation_progress(state, player), 0.0)
+        player['passed'] = False
+        state['phase'] = {'GameEnded': {'final_scores': [0, 0, 0, 0]}}
+        self.assertEqual(tp.federation_progress(state, player), 0.0)
+        state['phase'] = {'ActionPhase': {}}
+        state['round'] = 5
+        player['passed'] = True
+        self.assertGreater(tp.federation_progress(state, player), 0)
+
+    def test_lf_research_options_has_no_token_share_with_lf_tables(self):
+        # E849: with lf_tables the flip is valued by green_tokens_value; the token share would count it twice.
+        state = self._fed_plan_fixture([], rnd=2)['state']
+        player = state['players'][0]
+        player.update(tech_tiles=[3], federation_tokens=[1], resources={'knowledge': 0})
+        state['research_board'] = {'advanced_tech_tiles': ['tile']*6}
+        player['research_tracks']['terraforming'] = 4
+        self.addCleanup(tp._guide.__setitem__, 'lf_tables', tp._guide.get('lf_tables'))
+        with mock.patch.object(tp._value, 'production', return_value=[0]*7), \
+                mock.patch.object(tp, 'lf_advanced_option', return_value=10.0):
+            tp._guide['lf_tables'] = False
+            self.assertGreater(tp.lf_research_options(state, player), 0)
+            tp._guide['lf_tables'] = True
+            self.assertEqual(tp.lf_research_options(state, player), 0.0)
+
     def test_fed_progress3_xenos_institute_threshold_is_six(self):
         six = [('PlanetaryInstitute', '0,0'), ('TradingStation', '1,0'), ('Mine', '2,0')]
         self.assertAlmostEqual(self._fed_progress3(six, faction='Xenos'), tp.FED_PROGRESS_PER_POWER*6/1.5)   # E847: 2 per power, also Xenos

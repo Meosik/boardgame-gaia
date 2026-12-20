@@ -64,6 +64,11 @@ def _action_phase(state):
     return bool(_guide['charge_phase'] and isinstance(phase, dict) and 'ChargePowerPending' in phase)
 
 
+def _game_ended(state):
+    phase = state['phase']
+    return phase == 'GameEnded' or (isinstance(phase, dict) and 'GameEnded' in phase)
+
+
 def symmetric_potential(state, actor, **kwargs):
     result = _original(state, actor, **kwargs)
     player = state['players'][actor]
@@ -548,6 +553,9 @@ def federation_progress(state, player):
     of a base federation token (LF01, 18 charges). A formed federation moves those buildings out
     and its token reward into VP/stock."""
     import guide_value as gv
+    # E849 (owner 2026-12-20): federations can still form in round 6; progress left after our last action is lost.
+    if state['round'] >= 6 and (player.get('passed') or _game_ended(state)):
+        return 0.0
     federated = set(map(str, player.get('federated_hexes') or []))
     left = [s for s in _fed_buildings(state, player) if str(s['hex']) not in federated and _structure_power(s)]
     if _guide.get('fed_absorb'):
@@ -858,7 +866,8 @@ def lf_research_options(state, player):
             delta = {k: max(0, future[i]-current[i]) for i, k in enumerate(v.RESOURCE_KEYS)}
             result += .5*horizon*gv.materials(state, delta)
     active = set(player['tech_tiles'])-set(player['covered_tech_tiles'])
-    if player['federation_tokens'] and active:
+    # E849 (owner 2026-12-20): with lf_tables the flip is valued by green_tokens_value (GREEN_TOKEN 10); the token share here would count it twice.
+    if player['federation_tokens'] and active and not _guide.get('lf_tables'):
         tracks = ('terraforming', 'navigation', 'ai', 'gaia', 'economy', 'science')
         options = []
         for track, tile in zip(tracks, state['research_board']['advanced_tech_tiles']):
