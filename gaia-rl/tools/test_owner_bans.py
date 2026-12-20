@@ -603,13 +603,18 @@ class RangeSiteTests(unittest.TestCase):
         self.qic = {}
         teacher_patches._formed_gaia_hexes = lambda state, actor: []
         owner_bans._fed_plan_moves = lambda tp, snapshot: self.plan
-        et.range_qic = lambda state, player, coord: self.qic.get(str(coord), 0)
+        self.bonuses = []
+
+        def fake_qic(state, player, coord, bonus=0):
+            self.bonuses.append(bonus)
+            return max(0, self.qic.get(str(coord), 0) - bonus)
+        et.range_qic = fake_qic
 
     def tearDown(self):
         self.tp._formed_gaia_hexes, owner_bans._fed_plan_moves, self.et.range_qic = self.saved
 
-    def run_(self, coords):
-        actions = [{'type': 'Build', 'coord': c} for c in coords] + [PASS]
+    def run_(self, coords, kind='Build'):
+        actions = [{'type': kind, 'coord': c} for c in coords] + [PASS]
         s = snap(actions, {})
         scores = [(1.0 - 0.1*i, 'x') for i in range(len(actions))]
         return live(owner_bans.range_site_scores(None, s, scores))
@@ -625,6 +630,25 @@ class RangeSiteTests(unittest.TestCase):
 
     def test_mine_without_range_qic_kept(self):
         self.assertEqual(self.run_(['5,0', '3,0']), [True, True, True])
+
+    def test_booster_range_bonus_passed_and_kept(self):
+        self.qic = {'5,0': 3}
+        for kind in ('RoundBoosterRangeBuild', 'TwilightRangeBuild'):
+            self.bonuses = []
+            self.assertEqual(self.run_(['5,0'], kind), [True, True])
+            self.assertIn(3, self.bonuses)
+        self.qic = {'5,0': 4}
+        self.assertEqual(self.run_(['5,0'], 'RoundBoosterRangeBuild'), [False, True])
+
+    def test_plain_build_gets_no_bonus(self):
+        self.qic = {'5,0': 3}
+        self.assertEqual(self.run_(['5,0']), [False, True])
+        self.assertEqual(set(self.bonuses), {0})
+
+    def test_spaceship_and_eclipse_off_plan_banned(self):
+        self.qic = {'5,0': 2}
+        for kind in ('SpaceshipCreditTerraform', 'EclipseAsteroidMine'):
+            self.assertEqual(self.run_(['5,0', '3,0'], kind), [False, True, True])
 
 
 class MineFirstFedGatherBase(unittest.TestCase):
