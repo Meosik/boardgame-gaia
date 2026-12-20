@@ -466,6 +466,23 @@ class ConservationFollowUpTests(unittest.TestCase):
         owner_bans.install_follow_up_cap()
         self.assertIs(self.conservation.critical_paths, once)
 
+    def test_install_leech_a_and_charges_per_vp(self):
+        import guide_value as gv
+        import teacher_patches as tp
+        saved_guide = dict(tp._guide)
+        saved_ratio = dict(gv.CHARGES_PER_VP)
+
+        def restore():
+            tp._guide.clear()
+            tp._guide.update(saved_guide)
+            gv.CHARGES_PER_VP.clear()
+            gv.CHARGES_PER_VP.update(saved_ratio)
+        self.addCleanup(restore)
+        owner_bans.install()
+        self.assertEqual(tp._guide['leech_a'], 0.0)
+        self.assertEqual(gv.charges_per_vp({'round': 1}), 1.0)
+        self.assertEqual(gv.charges_per_vp({'round': 6}), 2.0)
+
 
 class SatelliteLimitTests(unittest.TestCase):
     def limit(self, formed, round_=3):

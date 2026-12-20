@@ -505,6 +505,7 @@ _guide = {'qic_reach': True,            # False: install_guide_r1 (QIC priced on
           'ts_chain_direct': False,     # True: guide_r1_charge3_lf_more_vm_lf_ts (see ts_chain_scores)
           'knowledge_spend': False,     # True: guide_r1_charge3_lf_more_vm_lf_ts (see knowledge_spend_scores)
           'fed_progress_fixed': False,  # owner 2026-12-21 (E858): fed_progress3 counts 2 charges per power, no fed_next plan/satellite discount
+          'leech_a': None,  # float charges per own building with an opponent building within 2 hexes; replaces leech_value/lf_leech_value (owner 2026-12-21 「리치 이득을 모든 건물에서 전부 빼봐. +a로만 남겨」, E866)
           'income_all': None,           # float: income_term counts every remaining round's income x this factor (owner 2026-12-21 「수입 가중 0.5」, E858); wins over income_next
           'income_next': None,         # float: income_term counts only the next round's income x this factor (owner 2026-12-20, E843)
           'resource_balance': False,   # True: stock credits count only up to 1.8 x (ore + ore income), B1-1 (guide_value.balanced_materials)
@@ -836,9 +837,19 @@ def _coming_mines(state, player, federated):
             and not cell.get('structures') and coord not in touching and coord != lost]
 
 
+def _leech_a_value(state, player):
+    """E866: flat leech_a charges per own building with another player's building within 2 hexes."""
+    import guide_value as gv
+    others = [b['hex'] for other in state['players'] if other is not player for b in other['structures']]
+    count = sum(any(_value.distance(a['hex'], b) <= 2 for b in others) for a in player['structures'])
+    return gv.to_vp(state, float(_guide['leech_a'])*count)
+
+
 def leech_value(state, player):
     """User (2026-10-07): power charges still to come from neighbours — each opponent with a
     building within 2 hexes of ours, LEECH_PER_NEIGHBOR charges for every round left."""
+    if _guide.get('leech_a') is not None:
+        return _leech_a_value(state, player)
     import guide_value as gv
     mine = [s['hex'] for s in player['structures']]
     neighbors = sum(any(_value.distance(a['hex'], b) <= 2 for a in other['structures'] for b in mine)
@@ -2888,6 +2899,8 @@ def _colony_options_stepwise(state, player, home, budget, room):
 def lf_leech_value(state, player):
     """Item 3: per opponent, the highest power value among our buildings within 2 hexes of
     theirs, once for every round left; the Taklons PI adds a token per leech."""
+    if _guide.get('leech_a') is not None:
+        return _leech_a_value(state, player)
     import guide_value as gv
     v = _value
     power = player['resources']['power']

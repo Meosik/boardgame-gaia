@@ -55,6 +55,8 @@
 20. income_next: income_term counts only the next round's income x 0.7. Owner 2026-12-20 「0.7로 해」 (E843). Replaced by income_all 0.5 (every remaining round's income x 0.5, owner 2026-12-21, E858).
 21. station_gain: per-round base gain of a cheap trading station so its total net gain is 1.5 charges (rounds 2-5 -9.3/-4.5/-3.2/-0.3, round 6 1.2, round 1 unset). Owner 2026-12-20 (E851); refit 2026-12-21 under income_all 0.5 + fed_progress_fixed (E860, scratch_214).
 22. range_site: a mine candidate (action types in teacher_patches.TARGET_MINE_TYPES: Build, RoundBoosterTerraformBuild, RoundBoosterRangeBuild, TwilightRangeBuild, SpaceshipCreditTerraform, EclipseAsteroidMine, plus PowerAction with a coord; not FormFederation) whose coord needs range QIC (economy.teacher.range_qic > 0, with the +3 range bonus for RoundBoosterRangeBuild/TwilightRangeBuild as in economy/teacher.py) is banned unless the coord is a federation-plan build coordinate (_fed_plan_moves value None) or the own formed Gaia planet; all rounds, all factions. Owner 2026-12-21 「날아가는 것도 연방 될 자리 안에서 날아가야지」 (E858).
+23. leech_a: leech_value / lf_leech_value (rounds left x best nearby building power) replaced by a flat leech_a charges per own building with an opponent building within 2 hexes, a unset = 0.0. Owner 2026-12-21 (E866).
+24. charges_per_vp: guide_value.CHARGES_PER_VP by round 1.0 (R0-R1), 1.2, 1.4, 1.6, 1.8, 2.0 (R6), was 1.5 everywhere. Owner 2026-12-21 (E865).
 
 All are hard bans through teacher_patches._block_out, which never empties the menu."""
 import json
@@ -1133,6 +1135,9 @@ def install():
         tp._guide['resource_balance'] = True
     tp._guide['income_all'] = 0.5     # E858 owner 2026-12-21, replaces E843 0.7 next round
     tp._guide['fed_progress_fixed'] = True
+    tp._guide['leech_a'] = 0.0   # E866 owner 2026-12-21: leech gain removed from every building, +a only (a unset)
+    import guide_value as gv
+    gv.CHARGES_PER_VP.update({0: 1.0, 1: 1.0, 2: 1.2, 3: 1.4, 4: 1.6, 5: 1.8, 6: 2.0})   # E865 owner 2026-12-21
     # E851 (owner 2026-12-20): cheap TS total net gain 1.5 charges per round (E850 re-score, 3-credit TS only); round 1 not set (already +11 without it, owner to decide)
     tp._guide['station_gain'] = {2: -9.3, 3: -4.5, 4: -3.2, 5: -0.3}   # E860 refit under income_all 0.5 + fed_progress_fixed (scratch_214)
     tp._guide['station_gain_r6'] = 1.2

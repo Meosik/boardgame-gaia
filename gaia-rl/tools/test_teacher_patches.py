@@ -6120,3 +6120,24 @@ class ResourceBalanceTest(unittest.TestCase):
         self.assertIn('resource_balance', tp._guide)
         if os.environ.get('GAIA_RESOURCE_BALANCE') != '1':
             self.assertFalse(tp._guide['resource_balance'])
+
+
+class LeechAFlatTests(unittest.TestCase):
+    """E866: leech_a replaces leech_value/lf_leech_value with a flat per-building count."""
+    def state(self):
+        mine = {'faction': 'Xenos', 'structures': [{'hex': '0,0', 'kind': 'TradingStation'}, {'hex': '1,0', 'kind': 'Mine'}, {'hex': '9,9', 'kind': 'Mine'}], 'resources': {'power': {'bowl1': 1, 'bowl2': 1, 'bowl3': 1}}}
+        other = {'faction': 'Geodens', 'structures': [{'hex': '2,0', 'kind': 'Mine'}], 'resources': {'power': {'bowl1': 1, 'bowl2': 1, 'bowl3': 1}}}
+        return {'round': 3, 'players': [mine, other]}
+
+    def test_leech_a_flat_count(self):
+        import guide_value as gv
+        state = self.state()
+        player = state['players'][0]
+        saved = tp._guide.get('leech_a')
+        self.addCleanup(tp._guide.__setitem__, 'leech_a', saved)
+        tp._guide['leech_a'] = 0.0
+        self.assertEqual(tp.leech_value(state, player), 0.0)
+        self.assertEqual(tp.lf_leech_value(state, player), 0.0)
+        tp._guide['leech_a'] = 1.0
+        for fn in (tp.leech_value, tp.lf_leech_value):
+            self.assertAlmostEqual(fn(state, player), gv.to_vp(state, 2.0))
