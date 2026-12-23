@@ -55,7 +55,7 @@ for n in ('research_value', 'balanced_materials', 'materials', 'power_value'):
 for n in ('standings', 'expansion_value'):
     wrap(v, n)
 for n in ('income_term', 'colony_options', 'federation_progress', 'lf_leech_value', 'leech_value', 'booster_pass_vp',
-          '_booster_value', 'station_value'):
+          '_booster_value', 'station_value', 'endgame_stock_vp'):
     if hasattr(tp, n):
         wrap(tp, n)
 _gp = tp.guide_potential
