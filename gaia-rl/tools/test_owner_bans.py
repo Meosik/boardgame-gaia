@@ -1143,6 +1143,32 @@ class FedTokenE871Tests(unittest.TestCase):
         self.assertEqual(live(out), [False, True])
         self.assertIn(('fed_token_e871', 7), self.tp.SWITCH_HITS)
 
+    def _queue_hold(self, first_index):
+        import round_queue
+        s = e871_snap(2, [1, 10])
+        scores = [(5.0, 'a'), (3.0, 'b')]
+        player = s.get('player')
+        memory = {round_queue.KEY: {str(player): {'round': 2, 'todo': [s['candidates'][first_index]['action'], {'type': 'Pass'}],
+                                                  'fed': True, 'seen': []}}}
+        flags = dict(self._OTHER_FLAGS, fed_token_e871=True, big_first=False, fed_queue=False)
+        identity = lambda env, snap, sc: sc
+        with mock.patch.dict(self.tp._guide, flags), mock.patch.object(round_queue, 'playable', return_value=True), \
+                mock.patch.object(self.tp, 'keep_token_scores', identity), mock.patch.object(self.tp, 'idle_credit_scores', identity):
+            out = self.tp.round_queue_hold(None, s, scores, memory)
+        key = owner_bans.fed_family_key(s['candidates'][0]['action'])
+        self.assertEqual(live(out), [False, True])
+        self.assertIn('fed_token_e871 top ' + key, out[0][1])
+        self.assertIn(('fed_token_e871', 7), self.tp.SWITCH_HITS)
+        return memory[round_queue.KEY][str(player)]
+
+    def test_round_queue_keeps_plan_with_best_token(self):
+        saved = self._queue_hold(1)
+        self.assertEqual(len(saved['todo']), 2)
+
+    def test_round_queue_cancels_plan_with_banned_token(self):
+        saved = self._queue_hold(0)
+        self.assertEqual(saved['todo'], [])
+
     def test_round_queue_without_switch_unchanged(self):
         s = e871_snap(2, [1, 10])
         scores = [(5.0, 'a'), (3.0, 'b')]
