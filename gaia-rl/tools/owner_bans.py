@@ -57,7 +57,7 @@
 22. range_site: a mine candidate (action types in teacher_patches.TARGET_MINE_TYPES: Build, RoundBoosterTerraformBuild, RoundBoosterRangeBuild, TwilightRangeBuild, SpaceshipCreditTerraform, EclipseAsteroidMine, plus PowerAction with a coord; not FormFederation) whose coord needs range QIC (economy.teacher.range_qic > 0, with the +3 range bonus for RoundBoosterRangeBuild/TwilightRangeBuild as in economy/teacher.py) is banned unless the coord is a federation-plan build coordinate (_fed_plan_moves value None) or the own formed Gaia planet; all rounds, all factions. Owner 2026-12-21 「날아가는 것도 연방 될 자리 안에서 날아가야지」 (E858).
 23. leech_a: leech_value / lf_leech_value (rounds left x best nearby building power) replaced by a flat leech_a charges per own building with an opponent building within 2 hexes, a unset = 0.0. Owner 2026-12-21 (E866).
 24. charges_per_vp: guide_value.CHARGES_PER_VP by round 1.0 (R0-R1), 1.2, 1.4, 1.6, 1.8, 2.0 (R6), was 1.5 everywhere. Owner 2026-12-21 (E865).
-25. fed_token_e871 (trial switch, not always on; teacher_patches.SWITCHES): in action-phase decisions of rounds 1-5, among the FormFederation candidates of one and the same federation (same hexes and satellite hexes) only the token(s) with the highest E871 value (fed_token_value, VP at charges_per_vp, power tokens up to the need) stay live; the other live members of that family are hard-banned, ties keep all tied members, families with fewer than 2 live members are skipped, the route choice (which family) is untouched. E871 values, E873 value table, E879 first A/B (HANDOFF 2026-12-30).
+25. fed_token_e871 (trial switch, not always on; teacher_patches.SWITCHES): in action-phase decisions of rounds 1-5, among the FormFederation candidates of one and the same federation (same hexes and satellite hexes) only the token(s) with the highest E871 value (fed_token_value, VP at charges_per_vp, power tokens up to the need) stay live; the other live members of that family are hard-banned, ties keep all tied members, families with fewer than 2 live members are skipped, the route choice (which family) is untouched. E871 values, E873 value table, E879 first A/B (HANDOFF 2026-12-30). The banned teacher top of a family gets the reason 'fed_token_e871 top <fed_family_key>' so a played FormFederation counts as changed only when its own family's top was banned (codex debate 2/2).
 
 All are hard bans through teacher_patches._block_out, which never empties the menu."""
 import json
@@ -280,6 +280,12 @@ def fed_token_value(state, player, kind, satellites):
     return values.get(kind)
 
 
+def fed_family_key(action):
+    """8-hex id of a federation route (hexes + satellite hexes), as fed_token_e871 groups them."""
+    import hashlib
+    return hashlib.sha1(json.dumps([action.get('hexes'), action.get('satellite_hexes')]).encode()).hexdigest()[:8]
+
+
 def fed_token_e871_scores(env, snapshot, scores):
     found = _acting(snapshot)
     if not found:
@@ -295,7 +301,7 @@ def fed_token_e871_scores(env, snapshot, scores):
         if action.get('type') == 'FormFederation' and not blocked(scores[i]):
             groups.setdefault(json.dumps([action.get('hexes'), action.get('satellite_hexes')]), []).append(i)
     out = set()
-    changed = False
+    tops = {}
     for members in groups.values():
         if len(members) < 2:
             continue
@@ -308,15 +314,18 @@ def fed_token_e871_scores(env, snapshot, scores):
             continue
         best = max(values)
         family_out = {i for i, v in zip(members, values) if v < best - 1e-9}
-        if family_out and max(members, key=lambda i: (scores[i][0], -i)) in family_out:
-            changed = True
+        top = max(members, key=lambda i: (scores[i][0], -i))
+        if family_out and top in family_out:
+            tops[top] = fed_family_key(snapshot['candidates'][top]['action'])
         out |= family_out
     if not out:
         return scores
     tp = _tp()
-    result = tp._block_out(scores, out, FED_TOKEN_REASON)
+    result = tp._block_out(scores, out - set(tops), FED_TOKEN_REASON)
+    for i, key in sorted(tops.items()):
+        result = tp._block_out(result, {i}, f'fed_token_e871 top {key}')
     if result is not scores:
-        if changed:
+        if tops:
             tp.switch_hit('fed_token_e871', snapshot)
         _remember(tp, snapshot, result, out)
     return result

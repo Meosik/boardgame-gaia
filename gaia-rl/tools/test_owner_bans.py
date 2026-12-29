@@ -1129,6 +1129,21 @@ class FedTokenE871Tests(unittest.TestCase):
         out = owner_bans.fed_token_e871_scores(None, s, scores)
         self.assertEqual(live(out), [False, True])
         self.assertIn(('fed_token_e871', 7), self.tp.SWITCH_HITS)
+        key = owner_bans.fed_family_key(s['candidates'][0]['action'])
+        self.assertIn('fed_token_e871 top ' + key, out[0][1])
+
+    def test_only_banned_top_family_tagged(self):
+        X, Y = ['0,0', '1,0'], ['5,0', '6,0']
+        s = e871_snap(2, [1, 10, 10, 1], {0: X, 1: X, 2: Y, 3: Y})
+        scores = [(5.0, 'a'), (3.0, 'b'), (4.0, 'c'), (2.0, 'd')]
+        out = owner_bans.fed_token_e871_scores(None, s, scores)
+        self.assertEqual(live(out), [False, True, True, False])
+        kx = owner_bans.fed_family_key(s['candidates'][0]['action'])
+        ky = owner_bans.fed_family_key(s['candidates'][2]['action'])
+        self.assertNotEqual(kx, ky)
+        self.assertIn('fed_token_e871 top ' + kx, out[0][1])
+        for i in (1, 2, 3):
+            self.assertNotIn('fed_token_e871 top', str(out[i][1]))
 
     def test_other_families_not_compared(self):
         s = e871_snap(2, [1, 10], {0: ['0,0'], 1: ['5,0']})
