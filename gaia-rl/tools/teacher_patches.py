@@ -11094,6 +11094,8 @@ SWITCHES = {
                   'what': 'owner 2026-12-13: the faction rules tables and advanced_lead read no other seat (Gaia rivals, neighbours, opponent levels or passes count as absent); opponent interaction is left to PPO'},
     'academy_economy': {'flag': 'academy_economy', 'status': 'trial', 'entry': 'E772', 'hits': False,
                         'what': 'owner 2026-12-16: rounds 1-3, a seat with an academy below Economy 2 (BalTaks excepted) puts the Economy advance first among research moves and the Economy tile variant first (install_academy_economy; sources B17-03, B14-03, B15-03, IT01, B12-02)'},
+    'fed_token_e871': {'flag': 'fed_token_e871', 'status': 'trial', 'entry': 'E879', 'hits': True,
+                       'what': 'rounds 1-5: among the tokens of the same federation (same hexes and satellites) only the highest E871 value stays (owner_bans.fed_token_value; VP at charges_per_vp, tokens up to the need), the others hard-banned'},
 }
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 
@@ -11195,6 +11197,8 @@ def teacher_current(seed, switches=(), **kwargs):
     # owner 2026-12-13 (E688): always on, not a switch
     import owner_bans
     owner_bans.install()
+    if 'fed_token_e871' in switches:
+        owner_bans.install_fed_token_e871()
     if 'solo_rollout' in switches:      # last: outermost Policies.rank wrapper, nothing ranks the synthetic scores
         install_solo_rollout()
     return teacher

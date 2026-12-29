@@ -57,6 +57,7 @@
 22. range_site: a mine candidate (action types in teacher_patches.TARGET_MINE_TYPES: Build, RoundBoosterTerraformBuild, RoundBoosterRangeBuild, TwilightRangeBuild, SpaceshipCreditTerraform, EclipseAsteroidMine, plus PowerAction with a coord; not FormFederation) whose coord needs range QIC (economy.teacher.range_qic > 0, with the +3 range bonus for RoundBoosterRangeBuild/TwilightRangeBuild as in economy/teacher.py) is banned unless the coord is a federation-plan build coordinate (_fed_plan_moves value None) or the own formed Gaia planet; all rounds, all factions. Owner 2026-12-21 「날아가는 것도 연방 될 자리 안에서 날아가야지」 (E858).
 23. leech_a: leech_value / lf_leech_value (rounds left x best nearby building power) replaced by a flat leech_a charges per own building with an opponent building within 2 hexes, a unset = 0.0. Owner 2026-12-21 (E866).
 24. charges_per_vp: guide_value.CHARGES_PER_VP by round 1.0 (R0-R1), 1.2, 1.4, 1.6, 1.8, 2.0 (R6), was 1.5 everywhere. Owner 2026-12-21 (E865).
+25. fed_token_e871 (trial switch, not always on; teacher_patches.SWITCHES): in action-phase decisions of rounds 1-5, among the FormFederation candidates of one and the same federation (same hexes and satellite hexes) only the token(s) with the highest E871 value (fed_token_value, VP at charges_per_vp, power tokens up to the need) stay live; the other live members of that family are hard-banned, ties keep all tied members, families with fewer than 2 live members are skipped, the route choice (which family) is untouched. E871 values, E873 value table, E879 first A/B (HANDOFF 2026-12-30).
 
 All are hard bans through teacher_patches._block_out, which never empties the menu."""
 import json
@@ -218,6 +219,90 @@ def ore_credit_scores(env, snapshot, scores):
         tp.switch_hit('ore_credit', snapshot)
         _remember(tp, snapshot, result, out)
     return result
+
+
+FED_TOKEN_REASON = 'fed_token_e871 (E879): the federation token with the highest E871 value'
+
+
+def fed_token_value(state, player, kind, satellites):
+    """E871 value of federation token `kind` in charges at this round (VP x guide_value.charges_per_vp)."""
+    import guide_value as gv
+    cpv = gv.charges_per_vp(state)
+    C = gv.CHARGE
+    T = gv.TOKEN
+    power = player['resources']['power']
+    left = power['bowl1'] + power['bowl2'] + power['bowl3']
+    if player.get('faction') != 'Ivits':     # Ivits satellites cost QIC, not power tokens
+        left -= satellites
+    room = max(0, gv.tokens_needed(player) - left)
+    terraforming = player['research_tracks']['terraforming']
+    ore_per_step = 3 if terraforming <= 1 else (2 if terraforming == 2 else 1)
+    values = {
+        1: 12*cpv,
+        2: 8*cpv + C['qic'],
+        3: 8*cpv + T*min(2, room),
+        4: 7*cpv + 2*C['ore'],
+        5: 7*cpv + 6*C['credits'],
+        6: 6*cpv + 2*C['knowledge'],
+        7: C['ore'] + C['knowledge'] + 2*C['credits'],
+        16: C['ore'] + C['knowledge'] + 2*C['credits'],
+        8: 8*cpv + 8*C['credits'],
+        9: 12*cpv,
+        10: 4*cpv + 4*C['knowledge'],
+        11: 4*cpv + 2*C['ore'] + C['qic'],
+        12: 30.0,                            # E871 tech tile 30 (LF01)
+        13: 7*cpv + 2*2 + T*min(2, room),    # two tokens in bowl III, 2 charges each
+        14: 18.0,
+        15: 18.0 - C['ore']*ore_per_step,    # one terraform step at the current ore price
+    }
+    return values.get(kind)
+
+
+def fed_token_e871_scores(env, snapshot, scores):
+    found = _acting(snapshot)
+    if not found:
+        return scores
+    state, actor = found
+    if not 1 <= state['round'] <= 5:
+        return scores
+    from current_actions.conservation import blocked
+    player = state['players'][actor]
+    groups = {}
+    for i, candidate in enumerate(snapshot['candidates']):
+        action = candidate['action']
+        if action.get('type') == 'FormFederation' and not blocked(scores[i]):
+            groups.setdefault(json.dumps([action.get('hexes'), action.get('satellite_hexes')]), []).append(i)
+    out = set()
+    changed = False
+    for members in groups.values():
+        if len(members) < 2:
+            continue
+        values = []
+        for i in members:
+            action = snapshot['candidates'][i]['action']
+            values.append(fed_token_value(state, player, (action.get('token') or {}).get('kind'),
+                                          len(action.get('satellite_hexes') or [])))
+        if any(v is None for v in values):
+            continue
+        best = max(values)
+        family_out = {i for i, v in zip(members, values) if v < best - 1e-9}
+        if family_out and max(members, key=lambda i: (scores[i][0], -i)) in family_out:
+            changed = True
+        out |= family_out
+    if not out:
+        return scores
+    tp = _tp()
+    result = tp._block_out(scores, out, FED_TOKEN_REASON)
+    if result is not scores:
+        if changed:
+            tp.switch_hit('fed_token_e871', snapshot)
+        _remember(tp, snapshot, result, out)
+    return result
+
+
+def install_fed_token_e871():
+    tp = _tp()
+    tp._wrap_rank('_fed_token_e871', fed_token_e871_scores)
 
 
 def first_sat_max(state):

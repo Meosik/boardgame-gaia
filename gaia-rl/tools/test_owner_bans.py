@@ -3,6 +3,7 @@ import json
 import os
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -1059,6 +1060,69 @@ class HhOutsideTsTests(unittest.TestCase):
 
     def test_federated_ts_upgrade_not_forced(self):
         self.assertEqual(self.run_({2: self.OK}, actions=[BUILD, CONVERT, TS_FED, PASS]), [True] * 4)
+
+
+CPV = {0: 1.0, 1: 1.0, 2: 1.2, 3: 1.4, 4: 1.6, 5: 1.8, 6: 2.0}
+
+
+def e871_player(faction='Terrans'):
+    return {'player_id': 0, 'faction': faction,
+            'research_tracks': {'terraforming': 0, 'gaia': 0},
+            'resources': {'power': {'bowl1': 2, 'bowl2': 2, 'bowl3': 2}}}
+
+
+def e871_snap(round_, tokens, hexes_by_action=None):
+    actions = []
+    for n, kind in enumerate(tokens):
+        hx = (hexes_by_action or {}).get(n, ['0,0', '1,0'])
+        actions.append({'type': 'FormFederation', 'hexes': hx, 'satellite_hexes': ['2,0'], 'token': {'kind': kind}})
+    return {'player': 0, 'steps': 7,
+            'state': {'phase': 'ActionPhase', 'round': round_, 'players': [e871_player()]},
+            'candidates': [{'action': a} for a in actions]}
+
+
+class FedTokenE871Tests(unittest.TestCase):
+    def setUp(self):
+        import teacher_patches
+        self.tp = teacher_patches
+        self.tp.SWITCH_HITS.clear()
+        patcher = mock.patch.dict('guide_value.CHARGES_PER_VP', CPV)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_value_round_1(self):
+        state = {'round': 1}
+        player = e871_player()
+        value = lambda kind: owner_bans.fed_token_value(state, player, kind, 2)
+        self.assertAlmostEqual(value(1), 12)
+        self.assertAlmostEqual(value(2), 15)
+        self.assertAlmostEqual(value(3), 8 + 3.2)
+        self.assertAlmostEqual(value(12), 30)
+        self.assertAlmostEqual(value(15), 6)
+        self.assertIsNone(value(99))
+
+    def test_value_round_3_uses_charges_per_vp(self):
+        self.assertAlmostEqual(owner_bans.fed_token_value({'round': 3}, e871_player(), 1, 2), 12*1.4)
+
+    def test_ivits_satellites_cost_no_power(self):
+        self.assertAlmostEqual(owner_bans.fed_token_value({'round': 1}, e871_player('Ivits'), 3, 2), 8)
+
+    def test_lower_token_blocked(self):
+        s = e871_snap(2, [1, 10])
+        scores = [(5.0, 'a'), (3.0, 'b')]
+        out = owner_bans.fed_token_e871_scores(None, s, scores)
+        self.assertEqual(live(out), [False, True])
+        self.assertIn(('fed_token_e871', 7), self.tp.SWITCH_HITS)
+
+    def test_other_families_not_compared(self):
+        s = e871_snap(2, [1, 10], {0: ['0,0'], 1: ['5,0']})
+        scores = [(5.0, 'a'), (3.0, 'b')]
+        self.assertIs(owner_bans.fed_token_e871_scores(None, s, scores), scores)
+
+    def test_round_6_unchanged(self):
+        s = e871_snap(6, [1, 10])
+        scores = [(5.0, 'a'), (3.0, 'b')]
+        self.assertIs(owner_bans.fed_token_e871_scores(None, s, scores), scores)
 
 
 if __name__ == '__main__':
