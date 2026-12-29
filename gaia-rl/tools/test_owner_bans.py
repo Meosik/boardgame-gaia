@@ -1098,8 +1098,24 @@ class FedTokenE871Tests(unittest.TestCase):
         self.assertAlmostEqual(value(2), 15)
         self.assertAlmostEqual(value(3), 8 + 3.2)
         self.assertAlmostEqual(value(12), 30)
-        self.assertAlmostEqual(value(15), 6)
         self.assertIsNone(value(99))
+
+    def _kind15(self, cells):
+        hexes = {str(n): {'planet': {'planet_type': kind} if kind else None, 'structures': structures}
+                 for n, (kind, structures) in enumerate(cells)}
+        return owner_bans.fed_token_value({'round': 1, 'board': {'hexes': hexes}}, e871_player(), 15, 2)
+
+    def test_kind15_home_type_site(self):
+        self.assertAlmostEqual(self._kind15([('Terra', [])]), 18.0)
+
+    def test_kind15_one_step_site(self):
+        self.assertAlmostEqual(self._kind15([('Oxide', []), (None, [])]), 6.0)
+
+    def test_kind15_gaia_only(self):
+        self.assertAlmostEqual(self._kind15([('Gaia', []), ('Asteroid', [])]), 11.0)
+
+    def test_kind15_occupied_home_skipped(self):
+        self.assertAlmostEqual(self._kind15([('Terra', [{'kind': 'Mine'}]), ('Oxide', [])]), 6.0)
 
     def test_value_round_3_uses_charges_per_vp(self):
         self.assertAlmostEqual(owner_bans.fed_token_value({'round': 3}, e871_player(), 1, 2), 12*1.4)

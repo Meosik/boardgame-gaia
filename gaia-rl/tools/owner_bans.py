@@ -224,6 +224,28 @@ def ore_credit_scores(env, snapshot, scores):
 FED_TOKEN_REASON = 'fed_token_e871 (E879): the federation token with the highest E871 value'
 
 
+def _free_mine_cost(state, player):
+    """Charges to make the cheapest empty site buildable: terraform ore, or one QIC for a Gaia planet."""
+    import guide_value as gv
+    from economy.teacher import RING, ORE_PER_STEP
+    tp = _tp()
+    ore_step = gv.CHARGE['ore'] * ORE_PER_STEP[player['research_tracks'].get('terraforming', 0)]
+    best = None
+    for cell in state['board']['hexes'].values():
+        if not cell.get('planet') or cell.get('structures'):
+            continue
+        kind = cell['planet']['planet_type']
+        if kind in RING:
+            cost = tp._terraform_steps(state, player, kind) * ore_step
+        elif kind == 'Gaia':
+            cost = gv.CHARGE['qic']
+        else:
+            continue
+        if best is None or cost < best:
+            best = cost
+    return ore_step if best is None else best
+
+
 def fed_token_value(state, player, kind, satellites):
     """E871 value of federation token `kind` in charges at this round (VP x guide_value.charges_per_vp)."""
     import guide_value as gv
@@ -235,8 +257,9 @@ def fed_token_value(state, player, kind, satellites):
     if player.get('faction') != 'Ivits':     # Ivits satellites cost QIC, not power tokens
         left -= satellites
     room = max(0, gv.tokens_needed(player) - left)
-    terraforming = player['research_tracks']['terraforming']
-    ore_per_step = 3 if terraforming <= 1 else (2 if terraforming == 2 else 1)
+    if kind == 15:
+        # E871: 18 minus the cheapest empty site's terraform ore (QIC 7 for a Gaia planet); codex debate 1/1
+        return 18.0 - _free_mine_cost(state, player)
     values = {
         1: 12*cpv,
         2: 8*cpv + C['qic'],
@@ -253,7 +276,6 @@ def fed_token_value(state, player, kind, satellites):
         12: 30.0,                            # E871 tech tile 30 (LF01)
         13: 7*cpv + 2*2 + T*min(2, room),    # two tokens in bowl III, 2 charges each
         14: 18.0,
-        15: 18.0 - C['ore']*ore_per_step,    # one terraform step at the current ore price
     }
     return values.get(kind)
 
