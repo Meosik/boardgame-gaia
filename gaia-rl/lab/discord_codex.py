@@ -536,7 +536,11 @@ def main():
             # turn whose base HEAD is taken now, before Claude commits, so its commits are in the review diff (debate
             # 2026-12-30: the base was taken at the first reply part, after the commits).
             cancel_timer(key)
-            turns[key] = {'claude': [], 'exchange': [], 'round': 0, 'before': await git('rev-parse', 'HEAD')}
+            old = turns.get(key) or {}
+            fresh = {'claude': [], 'exchange': [], 'round': 0, 'before': await git('rev-parse', 'HEAD')}
+            if message.content.startswith('🤖 코덱스 직접 답') and old.get('user'):
+                fresh['user'] = old['user']   # keep the direct question as review context (debate 2026-12-30)
+            turns[key] = fresh
             return
         if is_claude(message) and watch_enabled() and not message.content.startswith('🤖'):
             # (a 🤖 line only announces an automatic turn; the reply itself follows minutes later)
