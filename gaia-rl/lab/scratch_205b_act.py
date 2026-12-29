@@ -1,4 +1,4 @@
-import gzip, json, glob, os, sys, collections
+import gzip, json, glob, os, sys, collections, hashlib
 run = sys.argv[1]
 hits = collections.Counter(); topany = collections.Counter(); feds = collections.Counter(); sw = collections.Counter()
 toks = collections.defaultdict(list)
@@ -21,8 +21,10 @@ for g in sorted(glob.glob(run + '/pair-*/game-*')):
             toks[(pair, f, arm)].append((r['round'], a.get('token')))
             if 'fed_token_e871 top' in br:
                 topany[(arm, f)] += 1
-                hits[(arm, f, br.count('fed_token_e871 top'))] += 1
-print('feds', dict(feds)); print('switch_hits', dict(sw)); print('top_any_on_fed', dict(topany))
+                key = hashlib.sha1(json.dumps([a.get('hexes'), a.get('satellite_hexes')]).encode()).hexdigest()[:8]
+                if 'fed_token_e871 top ' + key in br:
+                    hits[(arm, f)] += 1
+print('feds', dict(feds)); print('switch_hits', dict(sw)); print('top_any_on_fed', dict(topany)); print('changed_choice_own_route', dict(hits))
 diff = 0
 keys = sorted({(p, f) for p, f, _ in toks})
 for p, f in keys:
