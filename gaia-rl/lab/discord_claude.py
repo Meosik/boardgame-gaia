@@ -131,9 +131,10 @@ DEFAULT_SYSTEM = (
     'cost>". If the second model\'s round is clean the bot opens a turn "(코덱스 검수: 이상 없음 …)" and you carry it '
     'out; if it objects, nothing is carried out: its objections reach you with the owner\'s next message and the owner '
     'decides (in a !토론 debate turn: fix what is right, and when you rebut nothing write the corrected '
-    'recommendation as a ⏩ line again for one more check). Do not write the ⏩ line, and ask the owner instead, when '
-    'the next '
-    'step needs a number only the owner sets (threshold, weight, budget, seed count), when you rebut a finding '
+    'recommendation as a ⏩ line again for one more check). Numbers (threshold, weight, budget, seed count) you set '
+    'yourself with reasons (owner 2026-12-30, E877), and keep the chain going: a proceed turn ends with the next ⏩ '
+    'line when there is a next step (owner 2026-12-30 「매번 한도 떨어지기 전까지 자동화해」). Do not write the ⏩ '
+    'line, and ask the owner instead, when you rebut a finding '
     '("불일치 — "), or for deployment, configuration changes, owner commands and items the owner put on hold. A result '
     'review turn itself still queues nothing: the ⏩ line waits for the second model.')
 # A second service for another project (agentmaco, 2026-10-31) keeps the same code and gives its own system prompt file.
@@ -372,12 +373,14 @@ def codex_answer_prompt(question, answer):
             f'## 사용자 질문\n{question}\n\n## 코덱스 답\n{answer[:6000]}\n')
 
 
+# Owner 2026-12-30 「매번 한도 떨어지기 전까지 자동화해」 + E877: the bot sets numbers itself and keeps the ⏩ chain going.
 def proceed_prompt(line):
     """What Claude gets in the turn a clean Codex round opens: carry out the `⏩` recommendation of its last reply."""
     return ('(코덱스 검수: 이상 없음. 네 직전 답의 아래 추천을 그대로 진행한다 — 사용자 2026-11-13 "앞으로 codex 이상 없으면 '
             '추천대로 진행해. 내가 수치 조절할게 있을 때만." 큐 파일은 lab-queue 스킬대로(사전 등록 note, 커밋, 푸시), HANDOFF '
-            '5장·5a에 기록. 배포·설정 변경·사용자 명령·사용자가 대기시킨 항목은 진행하지 않고 제안으로 남긴다. 사용자가 정할 '
-            '수치(기준값·가중치·예산·시드 수)가 있으면 진행하지 말고 그 수치만 묻는다. 이 답에는 ⏩ 줄을 쓰지 않는다. 짧게.)\n'
+            '5장·5a에 기록. 배포·설정 변경·사용자 명령·사용자가 대기시킨 항목은 진행하지 않고 제안으로 남긴다. '
+            '수치(기준값·가중치·예산·시드 수)는 근거를 적고 스스로 정한다(사용자 2026-12-30 E877). 진행 뒤 이어서 할 다음 단계가 '
+            '있으면 마지막 줄에 ⏩ 줄을 다시 쓴다(사용자 2026-12-30 「매번 한도 떨어지기 전까지 자동화해」). 짧게.)\n'
             f'{line}\n')
 
 
@@ -534,8 +537,8 @@ def review_prompt(name):
     return (f'/lab-review {name}\n\n(lab 실험 {name} 결과가 나왔다. 위 스킬이 없으면: gaia-rl/lab/results/{name}.md만 읽고 '
             'HANDOFF.md 규칙대로 사이클 문서(형식 cycles/TEMPLATE.md)·HANDOFF 결과표·"진행 중"을 갱신해 커밋·푸시한 뒤, '
             '의미를 짧게 정리하고 다음 실험을 추천한다 — 이 턴에서는 큐에 넣지 않는다. 직접 진행할 수 있는 추천은 답 마지막 줄에 '
-            '"⏩ 코덱스 이상 없으면 진행: …"으로 적고(코덱스가 이상 없다고 하면 봇이 진행 턴을 연다), 사용자가 정할 수치가 있으면 '
-            '⏩ 없이 그 수치를 묻는다. 설정 변경·배포는 제안만.)')
+            '"⏩ 코덱스 이상 없으면 진행: …"으로 적고(코덱스가 이상 없다고 하면 봇이 진행 턴을 연다), '
+            '수치는 근거를 적고 스스로 정한다(E877). 설정 변경·배포는 제안만.)')
 
 
 REVIEW_NAME = re.compile(r'^🔍\s*#\s*([0-9A-Za-z._-]{1,80})\s*—\s*검수', re.M)
