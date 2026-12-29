@@ -30,3 +30,15 @@ for p, f in keys:
     if A != B:
         diff += 1; print('DIFF', p, f, 'A', A, 'B', B)
 print('pairs_diff', diff, 'of', len(keys))
+tid = lambda t: (t or {}).get('kind', (t or {}).get('ship', (t or {}).get('source')))
+tdiff = 0; bytile = collections.Counter()
+for p, f in keys:
+    A = [tid(t) for _, t in toks.get((p, f, 'A'), [])]; B = [tid(t) for _, t in toks.get((p, f, 'B'), [])]
+    for arm, L in (('A', A), ('B', B)):
+        for x in L:
+            bytile[(arm, f, x)] += 1
+    if A != B:
+        tdiff += 1; print('TILEDIFF', p, f, 'A', A, 'B', B)
+print('tile_list_diff', tdiff, 'of', len(keys))
+for k in sorted(bytile, key=str):
+    print('TILE', k, bytile[k])
