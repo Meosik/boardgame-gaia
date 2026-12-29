@@ -531,6 +531,13 @@ def main():
                 await message.add_reaction('⏳' if busy else '👀')
                 turns[key]['own'] = track(own_answer(message, debate))
             return
+        if is_claude(message) and watch_enabled() and message.content.startswith('🤖'):
+            # A 🤖 notice starts an automatic turn (lab result, ⏩ proceed, Codex direct answer, review findings): a fresh
+            # turn whose base HEAD is taken now, before Claude commits, so its commits are in the review diff (debate
+            # 2026-12-30: the base was taken at the first reply part, after the commits).
+            cancel_timer(key)
+            turns[key] = {'claude': [], 'exchange': [], 'round': 0, 'before': await git('rev-parse', 'HEAD')}
+            return
         if is_claude(message) and watch_enabled() and not message.content.startswith('🤖'):
             # (a 🤖 line only announces an automatic turn; the reply itself follows minutes later)
             turn = turns.get(key)
