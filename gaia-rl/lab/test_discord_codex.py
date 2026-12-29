@@ -28,7 +28,14 @@ class AddressingTests(unittest.TestCase):
         os.environ.pop('CODEX_MODEL', None)
         argv = bot.codex_command('codex', '/work', '/tmp/out.md')
         self.assertEqual(argv[:2], ['codex', 'exec'])
-        self.assertEqual(argv[argv.index('--model') + 1], 'gpt-6-astra')
+        self.assertNotIn('--model', argv)
+        self.assertEqual(bot.codex_model_label(), 'codex 기본')
+        os.environ['CODEX_MODEL'] = 'gpt-x'
+        try:
+            with_model = bot.codex_command('codex', '/work', '/tmp/out.md')
+        finally:
+            os.environ.pop('CODEX_MODEL', None)
+        self.assertEqual(with_model[2:4], ['--model', 'gpt-x'])
         self.assertEqual(argv[argv.index('--sandbox') + 1], 'read-only')
         self.assertEqual(argv[argv.index('--output-last-message') + 1], '/tmp/out.md')
         self.assertEqual(argv[-1], '-')

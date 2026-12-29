@@ -26,7 +26,7 @@ Icons and commands follow the table in lab/README.md ("두 봇의 명령·아이
 running task, `🧠 <model> · <note>` as the last line of every model answer, ⚠️ a failure, 🔍 a review.
 
 Environment (~/.config/gaia/discord-bots.env, shared with the Claude bot): CODEX_BOT_TOKEN, DISCORD_OWNER_ID,
-DISCORD_CHANNEL_IDS, DISCORD_ALLOW_DM (default 1; 0 ignores DMs), GAIA_WORKDIR, CODEX_BIN (default: codex on PATH), CODEX_MODEL (default gpt-6-astra),
+DISCORD_CHANNEL_IDS, DISCORD_ALLOW_DM (default 1; 0 ignores DMs), GAIA_WORKDIR, CODEX_BIN (default: codex on PATH), CODEX_MODEL (default: none — codex CLI default model),
 CODEX_WATCH (0 turns the watch and the debate rounds off), CODEX_WATCH_MINUTES (default 5, one round or watch),
 CODEX_WATCH_DELAY (seconds of silence after Claude's reply, default 20), CODEX_TURN_MINUTES (default 10, direct
 questions and independent answers), CODEX_CONTEXT (default 12 messages), DEBATE_ROUNDS (default 2, shared with the
@@ -80,7 +80,11 @@ DEBATE_NOTE = ('(토론 {round}/{rounds}. 아래는 사용자의 메시지, 같�
 
 
 def codex_model():
-    return os.environ.get('CODEX_MODEL') or 'gpt-6-astra'
+    return os.environ.get('CODEX_MODEL') or ''
+
+
+def codex_model_label():
+    return codex_model() or 'codex 기본'
 
 
 def codex_bin():
@@ -89,7 +93,8 @@ def codex_bin():
 
 def codex_command(codex, workdir, out_path):
     """`codex exec` reading the prompt from stdin, read-only, last message written to out_path."""
-    return [codex, 'exec', '--model', codex_model(), '--sandbox', 'read-only', '-c', 'approval_policy="never"',
+    model = ['--model', codex_model()] if codex_model() else []
+    return [codex, 'exec', *model, '--sandbox', 'read-only', '-c', 'approval_policy="never"',
             '--cd', str(workdir), '--color', 'never', '--output-last-message', str(out_path), '-']
 
 
@@ -364,7 +369,7 @@ def main():
             context = await recent_context(message)
             text, error, code = await codex_exec(question_prompt(question, context), turn_minutes()*60, stoppable=True)
         reply = text or f'⚠️ Codex 실행 실패 (종료 코드 {code})\n```\n{error}\n```'
-        await send(message.channel, f'{reply}\n🧠 {codex_model()} · 읽기 전용')
+        await send(message.channel, f'{reply}\n🧠 {codex_model_label()} · 읽기 전용')
 
     async def own_answer(message, text):
         """Debate mode: this bot's own answer to the owner's message, posted as soon as it is ready; returns it."""
@@ -374,7 +379,7 @@ def main():
         if not answer_text:
             await send(message.channel, f'⚠️ Codex 독립 답 실패 (종료 코드 {code})\n```\n{error}\n```')
             return ''
-        await send(message.channel, own_message(answer_text, codex_model()))
+        await send(message.channel, own_message(answer_text, codex_model_label()))
         return answer_text
 
     async def run_command(message, command):
@@ -383,7 +388,7 @@ def main():
             watch = '켜짐' if watch_enabled() else '꺼짐'
             rounds = shared.debate_rounds()
             debate = f'검수 1라운드 · !debate {rounds}라운드' if rounds else '검수 1라운드 · !debate 꺼짐'
-            await message.channel.send(f'상태: {state} · 검수 {watch} · {debate} · 모델 {codex_model()} · 작업 폴더 {workdir}')
+            await message.channel.send(f'상태: {state} · 검수 {watch} · {debate} · 모델 {codex_model_label()} · 작업 폴더 {workdir}')
         elif command == '!stop':
             proc = running.get('proc')
             if proc and proc.returncode is None:
@@ -463,15 +468,15 @@ def main():
             return
         findings = watch_findings(text)
         if not findings:
-            await channel.send(f'{HEADER}({codex_model()}){" " + label if rounds else ""}: 이상 없음')
+            await channel.send(f'{HEADER}({codex_model_label()}){" " + label if rounds else ""}: 이상 없음')
             turns.pop(key, None)
             return
         if rounds:
             turn['round'] = round_no
             turn.setdefault('exchange', []).append(('Codex', findings))
-            parts = debate_messages(findings, codex_model(), round_no, rounds)
+            parts = debate_messages(findings, codex_model_label(), round_no, rounds)
         else:
-            parts = findings_messages(findings, codex_model())
+            parts = findings_messages(findings, codex_model_label())
         for part in parts:
             await channel.send(part)
 
