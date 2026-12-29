@@ -333,6 +333,7 @@ def fed_token_e871_scores(env, snapshot, scores):
 
 def install_fed_token_e871():
     tp = _tp()
+    tp._guide['fed_token_e871'] = True
     tp._wrap_rank('_fed_token_e871', fed_token_e871_scores)
 
 

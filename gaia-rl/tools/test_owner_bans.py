@@ -1132,6 +1132,24 @@ class FedTokenE871Tests(unittest.TestCase):
         key = owner_bans.fed_family_key(s['candidates'][0]['action'])
         self.assertIn('fed_token_e871 top ' + key, out[0][1])
 
+    _OTHER_FLAGS = {k: False for k in ('artifact_refill', 'fed_sat5', 'burn_floor', 'ship_qic', 'nevlas_pi_knowledge',
+                                       'fed_by_r3', 'hh_pi_r4')}
+
+    def test_round_queue_applies_switch(self):
+        s = e871_snap(2, [1, 10])
+        scores = [(5.0, 'a'), (3.0, 'b')]
+        with mock.patch.dict(self.tp._guide, dict(self._OTHER_FLAGS, fed_token_e871=True)):
+            out = self.tp._owner_ban_scores(None, s, scores)
+        self.assertEqual(live(out), [False, True])
+        self.assertIn(('fed_token_e871', 7), self.tp.SWITCH_HITS)
+
+    def test_round_queue_without_switch_unchanged(self):
+        s = e871_snap(2, [1, 10])
+        scores = [(5.0, 'a'), (3.0, 'b')]
+        with mock.patch.dict(self.tp._guide, dict(self._OTHER_FLAGS, fed_token_e871=False)):
+            out = self.tp._owner_ban_scores(None, s, scores)
+        self.assertEqual(live(out), [True, True])
+
     def test_only_banned_top_family_tagged(self):
         X, Y = ['0,0', '1,0'], ['5,0', '6,0']
         s = e871_snap(2, [1, 10, 10, 1], {0: X, 1: X, 2: Y, 3: Y})

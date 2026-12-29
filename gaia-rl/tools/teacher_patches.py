@@ -10504,6 +10504,8 @@ def _owner_ban_scores(env, snapshot, scores):
         scores = owner_bans.fed_by_r3_scores(env, snapshot, scores)
     if _guide.get('hh_pi_r4'):               # E725
         scores = owner_bans.hh_pi_r4_scores(env, snapshot, scores)
+    if _guide.get('fed_token_e871'):         # E880: before the queue leaves one move, so a queued federation token is judged and its hit recorded at the root (205)
+        scores = owner_bans.fed_token_e871_scores(env, snapshot, scores)
     return scores
 
 
