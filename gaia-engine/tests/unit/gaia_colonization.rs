@@ -1,5 +1,5 @@
 use gaia_engine::game_state::{
-    Booster, FactionId, GamePhase, Hex, HexCoord, PlacedStructure, Planet, PlanetType, Structure,
+    Booster, FactionId, GameEvent, GamePhase, Hex, HexCoord, PlacedStructure, Planet, PlanetType, Structure,
     StructureType,
 };
 use gaia_engine::rules::actions::GameAction;
@@ -125,9 +125,14 @@ fn gleens_natural_gaia_pays_ore_instead_of_entry_qic_but_still_pays_for_range() 
     state.players[0].resources.ore = 1;
     assert_rejected_without_mutation(&mut state, action.clone());
     state.players[0].resources.ore = 2;
-    RuleEngine::apply_action(&mut state, 0, action).unwrap_or_else(|error| panic!("test action should succeed: {error}"));
+    let events = RuleEngine::apply_action(&mut state, 0, action).unwrap_or_else(|error| panic!("test action should succeed: {error}"));
     assert_eq!(state.players[0].resources.ore, 0);
     assert_eq!(state.players[0].resources.qic, 0);
+    // Rulebook p.20: the Gleens' +2 VP applies to every Gaia Planet mine, natural ones included.
+    assert!(events.iter().any(|event| matches!(
+        event,
+        GameEvent::VpAwarded { amount: 2, reason: gaia_engine::game_state::VpReason::FactionSpecial, .. }
+    )));
 }
 
 #[test]

@@ -2103,7 +2103,9 @@ fn apply_build_impl_with_options(
     }
 
     apply_lantids_planetary_institute_bonus(state, player_id, is_lantids_cohabitation, &mut events);
-    if is_gaia_formed && is_gleens {
+    // Rulebook p.20 (Gleens): "Each time you build a mine on a Gaia Planet, gain two
+    // additional VP" — natural (green) Gaia planets as well as Gaia-formed Transdims.
+    if scoring_planet_type == Some(PlanetType::Gaia) && is_gleens && !is_lantids_cohabitation {
         if let Some(player) = state.player_mut(player_id) {
             player.vp = player.vp.saturating_add(2);
         }
