@@ -158,6 +158,34 @@ fn own_completed_gaia_project_keeps_entry_exemption_and_returns_former() {
 }
 
 #[test]
+fn gleens_own_completed_gaia_project_pays_no_entry_ore() {
+    // Rulebook p.20: the Gleens pay one ore *instead of one QIC*; their own Gaia Project
+    // planet has no entry QIC, so it costs only the mine (1 ore) and still scores +2 VP.
+    let coord = HexCoord::new(1, 0);
+    let mut state = gaia_state(FactionId::Gleens, 1, 0);
+    let planet = state
+        .board
+        .hexes
+        .get_mut(&coord)
+        .unwrap_or_else(|| panic!("fixture hex should exist"))
+        .planet
+        .as_mut()
+        .unwrap_or_else(|| panic!("fixture planet should exist"));
+    planet.planet_type = PlanetType::Transdim;
+    planet.is_gaia_formed = true;
+    planet.owner = Some(0);
+    state.players[0].gaiaformers_total = 1;
+    state.players[0].gaiaformers_deployed = 1;
+    state.players[0].resources.ore = 1;
+    let events = RuleEngine::apply_action(&mut state, 0, GameAction::Build { coord }).unwrap_or_else(|error| panic!("test action should succeed: {error}"));
+    assert_eq!(state.players[0].resources.ore, 0);
+    assert!(events.iter().any(|event| matches!(
+        event,
+        GameEvent::VpAwarded { amount: 2, reason: gaia_engine::game_state::VpReason::FactionSpecial, .. }
+    )));
+}
+
+#[test]
 fn own_completed_gaia_project_is_accessible_without_range_qic() {
     // Rulebook p.11: a Gaia Planet with the faction's own Gaiaformer "is considered accessible to
     // that faction" (146 Itars, step 75: distance 2, range 1, no QIC -> mine must be legal).

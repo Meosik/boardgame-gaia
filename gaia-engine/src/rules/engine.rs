@@ -1812,12 +1812,13 @@ fn validate_build_impl_with_options(
     }
 
     let (terraform_ore, qic_cost) =
-        if target_type == PlanetType::Gaia && player.faction == Some(FactionId::Gleens) {
-            // Gleens always pay 1 ore rather than QIC to colonize Gaia planets.
-            (1u8, 0u8)
-        } else if planet.is_gaia_formed && planet.planet_type == PlanetType::Transdim && planet.owner == Some(player_id) {
-            // Gaiaformed Transdim planets do not charge the Gaia-entry QIC.
+        if planet.is_gaia_formed && planet.planet_type == PlanetType::Transdim && planet.owner == Some(player_id) {
+            // Gaiaformed Transdim planets do not charge the Gaia-entry QIC — nor the Gleens'
+            // ore that replaces it (rulebook p.20: "pay one ore instead of one Q.I.C.").
             (0u8, 0u8)
+        } else if target_type == PlanetType::Gaia && player.faction == Some(FactionId::Gleens) {
+            // Gleens pay 1 ore rather than QIC to colonize other Gaia planets.
+            (1u8, 0u8)
         } else if target_type == PlanetType::Gaia {
             (0u8, gaia_qic_cost(state, player_id)) // rulebook p.11; some factions override
         } else if target_type == PlanetType::ProtoPlanet {
@@ -1966,11 +1967,11 @@ fn apply_build_impl_with_options(
         .is_some_and(|player| player.faction == Some(FactionId::Gleens));
     let (terraform_ore, qic_cost) = if is_lantids_cohabitation {
         (0u8, 0u8)
-    } else if scoring_planet_type == Some(PlanetType::Gaia) && is_gleens {
-        (1u8, 0u8)
     } else if is_gaia_formed && planet_type_raw == Some(PlanetType::Transdim)
         && hex.planet.as_ref().is_some_and(|planet| planet.owner == Some(player_id)) {
         (0u8, 0u8)
+    } else if scoring_planet_type == Some(PlanetType::Gaia) && is_gleens {
+        (1u8, 0u8)
     } else if scoring_planet_type == Some(PlanetType::Gaia) {
         (0u8, gaia_qic_cost(state, player_id))
     } else if is_asteroid {
