@@ -43,7 +43,8 @@ no longer replay' 줄 없음, 종족 4행 모두 'in 1 seat-games'.
 ## Proposal (user decision, nothing queued)
 
 - (ㄱ) 208 quartet-c 한 판(같은 스펙 · 집계 · 유효 조건, quartet-c 첫 시드, ≈5분 lab) — 사전 계획(c → d → e).
-- (ㄴ) 결성 0인 발타크 · 글린과 206 네블라의 합법 결성 기회 셈(`federation_chances.py`, 봇 턴) — 첫째 · 둘째 · 셋째
+- (ㄴ) 결성 0–2개 전 종족(지금까지 파이락 · 란티다 · 네블라 · 매드 안드로이드 · 아이타 · 발타크 · 글린, 비교로 3개인
+  아이비츠도)의 합법 결성 기회 셈(`federation_chances.py`, 봇 턴) — 첫째 · 둘째 · 셋째
   연방별로 나눠 「기회 없음」인지 「기회 있는데 안 함」인지 가름. 다섯 판 뒤 묶는 편이 싸다.
 - (ㄷ) 미달 종족 explain(봇 턴, 다섯 판 뒤).
 Bot recommendation: (ㄱ), 다섯 판 끝나면 (ㄴ) → (ㄷ).
