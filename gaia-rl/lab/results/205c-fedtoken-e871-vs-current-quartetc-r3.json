@@ -1,0 +1,852 @@
+{
+ "name": "205c-fedtoken-e871-vs-current-quartetc-r3",
+ "kind": "command",
+ "status": "done",
+ "note": "205c(HANDOFF E881, 사용자 「계속 돌려」, 코덱스 토론 1/1 · 2/2): 205b에서 fed_token_e871이 바꾼 선택은 하드쉬 할라 quartet-c-75715 R2 1건뿐이라, 발동이 확인된 quartet-c 쿼텟(제노스 · 테란 · 암바스 · 하드쉬 할라)에 새 시드를 모은다. A = teacher-current-allrules-advlead-bigbooster-cmp4-cap15-p4(199 스펙), B = A + 스위치 fed_token_e871(owner_bans 25번, 1–5R, 같은 연방 경로 안에서 E871 값 최고 연방 타일만). 설계 = 새 quartet-c 시드 24개(205의 75715 · 79300 제외, tools/find_seeds.py --prefix quartet-c로 찾음) × 좌석 교대 2판 = 48판, 3R에서 끝, 비교 4 · 15초 상한 · 4프로세스, 205b와 같은 엔진 env · 코드 경로. 판정(사전 등록, 205 note 그대로, 끝에 한 번): (가) 바뀐 선택 = B팔에서 둔 FormFederation 중 blocked_reasons에 'fed_token_e871 top <id>'가 있고 그 id가 둔 연방의 owner_bans.fed_family_key와 같은 것, 종족별; lab/scratch_205b_act.py로 자동 집계(205b에서 1건, 수동 검증과 같음); 0건이면 판정 보류(미발동). (나) 판정 종족 = 하드쉬 할라(205b 첫 판정이 그 종족뿐): 바뀐 선택이 있으면 charge_rounds 1–3R 충전 B ≥ A(좌석 평균)이고 federation_token_counts 1–3R 연방 수가 B < A가 아니어야 통과 후보; 제노스 · 테란 · 암바스는 발동해도 참고만, 합산도 참고만. 판독선 25 · 같은 코드 흔들림 ±30 안이면 읽을 수 없음. (다) 통과는 후보일 뿐 채택은 사용자 결정; 재보류는 보류로만 적는다(효과 크기 근거 아님). 측정 주의: charge_rounds는 녹색 연방 토큰을 10충전(E846)으로 세니 팔별 · 종족별 타일 번호별 수(1번 회색 12점 포함)와 라운드를 뺀 타일 번호 목록 차이를 함께 적는다. 건강: 완주 48/48, 오류 · 폴백 0. 예상 ≈35분(205b 24판 17분), 제한 3시간.",
+ "host": "agentmaco",
+ "commit": "ebcd03b8",
+ "started_at": "2026-12-30T14:54:35+09:00",
+ "finished_at": "2026-12-30T15:31:59+09:00",
+ "command": [
+  "bash",
+  "-c",
+  "set -e; /home/sohegi/.cargo/bin/cargo build --release --features python --config \"env.PYO3_PYTHON='$0'\"; \"$0\" tools/engine_copy.py runs/lab-205c-fedtoken-e871-vs-current-quartetc-r3-engine; export GAIA_ENGINE_FIXES_2=1 GAIA_RESOURCE_BALANCE=1 GAIA_FEDERATION_SATELLITE_CAP=4,5 GAIA_FEDERATION_ONE_ROUTE=1 GAIA_ENGINE_COPY=\"$PWD/runs/lab-205c-fedtoken-e871-vs-current-quartetc-r3-engine\" PYTHONPATH=\"$PWD/runs/lab-205c-fedtoken-e871-vs-current-quartetc-r3-engine:baseline-teacher-20260917:tools\"; \"$0\" tools/teacher_ab.py run --teacher-a \"$1\" --teacher-b \"$2\" --games 48 --seeds quartet-c-94151 quartet-c-95821 quartet-c-102994 quartet-c-103087 quartet-c-104045 quartet-c-104191 quartet-c-106310 quartet-c-106666 quartet-c-107925 quartet-c-107937 quartet-c-111630 quartet-c-111717 quartet-c-111893 quartet-c-112049 quartet-c-113256 quartet-c-118492 quartet-c-121231 quartet-c-123829 quartet-c-129402 quartet-c-131399 quartet-c-140175 quartet-c-142403 quartet-c-142653 quartet-c-146575 --comparisons 4 --stop-round 3 --jobs \"$3\" --fast-copy --output runs/lab-205c-fedtoken-e871-vs-current-quartetc-r3; \"$0\" tools/charge_rounds.py runs/lab-205c-fedtoken-e871-vs-current-quartetc-r3 --json runs/lab-205c-fedtoken-e871-vs-current-quartetc-r3/charges.json; exec \"$0\" tools/federation_token_counts.py runs/lab-205c-fedtoken-e871-vs-current-quartetc-r3 --by-arm --list",
+  "/home/sohegi/projects/gaia-lab/gaia-rl/.venv/bin/python",
+  "tools/teacher-current-allrules-advlead-bigbooster-cmp4-cap15-p4.json",
+  "tools/teacher-current-allrules-advlead-bigbooster-fedtoken-cmp4-cap15-p4.json",
+  "4"
+ ],
+ "exit_code": 0,
+ "metrics": {
+  "factions": {
+   "Ambas": {
+    "pairs": 24,
+    "mean_B_minus_A": 0.20833333333333334,
+    "ci95": [
+     -0.006588964059568353,
+     0.42325563072623507
+    ],
+    "error_games": 0,
+    "timeout_games": 0,
+    "A_decisions": 754,
+    "A_fallback_timeouts": 0,
+    "A_federation_limit_hits": 0,
+    "A_unsearched_decisions": 236,
+    "A_unsearched_comparisons": 21130,
+    "B_decisions": 750,
+    "B_fallback_timeouts": 0,
+    "B_federation_limit_hits": 0,
+    "B_unsearched_decisions": 238,
+    "B_unsearched_comparisons": 21338
+   },
+   "HadschHallas": {
+    "pairs": 24,
+    "mean_B_minus_A": -0.875,
+    "ci95": [
+     -1.9769188652269645,
+     0.22691886522696447
+    ],
+    "error_games": 0,
+    "timeout_games": 0,
+    "A_decisions": 789,
+    "A_fallback_timeouts": 0,
+    "A_federation_limit_hits": 0,
+    "A_unsearched_decisions": 231,
+    "A_unsearched_comparisons": 25360,
+    "B_decisions": 780,
+    "B_fallback_timeouts": 0,
+    "B_federation_limit_hits": 0,
+    "B_unsearched_decisions": 230,
+    "B_unsearched_comparisons": 25146
+   },
+   "Terrans": {
+    "pairs": 24,
+    "mean_B_minus_A": 0.3333333333333333,
+    "ci95": [
+     -0.2046483139302065,
+     0.8713149805968732
+    ],
+    "error_games": 0,
+    "timeout_games": 0,
+    "A_decisions": 924,
+    "A_fallback_timeouts": 0,
+    "A_federation_limit_hits": 0,
+    "A_unsearched_decisions": 254,
+    "A_unsearched_comparisons": 32750,
+    "B_decisions": 925,
+    "B_fallback_timeouts": 0,
+    "B_federation_limit_hits": 0,
+    "B_unsearched_decisions": 255,
+    "B_unsearched_comparisons": 32863
+   },
+   "Xenos": {
+    "pairs": 24,
+    "mean_B_minus_A": 0.08333333333333333,
+    "ci95": [
+     -0.24414494417532523,
+     0.41081161084199186
+    ],
+    "error_games": 0,
+    "timeout_games": 0,
+    "A_decisions": 958,
+    "A_fallback_timeouts": 0,
+    "A_federation_limit_hits": 0,
+    "A_unsearched_decisions": 251,
+    "A_unsearched_comparisons": 36540,
+    "B_decisions": 962,
+    "B_fallback_timeouts": 0,
+    "B_federation_limit_hits": 0,
+    "B_unsearched_decisions": 252,
+    "B_unsearched_comparisons": 36620
+   },
+   "ALL": {
+    "pairs": 24,
+    "mean_B_minus_A": -0.0625,
+    "ci95": [
+     -0.24732199065199553,
+     0.12232199065199553
+    ],
+    "error_games": 0,
+    "timeout_games": 0,
+    "A_decisions": 3425,
+    "A_fallback_timeouts": 0,
+    "A_federation_limit_hits": 0,
+    "A_unsearched_decisions": 972,
+    "A_unsearched_comparisons": 115780,
+    "B_decisions": 3417,
+    "B_fallback_timeouts": 0,
+    "B_federation_limit_hits": 0,
+    "B_unsearched_decisions": 975,
+    "B_unsearched_comparisons": 115967
+   }
+  },
+  "failures": {},
+  "games_planned": 48,
+  "games_complete": 48,
+  "pairs_complete": 24,
+  "seeds_repeated": 0,
+  "single": false,
+  "pairs": [
+   [
+    {
+     "seat": 0,
+     "faction": "Ambas",
+     "A": 6,
+     "B": 7,
+     "B_minus_A": 1
+    },
+    {
+     "seat": 1,
+     "faction": "Terrans",
+     "A": 0,
+     "B": 6,
+     "B_minus_A": 6
+    },
+    {
+     "seat": 2,
+     "faction": "HadschHallas",
+     "A": 13,
+     "B": 10,
+     "B_minus_A": -3
+    },
+    {
+     "seat": 3,
+     "faction": "Xenos",
+     "A": 10,
+     "B": 8,
+     "B_minus_A": -2
+    }
+   ],
+   [
+    {
+     "seat": 0,
+     "faction": "HadschHallas",
+     "A": 5,
+     "B": 8,
+     "B_minus_A": 3
+    },
+    {
+     "seat": 1,
+     "faction": "Xenos",
+     "A": 11,
+     "B": 11,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 2,
+     "faction": "Terrans",
+     "A": 24,
+     "B": 24,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 3,
+     "faction": "Ambas",
+     "A": 10,
+     "B": 10,
+     "B_minus_A": 0
+    }
+   ],
+   [
+    {
+     "seat": 0,
+     "faction": "Terrans",
+     "A": 25,
+     "B": 25,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 1,
+     "faction": "Ambas",
+     "A": 5,
+     "B": 5,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 2,
+     "faction": "HadschHallas",
+     "A": 19,
+     "B": 19,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 3,
+     "faction": "Xenos",
+     "A": 3,
+     "B": 3,
+     "B_minus_A": 0
+    }
+   ],
+   [
+    {
+     "seat": 0,
+     "faction": "Ambas",
+     "A": 5,
+     "B": 5,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 1,
+     "faction": "HadschHallas",
+     "A": 6,
+     "B": 6,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 2,
+     "faction": "Xenos",
+     "A": 1,
+     "B": 1,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 3,
+     "faction": "Terrans",
+     "A": 14,
+     "B": 14,
+     "B_minus_A": 0
+    }
+   ],
+   [
+    {
+     "seat": 0,
+     "faction": "Terrans",
+     "A": 11,
+     "B": 11,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 1,
+     "faction": "Ambas",
+     "A": 14,
+     "B": 14,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 2,
+     "faction": "HadschHallas",
+     "A": 5,
+     "B": 5,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 3,
+     "faction": "Xenos",
+     "A": 14,
+     "B": 14,
+     "B_minus_A": 0
+    }
+   ],
+   [
+    {
+     "seat": 0,
+     "faction": "Ambas",
+     "A": 18,
+     "B": 18,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 1,
+     "faction": "Terrans",
+     "A": 0,
+     "B": 0,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 2,
+     "faction": "Xenos",
+     "A": 8,
+     "B": 8,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 3,
+     "faction": "HadschHallas",
+     "A": 9,
+     "B": 9,
+     "B_minus_A": 0
+    }
+   ],
+   [
+    {
+     "seat": 0,
+     "faction": "Xenos",
+     "A": 4,
+     "B": 4,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 1,
+     "faction": "Terrans",
+     "A": 19,
+     "B": 19,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 2,
+     "faction": "HadschHallas",
+     "A": 1,
+     "B": 1,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 3,
+     "faction": "Ambas",
+     "A": 10,
+     "B": 10,
+     "B_minus_A": 0
+    }
+   ],
+   [
+    {
+     "seat": 0,
+     "faction": "Ambas",
+     "A": 17,
+     "B": 19,
+     "B_minus_A": 2
+    },
+    {
+     "seat": 1,
+     "faction": "Terrans",
+     "A": 17,
+     "B": 17,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 2,
+     "faction": "HadschHallas",
+     "A": 12,
+     "B": 10,
+     "B_minus_A": -2
+    },
+    {
+     "seat": 3,
+     "faction": "Xenos",
+     "A": 7,
+     "B": 8,
+     "B_minus_A": 1
+    }
+   ],
+   [
+    {
+     "seat": 0,
+     "faction": "Terrans",
+     "A": 13,
+     "B": 15,
+     "B_minus_A": 2
+    },
+    {
+     "seat": 1,
+     "faction": "Xenos",
+     "A": 0,
+     "B": 3,
+     "B_minus_A": 3
+    },
+    {
+     "seat": 2,
+     "faction": "Ambas",
+     "A": 3,
+     "B": 4,
+     "B_minus_A": 1
+    },
+    {
+     "seat": 3,
+     "faction": "HadschHallas",
+     "A": 17,
+     "B": 6,
+     "B_minus_A": -11
+    }
+   ],
+   [
+    {
+     "seat": 0,
+     "faction": "Ambas",
+     "A": 9,
+     "B": 9,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 1,
+     "faction": "Terrans",
+     "A": 9,
+     "B": 9,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 2,
+     "faction": "HadschHallas",
+     "A": 0,
+     "B": 0,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 3,
+     "faction": "Xenos",
+     "A": 16,
+     "B": 16,
+     "B_minus_A": 0
+    }
+   ],
+   [
+    {
+     "seat": 0,
+     "faction": "Terrans",
+     "A": 0,
+     "B": 0,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 1,
+     "faction": "HadschHallas",
+     "A": 11,
+     "B": 11,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 2,
+     "faction": "Xenos",
+     "A": 5,
+     "B": 5,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 3,
+     "faction": "Ambas",
+     "A": 1,
+     "B": 1,
+     "B_minus_A": 0
+    }
+   ],
+   [
+    {
+     "seat": 0,
+     "faction": "Terrans",
+     "A": 1,
+     "B": 1,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 1,
+     "faction": "Xenos",
+     "A": 15,
+     "B": 15,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 2,
+     "faction": "Ambas",
+     "A": 12,
+     "B": 12,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 3,
+     "faction": "HadschHallas",
+     "A": 2,
+     "B": 2,
+     "B_minus_A": 0
+    }
+   ],
+   [
+    {
+     "seat": 0,
+     "faction": "HadschHallas",
+     "A": 20,
+     "B": 16,
+     "B_minus_A": -4
+    },
+    {
+     "seat": 1,
+     "faction": "Terrans",
+     "A": 15,
+     "B": 15,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 2,
+     "faction": "Xenos",
+     "A": 3,
+     "B": 3,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 3,
+     "faction": "Ambas",
+     "A": 0,
+     "B": 0,
+     "B_minus_A": 0
+    }
+   ],
+   [
+    {
+     "seat": 0,
+     "faction": "HadschHallas",
+     "A": 14,
+     "B": 14,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 1,
+     "faction": "Xenos",
+     "A": 10,
+     "B": 10,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 2,
+     "faction": "Ambas",
+     "A": 9,
+     "B": 9,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 3,
+     "faction": "Terrans",
+     "A": 24,
+     "B": 24,
+     "B_minus_A": 0
+    }
+   ],
+   [
+    {
+     "seat": 0,
+     "faction": "HadschHallas",
+     "A": 12,
+     "B": 12,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 1,
+     "faction": "Xenos",
+     "A": 3,
+     "B": 3,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 2,
+     "faction": "Terrans",
+     "A": 1,
+     "B": 1,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 3,
+     "faction": "Ambas",
+     "A": 15,
+     "B": 15,
+     "B_minus_A": 0
+    }
+   ],
+   [
+    {
+     "seat": 0,
+     "faction": "HadschHallas",
+     "A": 1,
+     "B": 1,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 1,
+     "faction": "Ambas",
+     "A": 5,
+     "B": 5,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 2,
+     "faction": "Terrans",
+     "A": 7,
+     "B": 7,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 3,
+     "faction": "Xenos",
+     "A": 1,
+     "B": 1,
+     "B_minus_A": 0
+    }
+   ],
+   [
+    {
+     "seat": 0,
+     "faction": "HadschHallas",
+     "A": 11,
+     "B": 11,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 1,
+     "faction": "Xenos",
+     "A": 0,
+     "B": 0,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 2,
+     "faction": "Terrans",
+     "A": 3,
+     "B": 3,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 3,
+     "faction": "Ambas",
+     "A": 16,
+     "B": 16,
+     "B_minus_A": 0
+    }
+   ],
+   [
+    {
+     "seat": 0,
+     "faction": "Ambas",
+     "A": 6,
+     "B": 6,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 1,
+     "faction": "Xenos",
+     "A": 4,
+     "B": 4,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 2,
+     "faction": "HadschHallas",
+     "A": 11,
+     "B": 7,
+     "B_minus_A": -4
+    },
+    {
+     "seat": 3,
+     "faction": "Terrans",
+     "A": 6,
+     "B": 6,
+     "B_minus_A": 0
+    }
+   ],
+   [
+    {
+     "seat": 0,
+     "faction": "Terrans",
+     "A": 18,
+     "B": 18,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 1,
+     "faction": "HadschHallas",
+     "A": 17,
+     "B": 17,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 2,
+     "faction": "Ambas",
+     "A": 9,
+     "B": 10,
+     "B_minus_A": 1
+    },
+    {
+     "seat": 3,
+     "faction": "Xenos",
+     "A": 0,
+     "B": 0,
+     "B_minus_A": 0
+    }
+   ],
+   [
+    {
+     "seat": 0,
+     "faction": "Terrans",
+     "A": 1,
+     "B": 1,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 1,
+     "faction": "Xenos",
+     "A": 8,
+     "B": 8,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 2,
+     "faction": "Ambas",
+     "A": 0,
+     "B": 0,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 3,
+     "faction": "HadschHallas",
+     "A": 0,
+     "B": 0,
+     "B_minus_A": 0
+    }
+   ],
+   [
+    {
+     "seat": 0,
+     "faction": "HadschHallas",
+     "A": 22,
+     "B": 22,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 1,
+     "faction": "Ambas",
+     "A": 5,
+     "B": 5,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 2,
+     "faction": "Terrans",
+     "A": 19,
+     "B": 19,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 3,
+     "faction": "Xenos",
+     "A": 3,
+     "B": 3,
+     "B_minus_A": 0
+    }
+   ],
+   [
+    {
+     "seat": 0,
+     "faction": "HadschHallas",
+     "A": 12,
+     "B": 12,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 1,
+     "faction": "Terrans",
+     "A": 5,
+     "B": 5,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 2,
+     "faction": "Xenos",
+     "A": 15,
+     "B": 15,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 3,
+     "faction": "Ambas",
+     "A": 9,
+     "B": 9,
+     "B_minus_A": 0
+    }
+   ],
+   [
+    {
+     "seat": 0,
+     "faction": "Terrans",
+     "A": 9,
+     "B": 9,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 1,
+     "faction": "Ambas",
+     "A": 5,
+     "B": 5,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 2,
+     "faction": "Xenos",
+     "A": 0,
+     "B": 0,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 3,
+     "faction": "HadschHallas",
+     "A": 3,
+     "B": 3,
+     "B_minus_A": 0
+    }
+   ],
+   [
+    {
+     "seat": 0,
+     "faction": "HadschHallas",
+     "A": 19,
+     "B": 19,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 1,
+     "faction": "Ambas",
+     "A": 18,
+     "B": 18,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 2,
+     "faction": "Terrans",
+     "A": 11,
+     "B": 11,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 3,
+     "faction": "Xenos",
+     "A": 0,
+     "B": 0,
+     "B_minus_A": 0
+    }
+   ]
+  ]
+ }
+}
