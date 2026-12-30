@@ -84,6 +84,23 @@ def main(argv):
         print(f'lab_env_run: GAIA_ENGINE_COPY={eng}', file=sys.stderr)
     for p in reversed(paths):
         sys.path.insert(0, str(p))
+    if eng is not None:
+        # Cache the copy's gaia_rl in sys.modules now: tools that later prepend
+        # python/ to sys.path then keep the run's engine.
+        import gaia_rl
+        gfile = Path(gaia_rl.__file__).resolve()
+        print(f'lab_env_run: gaia_rl={gfile}', file=sys.stderr)
+        build = getattr(gaia_rl, 'ENGINE_BUILD_ID', None)
+        if build is None:
+            for attr in dir(gaia_rl):
+                if 'BUILD' in attr:
+                    build = f'{attr}={getattr(gaia_rl, attr)}'
+                    break
+        if build is not None:
+            print(f'lab_env_run: ENGINE_BUILD_ID={build}', file=sys.stderr)
+        if eng != gfile and eng not in gfile.parents:
+            raise SystemExit(f'lab_env_run: gaia_rl imported from {gfile}, not from the '
+                             f'engine copy {eng}')
     sys.argv = [tool] + list(argv[2:])
     runpy.run_path(tool, run_name='__main__')
 

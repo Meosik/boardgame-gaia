@@ -53,6 +53,42 @@ class LabEnvRunTest(unittest.TestCase):
                 lab_env_run.main([str(run), str(tool), 'a', '--b'])
             self.assertEqual(out.read_text(), '7|a --b')
 
+    def test_engine_copy_gaia_rl_wins_over_tool_sys_path(self):
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            queue = tmp / 'queue'
+            queue.mkdir()
+            (queue / 'foo.json').write_text(json.dumps({'run': ['bash', '-c', 'true']}))
+            run = tmp / 'lab-foo'
+            run.mkdir()
+            pkg = tmp / 'lab-foo-engine' / 'gaia_rl'
+            pkg.mkdir(parents=True)
+            (pkg / '__init__.py').write_text("ENGINE_BUILD_ID='fake'\n")
+            other = tmp / 'other'
+            (other / 'gaia_rl').mkdir(parents=True)
+            (other / 'gaia_rl' / '__init__.py').write_text('ENGINE_BUILD_ID="other"\n')
+            out = tmp / 'out.txt'
+            tool = tmp / 'tool.py'
+            tool.write_text(
+                'import sys\n'
+                f'sys.path.insert(0, {str(other)!r})\n'
+                'import gaia_rl\n'
+                f'open({str(out)!r}, "w").write(gaia_rl.ENGINE_BUILD_ID)\n')
+            saved = sys.modules.pop('gaia_rl', None)
+            try:
+                with mock.patch.dict(os.environ, {}), \
+                        mock.patch.object(sys, 'path', list(sys.path)), \
+                        mock.patch.object(sys, 'argv', list(sys.argv)), \
+                        mock.patch.object(lab_env_run, 'QUEUE_DIR', queue), \
+                        mock.patch.object(lab_env_run, 'RESULTS_DIR', tmp / 'results'):
+                    os.environ.pop('GAIA_ENGINE_COPY', None)
+                    lab_env_run.main([str(run), str(tool)])
+            finally:
+                sys.modules.pop('gaia_rl', None)
+                if saved is not None:
+                    sys.modules['gaia_rl'] = saved
+            self.assertEqual(out.read_text(), 'fake')
+
 
 if __name__ == '__main__':
     unittest.main()
