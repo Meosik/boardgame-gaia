@@ -19,14 +19,16 @@ Xenos · Terrans · Ambas · HadschHallas, 24 new quartet-c seeds (94151–14657
 
 | Faction | B parts | A | B | B−A | 95% CI | Pairs B > A / B < A / same | Activated pairs |
 |---|---|---:|---:|---:|---|---:|---|
-| HadschHallas (decides) | fed_token_e871 fired 7× | 114.7 | 113.5 | **−1.2** | [−4.7, +2.2] | 2 / 5 / 17 | 000 +4.0 · 001 −1.4 · 007 +7.8 · 008 −16.8 · 012 −2.9 · 017 −2.2 · 018 −3.5 (mean −2.1) |
-| Ambas | not fired (cascade) | 128.3 | 126.1 | −2.3 | [−7.6, +3.0] | 3 / 2 / 19 | 008 −30.3 |
+| HadschHallas (decides) | fed_token_e871 fired 7× | 114.7 | 113.5 | **−1.2** | [−4.7, +2.2] | 2 / 5 / 17 | 000 +8.0 · 001 −2.8 · 007 +15.6 · 008 −33.6 · 012 −5.8 · 017 −4.4 · 018 −7.0 (sum −30.0, mean −4.3; −30.0 / 24 = −1.25) |
+| Ambas | not fired (cascade) | 128.3 | 126.1 | −2.3 | [−7.6, +3.0] | 3 / 2 / 19 | 008 −60.6 |
 | Terrans | not fired (cascade) | 138.6 | 139.7 | +1.0 | [−0.0, +2.1] | 5 / 0 / 19 | |
 | Xenos | not fired (cascade) | 155.6 | 155.7 | +0.1 | [−1.1, +1.3] | 4 / 1 / 19 | |
 | **All (seat mean)** | | | | −0.6 | [−2.9, +1.7] | | 24 pairs |
 
 Every non-zero difference sits in the 7 pairs where HadschHallas's choice changed (000 · 001 · 007 · 008 · 012 · 017 · 018); the other 17 pairs are
-identical in both arms for all four factions — so this run has no same-code drift at all and every difference is the switch or its cascade.
+identical in both arms for all four factions. That shows no drift where decisions match, but it does not rule out natural variation inside the 7 changed
+pairs (15 s cap timing after the first divergence); whether the first divergent decision is the token choice itself is checked in the pair-008 explain
+(Codex debate 1/1). Per-pair values: B−A per pair from charges.json seats (corrected in debate 1/1 — first version halved them).
 VP at the end of R3 (not the verdict): HadschHallas −0.9 [−2.0, +0.2], all −0.06.
 
 HadschHallas: −1.2 charges, 2/5 pairs, all far inside the readability line 25 → **unreadable** in size. Federations R1–3 A 17 · B 16
@@ -44,12 +46,13 @@ HadschHallas: −1.2 charges, 2/5 pairs, all far inside the readability line 25 
 
 ## Reading (HANDOFF 1 order)
 
-- ① noise: ruled out as a source of difference (17 unchanged pairs are identical), but the effect itself is ±2 charges per activation, too small to read.
+- ① noise: no drift in the 17 unchanged pairs, but variation inside the 7 changed pairs is not excluded; the effect is −4.3 charges per activation
+  (one pair −33.6), inside the readability line.
 - ② activation: fired as designed, 7 changes, all on the deciding faction, all to 8VP+1QIC (the E871 top value).
 - ④ interaction: pair-008 is the one large loss — in A the 6 credits taken in R2 were followed by a second (R3) federation for HadschHallas, and Ambas
   also formed one more in R3; in B (QIC in R2) neither happened. Whether the credits paid for the R3 federation is not measured (n=1).
 - ⑤ measurement window: 6/7 changes happen in R3, so the R1–3 count sees almost nothing of what QIC vs 6 credits buys later; the window only
-  reads the R2 case (pair-008, −16.8). Under the verdict rule (R1–3 charges only) this part cannot show a gain on these seeds.
+  reads the R2 case (pair-008, −33.6). Under the verdict rule (R1–3 charges only) this part cannot show a gain on these seeds.
 - ⑦ source: not touched — the E871 value is not refuted by a 3R count of mostly-R3 choices.
 - Health and timing clean, 37 min.
 
