@@ -60,6 +60,21 @@ No code or deployment change. Switch stays off (default A). Lab queue empty.
 
 Second-model review: the result page has no 검수 section.
 
+## pair-008 explain (E883, owner 「계속해」)
+
+`lab/scratch_205c_pair008.py <pair dir>` (decision logs of game-0-A03 and game-1-A12, compared move by move):
+- The two games are identical for 92 decisions. **The first divergent decision is the token choice itself**: step 92, R2, HadschHallas (seat 3),
+  same FormFederation hexes and satellite, token kind 5 (7VP+6cr, arm A) vs kind 2 (8VP+1QIC, arm B; `fed_token_e871 top 07f617ad`). So in this pair
+  the difference is the switch, not timing noise before it (answers debate 1/1 finding 2 for pair-008; the other six pairs not checked).
+- A (6 credits): step 95 `SpaceshipCreditTerraform -6,6` right away (R2), 97 explores Twilight, R3 106 `TwilightRangeBuild -6,2`, 111 academy -9,5,
+  125 trading station -6,2, **133 second federation [-9,5 · -8,6 · -6,2 · -6,6]** — both new buildings of that federation come from the credit
+  terraform and the Twilight build that followed.
+- B (1 QIC): step 95 explores Rebellion, passes at 97 (R2 ends two moves earlier), R3 power action 7, `RebellionCreditsAndQic`, academy -9,5,
+  `SpaceshipCreditTerraform -6,6` only at step 124, passes at 132 — no -6,2 build and no second federation by R3.
+- Ambas (seat 2) diverges later as a cascade of the different board (game-1 builds -5,0 and federates at 126; game-0 builds 1,0 · 5,-5, no federation).
+- Reading: here the 6 credits were spent at once on a credit terraform that became part of the next federation; the E871 value ranks QIC 15 over
+  6 credits 14.2 without counting that immediate use (cash that unlocks an action this round). One pair — a lead, not a measured effect.
+
 ## Proposal (user decision, nothing queued)
 
 - (ㄱ) Record fed_token_e871 as **not a pass candidate** (pre-registered (나) fails on both counts; size unreadable) and keep it off; move to the next
