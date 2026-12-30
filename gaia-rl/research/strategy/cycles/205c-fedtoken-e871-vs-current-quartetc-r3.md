@@ -51,8 +51,8 @@ HadschHallas: −1.2 charges, 2/5 pairs, all far inside the readability line 25 
 - ② activation: fired as designed, 7 changes, all on the deciding faction, all to 8VP+1QIC (the E871 top value).
 - ④ interaction: pair-008 is the one large loss — in A the 6 credits taken in R2 were followed by a second (R3) federation for HadschHallas, and Ambas
   also formed one more in R3; in B (QIC in R2) neither happened. Whether the credits paid for the R3 federation is not measured (n=1).
-- ⑤ measurement window: 6/7 changes happen in R3, so the R1–3 count sees almost nothing of what QIC vs 6 credits buys later; the window only
-  reads the R2 case (pair-008, −33.6). Under the verdict rule (R1–3 charges only) this part cannot show a gain on these seeds.
+- ⑤ measurement window: 6/7 changes happen in R3. The same-round cascade is visible (the six R3 pairs range −7.0 to +15.6, sum +3.6; the R2
+  pair-008 −33.6), but what the QIC or the 6 credits buy in R4 and later is not measured (Codex debate 2/2: limited to R4+).
 - ⑦ source: not touched — the E871 value is not refuted by a 3R count of mostly-R3 choices.
 - Health and timing clean, 37 min.
 
