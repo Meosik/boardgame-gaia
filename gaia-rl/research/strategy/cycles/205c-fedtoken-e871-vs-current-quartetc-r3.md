@@ -71,6 +71,10 @@ Second-model review: the result page has no 검수 section.
   terraform and the Twilight build that followed.
 - B (1 QIC): step 95 explores Rebellion, passes at 97 (R2 ends two moves earlier), R3 power action 7, `RebellionCreditsAndQic`, academy -9,5,
   `SpaceshipCreditTerraform -6,6` only at step 124, passes at 132 — no -6,2 build and no second federation by R3.
+- Funds check (Codex debate 1/1, `lab/scratch_205c_pair008_state.py` via `tools/lab_env_run.py`, replay to steps 92 · 95 · 97): HadschHallas has
+  credits 1 · ore 1 · QIC 0 at step 92 in both games. At step 95 A has **credits 7** and `SpaceshipCreditTerraform -6,6` is legal (taken; credits 7 → 2,
+  ore 1 → 0); B has **credits 1 · QIC 1** and no credit terraform is legal (it explores Rebellion, 12 candidates). So the move was closed to B by
+  money, not dropped by a plan change.
 - Ambas (seat 2) diverges later as a cascade of the different board (game-1 builds -5,0 and federates at 126; game-0 builds 1,0 · 5,-5, no federation).
 - Reading: here the 6 credits were spent at once on a credit terraform that became part of the next federation; the E871 value ranks QIC 15 over
   6 credits 14.2 without counting that immediate use (cash that unlocks an action this round). One pair — a lead, not a measured effect.
