@@ -30,6 +30,14 @@ TARGETS = {  # run -> {seat: ordinal}
     'lab-208-gate-quartet-c-one-game': {2: 2, 3: 2},
     'lab-210-gate-quartet-e-one-game': {0: 2},
 }
+REST = {  # E898 (ㅁ): the 10 seats not judged yet (9 short R6 #3 windows + Nevlas #2)
+    'lab-206-gate-quartet-a-one-game': {1: 3, 3: 3, 2: 2},
+    'lab-208-gate-quartet-c-one-game': {0: 3, 1: 3},
+    'lab-209-gate-quartet-d-one-game': {0: 3, 1: 3, 3: 3},
+    'lab-210-gate-quartet-e-one-game': {1: 3, 2: 3},
+}
+if '--rest' in sys.argv:
+    TARGETS = REST
 CAPS = ('GAIA_FEDERATION_SATELLITE_CAP', 'GAIA_FEDERATION_ONE_ROUTE')
 
 
