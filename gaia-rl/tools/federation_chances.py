@@ -55,6 +55,22 @@ def classify_ordinals(events, max_ordinal=3):
     return out
 
 
+def replay_mismatch(snapshot, row):
+    """None when the replayed snapshot matches the recorded decision row, else a message naming the
+    field that differs (decision_id is only a counter, so a changed candidate list could pass)."""
+    cands = snapshot['candidates']
+    if 'seat' in row and snapshot.get('player') != row['seat']:
+        return f"seat differs: replay {snapshot.get('player')!r} vs recorded {row['seat']!r}"
+    if 'candidates' in row and len(cands) != row['candidates']:
+        return f"candidate count differs: replay {len(cands)} vs recorded {row['candidates']}"
+    if 'chosen' in row:
+        if not 0 <= row['index'] < len(cands):
+            return f"index {row['index']} out of range for {len(cands)} replayed candidates"
+        if cands[row['index']] != row['chosen']:
+            return f"chosen differs: replay {cands[row['index']]!r} vs recorded {row['chosen']!r}"
+    return None
+
+
 def describe_ordinal(i, o):
     head = f'#{i+1} {o["status"]}'
     first = f'R{o["first_legal_round"]}' if o['first_legal_round'] is not None else '-'
@@ -115,6 +131,9 @@ def main():
         for step, row in enumerate(rows):
             snapshot = json.loads(env.snapshot_json())
             state = snapshot['state']
+            problem = replay_mismatch(snapshot, row)
+            if problem:
+                raise SystemExit(f'replay mismatch in {game_dir} step {step}: {problem}')
             if 'ActionPhase' in str(state['phase']) and snapshot.get('player') is not None:
                 seat = snapshot['player']
                 faction = label(seat)

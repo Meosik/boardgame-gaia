@@ -5,7 +5,7 @@ from pathlib import Path
 
 os.environ.setdefault('GAIA_ENGINE_FIXES_2', '1')
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from federation_chances import classify_ordinals
+from federation_chances import classify_ordinals, replay_mismatch
 
 
 def statuses(events):
@@ -47,3 +47,47 @@ def test_empty_events():
 def test_fourth_formation_ignored():
     events = [(1, True, True), (2, True, True), (3, True, True), (4, True, True)]
     assert statuses(events) == ['formed', 'formed', 'formed']
+
+
+def _snap():
+    return {"player": 1, "candidates": [{"action": {"type": "Pass"}}, {"action": {"type": "FormFederation"}}]}
+
+
+def _row():
+    return {"seat": 1, "candidates": 2, "index": 1, "chosen": {"action": {"type": "FormFederation"}}}
+
+
+def test_replay_match():
+    assert replay_mismatch(_snap(), _row()) is None
+
+
+def test_replay_seat_differs():
+    row = _row()
+    row["seat"] = 0
+    msg = replay_mismatch(_snap(), row)
+    assert msg and "seat" in msg and "1" in msg and "0" in msg
+
+
+def test_replay_candidate_count_differs():
+    row = _row()
+    row["candidates"] = 3
+    msg = replay_mismatch(_snap(), row)
+    assert msg and "candidate count" in msg and "2" in msg and "3" in msg
+
+
+def test_replay_chosen_differs():
+    row = _row()
+    row["chosen"] = {"action": {"type": "Pass"}}
+    msg = replay_mismatch(_snap(), row)
+    assert msg and "chosen" in msg
+
+
+def test_replay_index_out_of_range():
+    row = _row()
+    row["index"] = 5
+    msg = replay_mismatch(_snap(), row)
+    assert msg and "out of range" in msg
+
+
+def test_replay_row_without_keys():
+    assert replay_mismatch(_snap(), {"index": 7, "decision_id": 3}) is None
