@@ -71,6 +71,7 @@ def is_mine(action):
 
 tot = Counter()
 reasons_all, reasons_pass = Counter(), Counter()
+dec_reasons, dec_mine_count = Counter(), Counter()
 lines = []
 snapshot = json.loads(env.snapshot_json())
 for row in rows:
@@ -86,12 +87,30 @@ for row in rows:
             recorded = cands[row['index']]['action']
             mines = [i for i, c in enumerate(cands) if is_mine(c['action'])]
             blocked = {}
+            missing = []
+            tot['len_mismatch'] += len(scores) != len(cands)
             for i in mines:
                 if i < len(scores):
                     reason = str(scores[i][1]) if len(scores[i]) > 1 else ''
                     if reason.startswith(PREFIX) or (isinstance(scores[i][0], float) and math.isinf(scores[i][0])):
                         blocked[i] = reason[len(PREFIX):][:70] if reason.startswith(PREFIX) else reason[:70]
-            opened = [i for i in mines if i not in blocked]
+                else:
+                    missing.append(i)
+            missing_set = set(missing)
+            opened = [i for i in mines if i not in blocked and i not in missing_set]
+            tot['mine_missing'] += len(missing)
+            if not mines:
+                tot['dec_no_mine'] += 1
+            elif opened:
+                tot['dec_open'] += 1
+            elif missing:
+                tot['dec_missing_only'] += 1
+            else:
+                tot['dec_all_blocked'] += 1
+                for r in set(blocked.values()):
+                    dec_reasons[r] += 1
+                n_mines = len(mines)
+                dec_mine_count['1' if n_mines == 1 else '2-5' if n_mines <= 5 else '6+'] += 1
             tot['decisions'] += 1
             tot['agree'] += index == row['index']
             tot['mine_cands'] += len(mines)
@@ -107,7 +126,7 @@ for row in rows:
             if is_pass:
                 res = state['players'][seat]['resources']
                 lines.append(f"  pass R{state['round']} step {row['step']} ore {res.get('ore')} credits {res.get('credits')}: "
-                             f"mine cands {len(mines)} open {len(opened)} "
+                             f"mine cands {len(mines)} open {len(opened)} missing {len(missing)} "
                              f"blocked {dict(Counter(blocked.values()).most_common(4))}")
     before = snapshot
     env.step(row['decision_id'], row['index'])
@@ -118,4 +137,8 @@ print(f"{run_dir.name[4:7]} s{seat} {result['factions'][seat]} {dict(tot)}")
 print('  blocked mine reasons R1-R3 (all decisions):')
 for r, n in reasons_all.most_common(8):
     print(f'    {n:4d}  {r}')
+print('  all-blocked decisions by reason (each reason once per decision):')
+for r, n in dec_reasons.most_common(8):
+    print(f'    {n:4d}  {r}')
+print(f'  all-blocked decisions by mine-candidate count: {dict(dec_mine_count)}')
 print('\n'.join(lines))
