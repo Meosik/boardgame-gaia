@@ -112,6 +112,9 @@ else:
             if 'Upgrade' in a.get('type', '') and 'TradingStation' in json.dumps(a):
                 h = a.get('coord') or a.get('hex')
                 print(h, 'cheap' if any(d(h, o) <= 2 for o in opp) else 'six', json.dumps(a)[:100])
+        cheap = [s['hex'] for s in p['structures'] if kind(s) == 'Mine' and any(d(s['hex'], o) <= 2 for o in opp)]
+        print('every own mine with the 3-credit price now:', cheap,
+              '| ore', p['resources'].get('ore'), 'credits', p['resources'].get('credits'))
         print('opponent structure hexes', len(opp), 'sample row', next((r['structures'] for r in state['board']['hexes'].values() if r['structures']), None))
         sys.exit()
     if sys.argv[1] == 'dump':
