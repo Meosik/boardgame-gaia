@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "note": "사용자 12-31 「해」(E905 토론 1/1 · 2/2): 고친 lab/scratch_218_mine_blocks.py로 11좌석 R1–R3 재실행 — 적게 지은 8좌석(206 s2 네블라 · s3 란티다, 207 s2 아이타, 208 s1 제노스, 209 s0 팅커로이드 · s3 타클론, 210 s0 테란 · s1 다카니안) + 대조 3(208 s0 하드쉬 할라, 207 s0 매드 안드로이드, 210 s2 스페이스 자이언트). 읽을 것: 결정 분류 dec_no_mine · dec_all_blocked · dec_open · dec_missing_only(표에는 「열림 없음 · 누락 있음」), len_mismatch · mine_missing, 전부 막힌 결정의 사유별 결정 수와 광산 후보 수 구간, 재선택 일치(agree/decisions). 판정은 리뷰 턴에서. 새 판 없음, 좌석당 1–3분, 예상 ≈30분, 제한 1.5시간.",
+  "run": ["bash", "-c", "for a in 'lab-206-gate-quartet-a-one-game 2' 'lab-206-gate-quartet-a-one-game 3' 'lab-207-gate-quartet-b-one-game 2' 'lab-208-gate-quartet-c-one-game 1' 'lab-209-gate-quartet-d-one-game 0' 'lab-209-gate-quartet-d-one-game 3' 'lab-210-gate-quartet-e-one-game 0' 'lab-210-gate-quartet-e-one-game 1' 'lab-208-gate-quartet-c-one-game 0' 'lab-207-gate-quartet-b-one-game 0' 'lab-210-gate-quartet-e-one-game 2'; do echo \"== $a\"; \"$0\" lab/scratch_218_mine_blocks.py $a || echo \"failed $a\"; done", "{python}"],
+  "timeout_hours": 1.5
+}
