@@ -144,6 +144,11 @@ def main():
                 diag_s = json.dumps(diag)[:120] if diag and 'Limit' in json.dumps(diag) else ''
                 if cls != 'power<min' or diag_s:
                     fewest = min((len(a.get('satellite_hexes', [])) for a in feds), default='-')
+                    # debate 1/1: owner_bans FED_BUILDINGS_MAX 5 (E773) still applies when the cap is lifted
+                    b5 = [a for a in feds if len(a.get('hexes') or []) <= 5]
+                    fewest5 = min((len(a.get('satellite_hexes', [])) for a in b5), default='-')
+                    sat7 = sum(len(a.get('satellite_hexes', [])) <= (6 if seats[seat] == 1 else 7) for a in b5)
+                    fewest = f"{fewest} | bld<=5 {len(b5)} fewest {fewest5} within 6/7 {sat7}"
                     print(f"{tag} step {step} R{state['round']} uncapped {len(feds)} fewest_sat {fewest} "
                           f"{cls} free_power {pw}/{minimum_p} tokens {tokens} free_bld {len(free)} supply {len(supply)} {diag_s}")
             if chosen.get('type') == 'FormFederation' and seat is not None:
