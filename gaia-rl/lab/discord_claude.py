@@ -382,10 +382,18 @@ def memo_only(text):
     """True when Codex's findings hold at least one `[메모]` item and no `[막음]` item (owner 2026-12-31 「추천대로
     진행해」: scope notes do not stop the ⏩ chain). Untagged findings count as blocking."""
     text = text or ''
-    if BLOCK_TAG in text or MEMO_TAG not in text:
+    if BLOCK_TAG in text:
         return False
-    items = [line for line in text.split('\n') if re.match(r'\s*\d+[.)]', line)]
-    return all(MEMO_TAG in line for line in items)   # a numbered item without the tag blocks
+    lines = [line for line in text.split('\n') if line.strip()]
+    if not lines or not re.match(r'\d+[.)]', lines[0].strip()):
+        return False   # findings must open with a numbered item
+    for line in lines:
+        if re.match(r'\s*\d+[.)]', line):
+            if not re.match(r'\s*\d+[.)]\s*(\*\*)?\[메모\]', line):
+                return False   # the tag must open the item (debate 1/1: `[메모]` elsewhere in the line does not count)
+        elif not line[0].isspace():
+            return False   # an unindented line outside an item (`- 수치가 틀림`) is an untagged finding: block
+    return True
 
 
 def codex_memos(rows):

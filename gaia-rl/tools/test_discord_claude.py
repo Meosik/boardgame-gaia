@@ -57,6 +57,11 @@ class DiscordClaudeTests(unittest.TestCase):
         self.assertFalse(bot.memo_only('1. [메모] 범위\n2. 태그 없는 지적'))
         self.assertFalse(bot.memo_only(''))
         self.assertFalse(bot.memo_only(None))
+        # debate 1/1: the tag must open the item, unindented lines outside an item block
+        self.assertFalse(bot.memo_only('1. [메모] 범위 확인\n- 수치가 틀림'))
+        self.assertFalse(bot.memo_only('1. 범위 확인 [메모]'))
+        self.assertFalse(bot.memo_only('수치가 틀림\n1. [메모] 범위'))
+        self.assertTrue(bot.memo_only('1. **[메모]** 범위 확인\n   근거 `a.py:3`\n\n2. [메모] 표현'))
 
     def test_memo_messages_are_not_objections_and_reach_the_proceed_prompt(self):
         rows = [(False, True, '🔍 코덱스(m): 이상 없음', 3), (False, True, '📝 코덱스(m) 메모 — 진행은 막지 않음\n1. [메모] 시드 확인', 2),
