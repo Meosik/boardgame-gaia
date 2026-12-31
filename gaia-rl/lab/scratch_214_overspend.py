@@ -59,6 +59,8 @@ def main():
         result = json.loads((game/'result.json').read_text())
         env = Environment(result['seed'], 2000)
         forms = defaultdict(list)
+        coords = defaultdict(set)  # debate 1/1: building coords absorbed at formation
+        at_form = defaultdict(dict)  # coord -> power when its federation formed
         with gzip.open(game/'decisions.jsonl.gz', 'rt') as f:
             rows = [json.loads(line) for line in f]
         for step, row in enumerate(rows):
@@ -72,6 +74,8 @@ def main():
                         if c['action'].get('type') == 'FormFederation']
                 forms[seat].append((step, state['round'], fed_power(chosen, bp), min(alts), len(alts), need,
                                     len(chosen.get('satellite_hexes', []))))
+                coords[seat] |= {key(h) for h in chosen.get('hexes') or [] if key(h) in bp}
+                at_form[seat].update({key(h): bp[key(h)] for h in chosen.get('hexes') or [] if key(h) in bp})
             env.step(row['decision_id'], row['index'])
         state = json.loads(env.snapshot_json())['state']
         for seat in seats:
@@ -86,6 +90,16 @@ def main():
             nearp = sum(v for k, v in bp.items() if k not in fed and k in near)
             absorbed = sum(f[2] for f in forms[seat])
             over = sum(f[2] - f[3] for f in forms[seat])
+            # debate 1/1: split later-added coords from upgrades/bonuses on formation coords
+            joined = sum(v for k, v in bp.items() if k in fed and k not in coords[seat])
+            grown = sum(v for k, v in bp.items() if k in coords[seat]) - absorbed
+            print(f"    split: joined_after {joined} (coords {sorted(k for k in bp if k in fed and k not in coords[seat])}) "
+                  f"growth_on_formation_coords {grown}")
+            hexes = state['board']['hexes']
+            for k, v in at_form[seat].items():
+                if bp.get(k, 0) != v:
+                    st = hexes.get(f'{k[0]},{k[1]}', {}).get('structures')
+                    print(f"      grew {k}: {v} -> {bp.get(k)} now {str(st)[:90]}")
             print(f"{run[4:7]} s{seat} {result['factions'][seat]}: total {sum(bp.values())} fed {fedp} "
                   f"(absorbed {absorbed}, later {fedp - absorbed}) free {freep} near_unfed {nearp} need {need} "
                   f"overspend_sum {over} free+over {freep + over}")
