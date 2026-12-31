@@ -153,6 +153,13 @@ class WatchTests(unittest.TestCase):
             os.environ.pop('CODEX_WATCH')
             os.environ.pop('CODEX_WATCH_DELAY')
 
+    def test_memo_messages_carry_the_header_and_the_prompts_ask_for_tags(self):
+        parts = bot.memo_messages('1. [메모] 범위', 'm')
+        self.assertEqual(parts, ['📝 코덱스(m) 메모 — 진행은 막지 않음\n1. [메모] 범위'])
+        self.assertTrue(all(p.startswith('📝 코덱스(m) 메모 — 진행은 막지 않음') for p in bot.memo_messages('x\n' * 2000, 'm')))
+        self.assertIn('[막음]', bot.WATCH_NOTE)
+        self.assertIn('[메모]', bot.DEBATE_NOTE.format(round=1, rounds=1))
+
     def test_dm_switch_defaults_on_and_zero_turns_it_off(self):
         os.environ.pop('DISCORD_ALLOW_DM', None)
         self.assertTrue(bot.dm_allowed())

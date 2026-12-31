@@ -22,6 +22,10 @@ In the Claude bot's channels (DISCORD_CHANNEL_IDS) and the owner's DMs:
     DEBATE_ROUNDS=0 makes `!debate` an ordinary message. `!solo <text>` (any other `!` message) keeps Codex out; the
     Claude bot's `!q` answers (`일회성 답`) and its answers to `!`-commands are never reviewed.
 
+  - tags (owner 2026-12-31 「추천대로 진행해」): findings are `[막음]` (wrong fact/number/code/verdict, or the ⏩ would be wrong
+    to carry out) or `[메모]` (scope/check for the next step); a round with only `[메모]` items counts as clean: the
+    `📝 … 메모` messages come first, then the `이상 없음` line, and the proceed turn folds the memos in. Untagged = blocking.
+
 Icons and commands follow the table in lab/README.md ("두 봇의 명령·아이콘"): 👀 received, ⏳ queued behind a
 running task, `🧠 <model> · <note>` as the last line of every model answer, ⚠️ a failure, 🔍 a review.
 
@@ -59,12 +63,15 @@ QUESTION_NOTE = ('(디스코드에서 사용자가 Codex에게 직접 한 질문
 # User 2026-10-22 "내가 말한건 이런 대화 중간중간에 codex가 개입하는거였는데, 오히려 실험은 냅두고": the second model watches
 # the conversation itself, not only lab's commits and verdicts. Objections are posted verbatim and given to Claude at the
 # start of the owner's next message, so the owner sees both sides before deciding.
+TAG_NOTE = ('번호 붙인 항목은 모두 태그로 시작한다: `[막음]` = Claude의 답에서 사실·수치·코드 변경·판정이 틀렸거나, `⏩` 추천을 '
+            '적힌 그대로 실행하면 틀리거나 안전하지 않을 때; `[메모]` = 추천을 틀리게 하지는 않고 다음 단계에서 확인할 것·범위·표현을 '
+            '보충할 때. 전부 `[메모]`면 봇이 깨끗한 라운드로 쳐서 메모를 반영해 추천대로 진행한다. ')
 WATCH_NOTE = ('(대화 검수. 아래는 사용자의 질문, Claude의 답, 이 턴에 Claude가 만든 커밋 범위다. 저장소는 읽기 전용이다: '
               '파일을 고치지 말고 실험을 돌리지 마라. 너는 두 번째 의견이다: 답의 사실 주장·추론·결정(코드 변경, 실험 설계, '
               '판정, 반박)에 반박할 것이 있거나, 사용자의 질문에 더 나은 다른 제안이 있으면 번호를 붙여 짧게 말하고 근거'
               '(파일:줄, 숫자, 명령)를 적는다. 동의하는 부분은 반복하지 않고, 문체·형식·사소한 표현은 보지 않는다. 커밋이 있으면 '
-              '`git diff <범위>`로 변경을 읽는다. 맥락이 필요하면 gaia-rl/lab/HANDOFF.md 5장·6장만 읽는다. 반박도 다른 제안도 '
-              f'없으면 정확히 "{shared.CLEAN}" 한 줄만 쓴다. 한국어, 휴대폰에서 읽을 길이.)\n\n')
+              '`git diff <범위>`로 변경을 읽는다. 맥락이 필요하면 gaia-rl/lab/HANDOFF.md 5장·6장만 읽는다. '
+              + TAG_NOTE + f'반박도 다른 제안도 없으면 정확히 "{shared.CLEAN}" 한 줄만 쓴다. 한국어, 휴대폰에서 읽을 길이.)\n\n')
 
 # User 2026-10-22 "둘이 따로 생각하고, 나온 의견을 가지고 토론하는 모습": the independent answer and the debate rounds.
 OWN_NOTE = ('(사용자가 채널에 올린 메시지다. Claude 봇도 같은 메시지에 지금 따로 답하고 있다 — 너는 Claude의 답을 보지 않고 '
@@ -76,7 +83,7 @@ DEBATE_NOTE = ('(토론 {round}/{rounds}. 아래는 사용자의 메시지, 같�
                '주장·추론·결정(코드 변경, 실험 설계, 판정, 반박)에 반박할 것이 있거나 더 나은 다른 제안이 있으면 번호를 붙여 짧게 '
                '말하고 근거(파일:줄, 숫자, 명령)를 적는다; Claude가 네 앞 지적을 반박했으면 수긍하거나 근거를 들어 재반박한다. '
                '동의하는 부분은 반복하지 않고, 문체·형식·사소한 표현은 보지 않는다. 커밋이 있으면 `git diff <범위>`로 변경을 읽는다. '
-               f'반박도 다른 제안도 없으면 정확히 "{shared.CLEAN}" 한 줄만 쓴다. 한국어, 휴대폰에서 읽을 길이.)\n\n')
+               + TAG_NOTE + f'반박도 다른 제안도 없으면 정확히 "{shared.CLEAN}" 한 줄만 쓴다. 한국어, 휴대폰에서 읽을 길이.)\n\n')
 
 
 def codex_model():
@@ -164,6 +171,15 @@ def debate_messages(findings, model, round_no, rounds):
     parts = shared.chunks(findings.strip(), size=1800)
     return [(f'{HEADER}({model}) 토론 {round_no}/{rounds} — Claude가 바로 답한다\n' if i == 0 else f'{CONTINUED}\n') + part
             for i, part in enumerate(parts)]
+
+
+MEMO_HEADER = shared.MEMO_HEADER
+
+
+def memo_messages(findings, model):
+    """A memo-only round's findings as channel messages, each part under the `📝` header (not objections)."""
+    return [f'{MEMO_HEADER} 코덱스({model}) 메모 — 진행은 막지 않음\n{part}'
+            for part in shared.chunks(findings.strip(), size=1800)]
 
 
 def own_message(text, model):
@@ -467,7 +483,11 @@ def main():
             turns.pop(key, None)
             return
         findings = watch_findings(text)
-        if not findings:
+        memos = shared.memo_only(findings)
+        if not findings or memos:
+            if memos:   # notes first, the clean line last: that line opens the Claude bot's proceed turn
+                for part in memo_messages(findings, codex_model_label()):
+                    await channel.send(part)
             await channel.send(f'{HEADER}({codex_model_label()}){" " + label if rounds else ""}: 이상 없음')
             turns.pop(key, None)
             return

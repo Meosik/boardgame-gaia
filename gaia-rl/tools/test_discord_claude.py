@@ -48,7 +48,28 @@ class DiscordClaudeTests(unittest.TestCase):
         self.assertIsNone(bot.finished_experiment('✅ # rm -rf ~ — 완료'))
         prompt = bot.review_prompt('029-search4-h2-cap20')
         self.assertIn('lab/results/029-search4-h2-cap20.md', prompt)
-        self.assertIn('큐에 넣지 말고', prompt)
+        self.assertIn('큐에 넣지 않는다', prompt)   # wording since af5caa65 (2026-11-13)
+
+    def test_memo_only_needs_a_memo_tag_and_no_blocking_item(self):
+        self.assertTrue(bot.memo_only('1. [메모] 범위 확인\n2. [메모] 표현'))
+        self.assertFalse(bot.memo_only('1. [메모] 범위\n2. [막음] 수치 틀림'))
+        self.assertFalse(bot.memo_only('1. 수치가 틀렸다'))                      # untagged = blocking
+        self.assertFalse(bot.memo_only('1. [메모] 범위\n2. 태그 없는 지적'))
+        self.assertFalse(bot.memo_only(''))
+        self.assertFalse(bot.memo_only(None))
+
+    def test_memo_messages_are_not_objections_and_reach_the_proceed_prompt(self):
+        rows = [(False, True, '🔍 코덱스(m): 이상 없음', 3), (False, True, '📝 코덱스(m) 메모 — 진행은 막지 않음\n1. [메모] 시드 확인', 2),
+                (True, False, '답\n⏩ 진행: X', 1)]
+        self.assertEqual(bot.objections_from(rows), '')
+        rows5 = [(a, b, c, d, False) for a, b, c, d in rows]
+        self.assertEqual(bot.codex_memos(rows5), '1. [메모] 시드 확인')
+        self.assertEqual(bot.codex_memos([(True, False, 'x', 9, False), *rows5]), '')   # after this bot's newer reply: none
+        self.assertEqual(bot.proceed_prompt('⏩ 진행: X'), bot.proceed_prompt('⏩ 진행: X', ''))
+        self.assertNotIn('코덱스 메모', bot.proceed_prompt('⏩ 진행: X'))
+        with_memo = bot.proceed_prompt('⏩ 진행: X', '1. [메모] 시드 확인')
+        self.assertIn('코덱스 메모(진행은 막지 않음', with_memo)
+        self.assertTrue(with_memo.endswith('1. [메모] 시드 확인\n'))
 
 
 if __name__ == '__main__':

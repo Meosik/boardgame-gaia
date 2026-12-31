@@ -374,14 +374,49 @@ def codex_answer_prompt(question, answer):
 
 
 # Owner 2026-12-30 「매번 한도 떨어지기 전까지 자동화해」 + E877: the bot sets numbers itself and keeps the ⏩ chain going.
-def proceed_prompt(line):
-    """What Claude gets in the turn a clean Codex round opens: carry out the `⏩` recommendation of its last reply."""
+MEMO_HEADER = '📝'   # the Codex bot's memo-only round (lab/discord_codex.MEMO_HEADER): not an objection
+BLOCK_TAG, MEMO_TAG = '[막음]', '[메모]'
+
+
+def memo_only(text):
+    """True when Codex's findings hold at least one `[메모]` item and no `[막음]` item (owner 2026-12-31 「추천대로
+    진행해」: scope notes do not stop the ⏩ chain). Untagged findings count as blocking."""
+    text = text or ''
+    if BLOCK_TAG in text or MEMO_TAG not in text:
+        return False
+    items = [line for line in text.split('\n') if re.match(r'\s*\d+[.)]', line)]
+    return all(MEMO_TAG in line for line in items)   # a numbered item without the tag blocks
+
+
+def codex_memos(rows):
+    """Text of the Codex bot's `📝` memo messages posted after this bot's last reply (header lines dropped), or ''.
+
+    rows: (is_self, is_codex, content, message_id, is_owner) newest first; the walk stops at this bot's own message
+    or the owner's."""
+    found = []
+    for is_self, is_other, content, _, is_owner in rows:
+        if is_self or is_owner:
+            break
+        content = (content or '').strip()
+        if is_other and content.startswith(MEMO_HEADER):
+            body = content.split('\n', 1)[1] if '\n' in content else ''
+            if body.strip():
+                found.append(body.strip())
+    return '\n'.join(reversed(found))
+
+
+def proceed_prompt(line, memos=''):
+    """What Claude gets in the turn a clean Codex round opens: carry out the `⏩` recommendation of its last reply.
+
+    memos: the Codex `📝` memos of that round, folded into the execution."""
+    memo_part = (f'\n코덱스 메모(진행은 막지 않음 — 실행에 반영하고, 반영 못 한 것은 답에 한 줄로 밝혀라):\n{memos.strip()}\n'
+                 if memos and memos.strip() else '')
     return ('(코덱스 검수: 이상 없음. 네 직전 답의 아래 추천을 그대로 진행한다 — 사용자 2026-11-13 "앞으로 codex 이상 없으면 '
             '추천대로 진행해. 내가 수치 조절할게 있을 때만." 큐 파일은 lab-queue 스킬대로(사전 등록 note, 커밋, 푸시), HANDOFF '
             '5장·5a에 기록. 배포·설정 변경·사용자 명령·사용자가 대기시킨 항목은 진행하지 않고 제안으로 남긴다. '
             '수치(기준값·가중치·예산·시드 수)는 근거를 적고 스스로 정한다(사용자 2026-12-30 E877). 진행 뒤 이어서 할 다음 단계가 '
             '있으면 마지막 줄에 ⏩ 줄을 다시 쓴다(사용자 2026-12-30 「매번 한도 떨어지기 전까지 자동화해」). 짧게.)\n'
-            f'{line}\n')
+            f'{line}\n{memo_part}')
 
 
 def debate_reply_prompt(findings, round_no, rounds, own=''):
@@ -882,7 +917,7 @@ def main():
         mark_handled(key, [message_id])
         # The 🤖 notice makes the Codex bot review the turn that follows as an automatic turn (one round).
         await channel.send('🤖 코덱스 이상 없음 → 추천대로 진행 시작')
-        await run_turn(channel, key, proceed_prompt(line))
+        await run_turn(channel, key, proceed_prompt(line, codex_memos(rows)))
 
     async def codex_answer_turn(channel, key, message_id):
         """The owner asked the Codex bot directly: after CODEX_ANSWER_DELAY, one resumed turn on its answer."""
@@ -914,6 +949,8 @@ def main():
             if os.environ.get('CODEX_ANSWER_TURNS', '1') != '0':
                 asyncio.create_task(codex_answer_turn(message.channel, key, message.id))
             return
+        if (message.content or '').strip().startswith(MEMO_HEADER):
+            return   # a memo-only round's notes: no objection, no debate turn (the clean line after them opens the proceed turn)
         pending = debates.get(key)   # (task, (round, rounds)) while the rest of a round is awaited
         round_of = debate_round_of(message.content)
         if round_of is None:
