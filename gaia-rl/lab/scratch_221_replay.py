@@ -5,7 +5,8 @@ mine. Also the QIC each seat spent in R1-R3 (net QIC drop over the seat's own mo
 Same replay as scratch_220_block_trace.py (seat teacher rebuilt from the manifest, choose at each own decision, observe after
 every move, 211's engine build).
 
-  usage: scratch_221_replay.py RUN_DIR GAME_SUBDIR SEAT      e.g. lab-221-rs-queue-free-activation-r3 pair-000/game-0-A02 1
+  usage: scratch_221_replay.py RUN_DIR GAME_SUBDIR SEAT [prefix DUMP_DIR]      e.g. lab-221-rs-queue-free-activation-r3 pair-000/game-0-A02 1
+  prefix: emulate the code before 08edbc0 (the opening budget ignores the BalTaks gaiaformer QIC) and dump a failing rollout to DUMP_DIR (GAIA_ROLLOUT_DUMP_DIR).
 """
 import gzip
 import json
@@ -22,6 +23,9 @@ ENGINE = Path.home()/'projects/gaia-lab/gaia-rl/runs/lab-211-gate-ordinal-chance
 os.environ['GAIA_ENGINE_COPY'] = str(ENGINE)
 sys.path[:0] = [str(ENGINE), str(ROOT/'python'), str(ROOT/'tools')]
 run_dir, game_sub, seat = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3])
+prefix = len(sys.argv) > 4 and sys.argv[4] == 'prefix'
+if prefix:
+    os.environ['GAIA_ROLLOUT_DUMP_DIR'] = str(Path(sys.argv[5]).resolve())
 if not run_dir.is_absolute():
     run_dir = Path.home()/'projects/gaia-lab/gaia-rl/runs'/run_dir
 manifest = json.loads((run_dir/'manifest.json').read_text())
@@ -30,6 +34,14 @@ result = json.loads((game/'result.json').read_text())
 arm = 'A' if seat in result['a_seats'] else 'B'
 spec = manifest['teachers'][arm]
 sys.path.insert(0, spec['source'])
+if prefix:      # before the teacher is built: search workers fork at that point
+    import teacher_patches as _tp
+    _orig_budget_pays = _tp._budget_pays
+
+    def _prefix_budget_pays(resources, owed_ore, owed_credits, extra_qic=0):
+        return _orig_budget_pays(resources, owed_ore, owed_credits)   # pre-08edbc0: no gaiaformer QIC
+    _tp._budget_pays = _prefix_budget_pays
+    print('prefix mode: _budget_pays ignores extra_qic; dumps to', os.environ['GAIA_ROLLOUT_DUMP_DIR'])
 clock_spec = dict(manifest['clock'])
 if clock_spec.pop('fast_copy', False):
     import fast_teacher
@@ -132,7 +144,7 @@ for row in rows:
 
 fac = result['factions']
 arms = {s: ('A' if s in result['a_seats'] else 'B') for s in range(len(fac))}
-out = [f"221 {game_sub} s{seat} {fac[seat]} arm {arm} {dict(tot)}", *lines,
+out = [f"221 {game_sub} s{seat} {fac[seat]} arm {arm}{' prefix' if prefix else ''} {dict(tot)}", *lines,
        '  qic spent R1-R3: ' + ' · '.join(f"{fac[s]}({arms[s]}) {qic_spent[s]}" for s in range(len(fac)))]
 print('\n'.join(out))
 # the lab result page keeps only the output's tail: the full lines also go to a file beside this script
