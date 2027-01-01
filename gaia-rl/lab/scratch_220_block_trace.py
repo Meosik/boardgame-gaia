@@ -135,7 +135,14 @@ def making_info(audit, before, index):
             if best_mine is None or p['value'] > best_mine:
                 best_mine = p['value']
     todo = round_queue.moves(plan, rnd) if plan else []
+    from four_factions.value import navigation
+    mine_idx = [i for i, c in enumerate(cands) if is_mine(c['action'])]
+    mine_reasons = Counter(reason_of(scores[i]).split(':')[0] for i in mine_idx
+                           if i < len(scores) and reason_of(scores[i]) is not None)
+    player = before['state']['players'][seat]
+    res = {k: player['resources'].get(k) for k in ('ore', 'credits', 'knowledge', 'qic')}
     return {'step': before.get('step'), 'live_mines': live_mines, 'plans': n_plans,
+            'mine_cands': len(mine_idx), 'mine_reasons': dict(mine_reasons), 'res': res, 'nav': navigation(player),
             'chosen': round(plan['value'], 1) if plan else None,
             'best_mine': round(best_mine, 1) if best_mine is not None else None,
             'todo': [a['type'] for a in todo]}
@@ -182,12 +189,17 @@ for row in rows:
                         kind = 'mines live, no compared plan had a mine'
                     rq_kind[kind] += 1
                     left = [a['type'] for a in (saved or {}).get('todo') or ()]
-                    desc += f" | queue left {left} made step {made and made['step']} ({seat_dec-made['dec']} dec ago) " \
-                            f"{'fresh' if made and made['fresh'] else 'carried'}; at making live mines {made and made['live_mines']}, " \
+                    desc += f" | queue left {left} made step {made and made['step']} ({seat_dec-made['dec']} dec ago); " \
+                            f"at making live mines {made and made['live_mines']} of {made and made['mine_cands']} {made and made['mine_reasons']}, " \
+                            f"res {made and made['res']} nav {made and made['nav']}, " \
                             f"plans {made and made['plans']}, chosen {made and made['chosen']}, best mine plan {made and made['best_mine']}" \
                             if made else ' | no making recorded'
                 if codes:
                     desc += f" | prune {dict(codes)}"
+                from four_factions.value import navigation
+                now_res = {k: player['resources'].get(k) for k in ('ore', 'credits', 'knowledge', 'qic')}
+                coords = sorted(str(cands[i]['action'].get('coord')) for i in mines)
+                desc += f" | now res {now_res} nav {navigation(player)} mines at {coords}"
                 lines.append(desc)
     before = snapshot
     env.step(row['decision_id'], row['index'])
@@ -199,7 +211,7 @@ for row in rows:
             made = None
         elif audit.get('decision_id') == before['decision_id'] and any(p.get('complete') for p in audit.get('plans') or ()):
             # round_queue.after_move: a decision with a completed comparison makes the queue anew (even when it equals the old rest)
-            made = {**making_info(audit, before, row['index']), 'step': row['step'], 'dec': seat_dec, 'fresh': True}
+            made = {**making_info(audit, before, row['index']), 'step': row['step'], 'dec': seat_dec}
             tot['queues_made'] += 1
 
 # Three lines per seat by default: the lab result page keeps only the output's tail (219 lost 9 of 11 seats).
@@ -207,5 +219,5 @@ for row in rows:
 print(f"{run_dir.name[4:7]} s{seat} {result['factions'][seat]} {dict(tot)}")
 print(f"  rq by making: {dict(rq_kind.most_common())}")
 print(f"  prune entries (mine x decision): {dict(prune_codes.most_common())}")
-if os.environ.get('TRACE_LINES'):
+if os.environ.get('TRACE_LINES') or (len(sys.argv) > 3 and sys.argv[3] == 'lines'):
     print('\n'.join(lines))
