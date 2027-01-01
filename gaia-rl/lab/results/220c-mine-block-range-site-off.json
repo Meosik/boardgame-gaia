@@ -1,0 +1,17 @@
+{
+ "name": "220c-mine-block-range-site-off",
+ "kind": "command",
+ "status": "done",
+ "note": "E908 (ㄱ), 220b 토론 1/1 뒤 코덱스 이상 없음 → 진행. 5b23647의 lab/scratch_220_block_trace.py로 220b와 같은 8좌석 R1–R3 재생. 220의 33결정(큐 만든 때 필터 통과 광산 0 · 비교 계획에도 없음)마다 range_site(사용자 12-21 E858)를 끄고 두 번 더 재선택: ⓐ keep = 큐 유지(완화 A/B와 같은 조건) ⓑ clear = 큐 지움. 읽을 것: 좌석 마지막 줄 'range_site off (33 class)' — keep/clear 각 decisions · open · chose mine · rs_left(반드시 0) · next <사유>(안 열린 결정의 다음 사유); 상세 줄 lab/scratch_220c_out/<run>-s<seat>.txt(열린 좌표별 필요 QIC, QIC 1개당 사거리 +2). 검증: 좌석마다 앞 네 줄이 220b와 같음(agree = decisions, stale check 같음). 사전 판정: range_site가 유일 기록 사유였던 29결정 기준, keep에서 15결정 이상 광산이 열리고 교사가 광산을 고르면 → range_site 완화 A/B 후보(스위치 「연방 계획 자리 광산이 하나도 안 열릴 때만 QIC 점프 허용」, R1–R3, 8좌석 시드). 15는 29의 절반: 절반 미만이면 완화가 바꾸는 결정이 적어 A/B로 읽기 어려움(읽기 선 25충전, 088). 미달은 완화 A/B 후보 탈락일 뿐 range_site가 원인이 아니라는 증거가 아님; clear에서 열리는데 keep에서 안 열리면 큐와 range_site가 함께 막는 것으로 읽음. 광석 비용은 ore_terraform 사유(next)로 드러남. 새 판 없음, 220b 8분 + 재선택 2회(33결정뿐) → 예상 ≈12분, 제한 1시간.",
+ "host": "agentmaco",
+ "commit": "a07f20e8",
+ "started_at": "2027-01-01T14:43:45+09:00",
+ "finished_at": "2027-01-01T14:53:27+09:00",
+ "command": [
+  "bash",
+  "-c",
+  "for a in 'lab-206-gate-quartet-a-one-game 2' 'lab-206-gate-quartet-a-one-game 3' 'lab-207-gate-quartet-b-one-game 2' 'lab-208-gate-quartet-c-one-game 1' 'lab-209-gate-quartet-d-one-game 0' 'lab-209-gate-quartet-d-one-game 3' 'lab-210-gate-quartet-e-one-game 0' 'lab-210-gate-quartet-e-one-game 1'; do echo \"== $a\"; \"$0\" lab/scratch_220_block_trace.py $a lines || { echo \"failed $a\"; fail=1; }; done; exit ${fail:-0}",
+  "/home/sohegi/projects/gaia-lab/gaia-rl/.venv/bin/python"
+ ],
+ "exit_code": 0
+}
