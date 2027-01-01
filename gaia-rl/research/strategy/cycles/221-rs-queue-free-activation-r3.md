@@ -24,7 +24,7 @@ drift: largest Tinkeroids +82.8 (5 activations, 0 mines), HadschHallas −37.1 (
 
 ## Activation (rounds 1–3, B arm; `lab/scratch_221_hits.py` over decisions.jsonl.gz)
 
-**rs_queue_free fired 36 times in 14 factions** (R1 29 · R2 5 · R3 2; by faction: Terrans 9 · Itars 5 · Tinkeroids 5 ·
+**rs_queue_free fired 36 times in 10 factions (debate 1/1: first written 14)** (R1 29 · R2 5 · R3 2; by faction: Terrans 9 · Itars 5 · Tinkeroids 5 ·
 Xenos 5 · BalTaks 4 · Firaks 2 · Nevlas 2 · SpaceGiants 2 · HadschHallas 1 · Ivits 1). No other switch moved beyond noise
 (range_site 76 → 66, own3 16 → 25, ore_terraform 55 → 68, nav_first 0 → 6).
 
@@ -58,7 +58,7 @@ No code or deployment change. Lab queue empty.
 ## Proposal (user decision, nothing queued)
 
 - (ㄱ) Replay the 36 activation decisions and compare the queue's `next_index` with the chosen move (changed / unchanged),
-  plus the range QIC of the 6 mines — lab command, script change in `scratch_220_block_trace.py` style, ≈10 min.
+  plus the range QIC of the 6 mines and the QIC spent in R1–R3 by both arms, all seats (pre-registered (다), debate 1/1) — lab command, script change in `scratch_220_block_trace.py` style, ≈10 min.
 - (ㄴ) Stage 2: charge A/B for the five candidates (BalTaks, Firaks, Itars, SpaceGiants, Xenos), 088 style, 6 new seeds per
   faction × seat swap = 12 games each, pooled runs R1–R3 (quartets shared where possible), ≈60 games ≈45 min lab +
   build. Verdict: per faction charges R1–R3 B−A with 95% CI, readable at ≥25, pair signs n/6.
