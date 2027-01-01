@@ -10,6 +10,11 @@ teacher.choose at each of its decisions, observe after every move). Extra per al
   terraforming research < 3) / P2 (2+ QIC range) / P4 (natural Gaia without the QIC) / P5 (Gleens) / Xenos R8-4a /
   fed_spread / fed_tokens / fed_up / other.
 
+220c: for the decisions of the class 'no mine live and no compared plan had a mine', re-choose twice more with the
+range_site ban switched off (owner_bans._range_site_banned patched to an empty set during the call): queue kept and
+queue cleared. Per condition: the mine map (open or reasons), whether the chosen move is a mine, and the range QIC
+each open mine needs. Lines go to scratch_220c_out.
+
   usage: scratch_220_block_trace.py RUN_DIR SEAT
 """
 import copy
@@ -154,7 +159,46 @@ def making_info(audit, before, index):
             'todo': [a['type'] for a in todo]}
 
 
+def rs_off_choose(cond, mines, cands, snapshot, state, player):
+    """Re-choose with the range_site ban off; cond 'keep' leaves the seat queue, 'clear' pops it."""
+    import owner_bans
+    from economy.teacher import range_qic
+    save, saved_audit = copy.deepcopy(teacher.memory), teacher.last_audit
+    old_fn = owner_bans._range_site_banned
+    try:
+        if cond == 'clear':
+            (teacher.memory.get(round_queue.KEY) or {}).pop(str(seat), None)
+        owner_bans._range_site_banned = lambda *a, **k: set()
+        _, idx = teacher.choose(snapshot)
+        scores_c = (teacher.last_audit or {}).get('scores') or []
+    finally:
+        owner_bans._range_site_banned = old_fn
+        teacher.memory, teacher.last_audit = save, saved_audit
+    cmap, qic = {}, {}
+    for i in mines:
+        r = reason_of(scores_c[i]) if i < len(scores_c) else 'noscore'
+        coord = str(cands[i]['action'].get('coord'))
+        cmap.setdefault(coord, set()).add('open' if r is None else r.split(':')[0])
+        if r is None:
+            action = cands[i]['action']
+            try:
+                q = range_qic(state, player, action['coord'],
+                              3 if action['type'] in ('RoundBoosterRangeBuild', 'TwilightRangeBuild') else 0)
+            except Exception:         # noqa: BLE001
+                q = 'err'
+            if coord not in qic or (isinstance(q, int) and (not isinstance(qic[coord], int) or q < qic[coord])):
+                qic[coord] = q
+    cmap = {c: sorted(v) for c, v in cmap.items()}
+    chosen = cands[idx]['action']
+    chose_mine = is_mine(chosen)
+    return {'map': cmap, 'has_open': any('open' in v for v in cmap.values()), 'chose_mine': chose_mine,
+            'type': chosen.get('type') if chose_mine else None,
+            'coord': chosen.get('coord') if chose_mine else None, 'qic': qic,
+            'rs_left': any(x.startswith('owner 2026-12-21') for v in cmap.values() for x in v)}
+
+
 tot, rq_kind, prune_codes, lines, stale = Counter(), Counter(), Counter(), [], Counter()
+rs_off = Counter()
 made, seat_dec = None, 0
 snapshot = json.loads(env.snapshot_json())
 for row in rows:
@@ -219,6 +263,16 @@ for row in rows:
                         key = ('open without queue' if has_open else 'still banned without queue') + \
                               (', new coords' if has_new else ', same coords')
                         stale[key] += 1
+                        for cond in ('keep', 'clear'):
+                            res_c = rs_off_choose(cond, mines, cands, snapshot, state, player)
+                            rs_off[f'{cond} decisions'] += 1
+                            rs_off[f'{cond} open'] += res_c['has_open']
+                            rs_off[f'{cond} chose mine'] += res_c['chose_mine']
+                            rs_off[f'{cond} rs_left'] += res_c['rs_left']
+                            if not res_c['has_open']:
+                                for reason in {x for v in res_c['map'].values() for x in v}:
+                                    rs_off[f'{cond} next {reason}'] += 1
+                            desc += f" | rs_off {cond} {res_c['map']} chose {res_c['type']}@{res_c['coord']} qic {res_c['qic']}"
                     desc += f" | unmasked {unmasked_map}"
                     left = [a['type'] for a in (saved or {}).get('todo') or ()]
                     desc += f" | queue left {left} made step {made and made['step']} ({seat_dec-made['dec']} dec ago); " \
@@ -252,8 +306,9 @@ print(f"{run_dir.name[4:7]} s{seat} {result['factions'][seat]} {dict(tot)}")
 print(f"  rq by making: {dict(rq_kind.most_common())}")
 print(f"  prune entries (mine x decision): {dict(prune_codes.most_common())}")
 if os.environ.get('TRACE_LINES') or (len(sys.argv) > 3 and sys.argv[3] == 'lines'):
-    out = Path(__file__).resolve().parent/'scratch_220b_out'/f'{run_dir.name}-s{seat}.txt'
+    out = Path(__file__).resolve().parent/'scratch_220c_out'/f'{run_dir.name}-s{seat}.txt'
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text('\n'.join(lines) + '\n')
     print(f'  lines -> {out}')
 print(f'  stale check (33 class): {dict(stale)}')
+print(f'  range_site off (33 class): {dict(rs_off)}')
