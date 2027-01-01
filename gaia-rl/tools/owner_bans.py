@@ -839,9 +839,25 @@ def _range_site_banned(tp, state, actor, snapshot):
     return out
 
 
+_RS_FREE = [None]      # the root decision where teacher_patches._rs_queue_free lifted range_site (E909)
+
+
+def _root_key(snapshot):
+    return (snapshot.get('decision_id'), snapshot.get('player'), hash(json.dumps(snapshot['state'], sort_keys=True)))
+
+
+def range_site_free(snapshot):
+    _RS_FREE[0] = _root_key(snapshot)
+
+
+def _range_site_lifted(snapshot):
+    key = _RS_FREE[0]
+    return key is not None and key[:2] == (snapshot.get('decision_id'), snapshot.get('player')) and key == _root_key(snapshot)
+
+
 def range_site_scores(env, snapshot, scores):
     found = _acting(snapshot)
-    if not found:
+    if not found or _range_site_lifted(snapshot):
         return scores
     state, actor = found
     tp = _tp()

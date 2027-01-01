@@ -225,6 +225,36 @@ class RoundQueueTests(unittest.TestCase):
         new = round_queue.after_move(saved, self.audit(snap, [(0.0, '')]*len(actions), plan), snap, 1)
         self.assertEqual(new['todo'], [actions[4]])                                      # thought over: the new plan replaces it
 
+    def test_rs_queue_free_drops_a_mineless_queue_when_range_site_bans_every_mine(self):
+        """E909: queue with no mine + every live mine range_site-banned -> queue dropped, range_site lifted on this root only."""
+        import owner_bans
+        env, snap = self.scene(107)
+        me = str(snap['player'])
+        actions = [c['action'] for c in snap['candidates']]
+        scores = [(0.0, '')]*len(actions)
+        mines = {i for i, a in enumerate(actions) if tp._queue_mine(a)}
+        other = next(a for a in actions if not tp._queue_mine(a) and round_queue.playable(env, snap, [a]))
+        self.assertTrue(mines)
+        for on, banned, dropped in ((False, mines, False), (True, mines, True), (True, set(list(mines)[1:]), False)):
+            with self.subTest(on=on, banned=len(banned)):
+                owner_bans._RS_FREE[0] = None
+                memory = {round_queue.KEY: {me: self.entry(snap, [other])}}
+                with mock.patch.dict(tp._guide, {'rs_queue_free': on, 'range_site': True}), \
+                        mock.patch.object(owner_bans, '_range_site_banned', lambda *a, **k: set(banned)):
+                    out = tp.round_queue_hold(env, snap, scores, memory)
+                    self.assertEqual(out is scores, dropped)
+                    self.assertEqual(memory[round_queue.KEY][me]['todo'] == [], dropped)
+                    self.assertEqual(owner_bans._range_site_lifted(snap), dropped)
+                    lifted = owner_bans.range_site_scores(env, snap, scores)
+                    self.assertEqual(lifted is scores, dropped or not banned)
+        child = json.loads(env.fork(snap['decision_id'], 0).snapshot_json())
+        self.assertFalse(owner_bans._range_site_lifted(child))        # rollouts below the root keep range_site
+        owner_bans._RS_FREE[0] = None
+        memory = {round_queue.KEY: {me: self.entry(snap, [actions[min(mines)]])}}       # a queue with a mine is kept
+        with mock.patch.dict(tp._guide, {'rs_queue_free': True, 'range_site': True}), \
+                mock.patch.object(owner_bans, '_range_site_banned', lambda *a, **k: set(mines)):
+            self.assertIsNot(tp.round_queue_hold(env, snap, scores, memory), scores)
+
     def test_off_in_the_factory_below(self):
         with mock.patch.dict(tp._guide, {'round_queue': False}):
             self.assertEqual(tp.round_queue_budget(None, [(1.0, 'x')], 4), 4)

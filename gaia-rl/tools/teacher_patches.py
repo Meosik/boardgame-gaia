@@ -10509,6 +10509,33 @@ def _owner_ban_scores(env, snapshot, scores):
     return scores
 
 
+RS_QUEUE_FREE_LAST_ROUND = 3
+
+
+def _queue_mine(action):
+    """A mine move as owner_bans._range_site_banned counts it."""
+    kind = action.get('type') or ''
+    return kind != 'FormFederation' and (kind in TARGET_MINE_TYPES or (kind == 'PowerAction' and action.get('coord') is not None))
+
+
+def _rs_queue_free(snapshot, saved, live):
+    """rs_queue_free (E909, lab 220c): rounds 1-3, the kept queue has no mine and every mine the inner bans leave needs range QIC off a
+    federation-plan site (owner_bans range_site) -> the queue is dropped and range_site steps aside on this root decision.  220c: queue
+    kept + range_site off opened 0/33 such decisions, both off 24/33.  True when it acts."""
+    import owner_bans
+    state, actor = snapshot['state'], snapshot.get('player')
+    if actor is None or not _guide.get('range_site') or (state.get('round') or 0) > RS_QUEUE_FREE_LAST_ROUND:
+        return False
+    if any(_queue_mine(a) for a in saved['todo']):
+        return False
+    mines = {i for i in live if _queue_mine(snapshot['candidates'][i]['action'])}
+    if not mines or not mines <= owner_bans._range_site_banned(owner_bans._tp(), state, actor, snapshot):
+        return False
+    owner_bans.range_site_free(snapshot)
+    switch_hit('rs_queue_free', snapshot)
+    return True
+
+
 def round_queue_hold(env, snapshot, scores, memory):
     import round_queue
     from current_actions.conservation import blocked
@@ -10525,6 +10552,8 @@ def round_queue_hold(env, snapshot, scores, memory):
         import fed_queue
         if round_queue.better_federation(snapshot, saved, fed_queue.find(snapshot, live, _fed_queue_allowed)):
             index = None            # E538: fed_queue_slot puts this queue among the comparisons; its audit then makes it 'seen'
+    if index is not None and _guide.get('rs_queue_free') and _rs_queue_free(snapshot, saved, live):
+        index = None
     if index is None and round_queue.ours(snapshot):        # broken: the search that follows must not meet it again in a fork
         memory[round_queue.KEY][str(snapshot['player'])] = {**saved, 'todo': []}        # what was compared stays known
     return scores if index is None else _block_out(scores, {i for i in range(len(scores)) if i != index}, ROUND_QUEUE_WHY)
@@ -11099,6 +11128,10 @@ SWITCHES = {
     'fed_token_e871': {'flag': 'fed_token_e871', 'status': 'trial', 'entry': 'E879', 'hits': True,
                        'what': 'rounds 1-5: among the tokens of the same federation (same hexes and satellites) only the highest E871 value stays (owner_bans.fed_token_value; VP at charges_per_vp, tokens up to the need), the others hard-banned'},
 }
+SWITCHES['rs_queue_free'] = {
+    'flag': 'rs_queue_free', 'status': 'trial', 'entry': 'E909', 'hits': True,
+    'what': 'rounds 1-3: a kept round queue with no mine while every mine left needs range QIC off a federation-plan site -> queue dropped and '
+            'range_site (owner 2026-12-21) lifted on that root decision only (lab 220c: 0/33 open with the queue kept, 24/33 with both off)'}
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 
 
