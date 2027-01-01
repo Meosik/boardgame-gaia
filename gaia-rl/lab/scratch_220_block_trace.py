@@ -142,7 +142,8 @@ def making_info(audit, before, index):
     mine_map = {}
     for i in mine_idx:
         r = reason_of(scores[i]) if i < len(scores) else 'noscore'
-        mine_map[str(cands[i]['action'].get('coord'))] = 'open' if r is None else r.split(':')[0]
+        mine_map.setdefault(str(cands[i]['action'].get('coord')), set()).add('open' if r is None else r.split(':')[0])
+    mine_map = {c: sorted(v) for c, v in mine_map.items()}
     player = before['state']['players'][seat]
     res = {k: player['resources'].get(k) for k in ('ore', 'credits', 'knowledge', 'qic')}
     return {'step': before.get('step'), 'live_mines': live_mines, 'plans': n_plans, 'mine_map': mine_map,
@@ -175,7 +176,10 @@ for row in rows:
             if mines and len(reasons) == len(mines) and all(reasons.values()):
                 tot['dec_all_blocked'] += 1
                 kinds = {r.split(':')[0] for r in reasons.values()}
-                now_map = {str(cands[i]['action'].get('coord')): r.split(':')[0] for i, r in reasons.items()}
+                now_map = {}
+                for i, r in reasons.items():
+                    now_map.setdefault(str(cands[i]['action'].get('coord')), set()).add(r.split(':')[0])
+                now_map = {c: sorted(v) for c, v in now_map.items()}
                 player = state['players'][seat]
                 codes = Counter(prune_code(state, player, cands, i) for i, r in reasons.items() if r.startswith(PRUNE))
                 prune_codes.update(codes)
@@ -197,7 +201,7 @@ for row in rows:
                         old_map = made['mine_map']
                         if any(c not in old_map for c in now_map):
                             stale['new coords'] += 1
-                        elif any(not old_map[c].startswith(RQ) and now_map[c].startswith(RQ) for c in now_map):
+                        elif any(any(r != RQ for r in old_map[c]) and now_map[c] == [RQ] for c in now_map):
                             stale['same coords, a making-time ban now lifted'] += 1
                         else:
                             stale['same coords, still banned'] += 1
@@ -233,7 +237,7 @@ print(f"{run_dir.name[4:7]} s{seat} {result['factions'][seat]} {dict(tot)}")
 print(f"  rq by making: {dict(rq_kind.most_common())}")
 print(f"  prune entries (mine x decision): {dict(prune_codes.most_common())}")
 if os.environ.get('TRACE_LINES') or (len(sys.argv) > 3 and sys.argv[3] == 'lines'):
-    out = Path('lab/scratch_220b_out')/f'{run_dir.name}-s{seat}.txt'
+    out = Path(__file__).resolve().parent/'scratch_220b_out'/f'{run_dir.name}-s{seat}.txt'
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text('\n'.join(lines) + '\n')
     print(f'  lines -> {out}')
