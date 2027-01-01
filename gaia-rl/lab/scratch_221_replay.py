@@ -1,0 +1,140 @@
+"""E911 (ㄱ), 221 debate 1/1: replay one seat of one 221 game and, on every rs_queue_free activation, compare the move the
+round_queue would have forced (round_queue.next_index, captured) with the move the teacher chose; give the range QIC of a chosen
+mine. Also the QIC each seat spent in R1-R3 (net QIC drop over the seat's own moves, from the replayed states).
+
+Same replay as scratch_220_block_trace.py (seat teacher rebuilt from the manifest, choose at each own decision, observe after
+every move, 211's engine build).
+
+  usage: scratch_221_replay.py RUN_DIR GAME_SUBDIR SEAT      e.g. lab-221-rs-queue-free-activation-r3 pair-000/game-0-A02 1
+"""
+import gzip
+import json
+import os
+import sys
+from collections import Counter
+from importlib import import_module
+from pathlib import Path
+
+os.environ.update(GAIA_ENGINE_FIXES_2='1', GAIA_RESOURCE_BALANCE='1',
+                  GAIA_FEDERATION_SATELLITE_CAP='4,5', GAIA_FEDERATION_ONE_ROUTE='1')
+ROOT = Path(__file__).resolve().parents[1]
+ENGINE = Path.home()/'projects/gaia-lab/gaia-rl/runs/lab-211-gate-ordinal-chances-engine'
+os.environ['GAIA_ENGINE_COPY'] = str(ENGINE)
+sys.path[:0] = [str(ENGINE), str(ROOT/'python'), str(ROOT/'tools')]
+run_dir, game_sub, seat = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3])
+if not run_dir.is_absolute():
+    run_dir = Path.home()/'projects/gaia-lab/gaia-rl/runs'/run_dir
+manifest = json.loads((run_dir/'manifest.json').read_text())
+game = run_dir/game_sub
+result = json.loads((game/'result.json').read_text())
+arm = 'A' if seat in result['a_seats'] else 'B'
+spec = manifest['teachers'][arm]
+sys.path.insert(0, spec['source'])
+clock_spec = dict(manifest['clock'])
+if clock_spec.pop('fast_copy', False):
+    import fast_teacher
+    fast_teacher.install()
+from gaia_rl import Environment  # noqa: E402
+from faction_teachers.clock import AdaptiveClock  # noqa: E402
+
+comparisons = clock_spec.pop('comparisons', None)
+clock_spec.pop('preset', None)
+if spec.get('comparisons') is not None:
+    comparisons = spec['comparisons']
+if comparisons is not None:
+    import budget_teacher
+    budget_teacher.install(comparisons, max_seconds=spec.get('max_seconds'))
+    if spec.get('horizon_incomes') is not None:
+        budget_teacher.set_horizon(spec['horizon_incomes'])
+clock = AdaptiveClock(**clock_spec)
+module, _, attribute = spec['factory'].partition(':')
+teacher = getattr(import_module(module), attribute)(
+    result['seed'], target_seconds=clock.target_seconds, maximum_seconds=clock.long_seconds,
+    adaptive_clock=clock, **spec['kwargs'])
+import round_queue  # noqa: E402
+import teacher_patches as tp  # noqa: E402
+from economy.teacher import range_qic  # noqa: E402
+
+# capture: the queue's forced index (last next_index result) and whether rs_queue_free acted in this choose
+cap = {'forced': None, 'hit': False}
+_next_index, _rsq = round_queue.next_index, tp._rs_queue_free
+
+
+def next_index_spy(*a, **k):
+    cap['forced'] = _next_index(*a, **k)
+    return cap['forced']
+
+
+def rsq_spy(*a, **k):
+    acted = _rsq(*a, **k)
+    snap = a[0] if a else k.get('snapshot')
+    if acted and snap.get('decision_id') == cap['root'] and snap.get('player') == seat:     # root decision, not a search fork
+        cap['hit'], cap['hit_forced'] = True, cap['forced']
+    return acted
+
+
+round_queue.next_index, tp._rs_queue_free = next_index_spy, rsq_spy
+
+
+def is_mine(action):
+    t = action.get('type', '') if isinstance(action, dict) else ''
+    return 'Build' in t or 'Mine' in t
+
+
+env = Environment(result['seed'], 2000)
+teacher.bind(env)
+with gzip.open(game/'decisions.jsonl.gz', 'rt') as f:
+    rows = [json.loads(line) for line in f]
+tot, lines, qic_spent = Counter(), [], Counter()
+snapshot = json.loads(env.snapshot_json())
+for row in rows:
+    state = snapshot['state']
+    if state['round'] > 3:
+        break
+    actor = snapshot.get('player')
+    if actor == seat:
+        cap.update(forced=None, hit=False, hit_forced=None, root=snapshot.get('decision_id'))
+        _, index = teacher.choose(snapshot)
+        tot['agree'] += index == row['index']
+        tot['decisions'] += 1
+        recorded_hit = 'rs_queue_free' in (row.get('switch_hits') or [])
+        tot['recorded hits'] += recorded_hit
+        if cap['hit']:
+            tot['hits'] += 1
+            cands = snapshot['candidates']
+            forced, chosen = cap['hit_forced'], cands[index]['action']
+            if index == forced:
+                kind = 'unchanged'
+            elif is_mine(chosen):
+                kind = 'changed to mine'
+            else:
+                kind = 'changed to non-mine'
+            tot[kind] += 1
+            q = None
+            if is_mine(chosen) and chosen.get('coord'):
+                try:
+                    q = range_qic(state, state['players'][seat], chosen['coord'],
+                                  3 if chosen['type'] in ('RoundBoosterRangeBuild', 'TwilightRangeBuild') else 0)
+                except Exception as e:     # noqa: BLE001
+                    q = f'err {type(e).__name__}'
+            fa = cands[forced]['action'] if isinstance(forced, int) and forced < len(cands) else None
+            lines.append(f"  R{state['round']} step {row['step']} {kind}: forced {fa and fa.get('type')} -> chose {chosen.get('type')}"
+                         f"@{chosen.get('coord')} range_qic {q} qic_now {state['players'][seat]['resources'].get('qic')}"
+                         f" recorded_hit {recorded_hit}")
+    before = snapshot
+    env.step(row['decision_id'], row['index'])
+    snapshot = json.loads(env.snapshot_json())
+    if actor is not None:
+        drop = before['state']['players'][actor]['resources'].get('qic', 0) - snapshot['state']['players'][actor]['resources'].get('qic', 0)
+        if drop > 0 and before['state']['round'] >= 1:
+            qic_spent[actor] += drop
+    teacher.observe(before, row['index'], snapshot)
+
+fac = result['factions']
+arms = {s: ('A' if s in result['a_seats'] else 'B') for s in range(len(fac))}
+out = [f"221 {game_sub} s{seat} {fac[seat]} arm {arm} {dict(tot)}", *lines,
+       '  qic spent R1-R3: ' + ' · '.join(f"{fac[s]}({arms[s]}) {qic_spent[s]}" for s in range(len(fac)))]
+print('\n'.join(out))
+# the lab result page keeps only the output's tail: the full lines also go to a file beside this script
+with open(Path(__file__).resolve().parent/'scratch_221_out.txt', 'a') as f:
+    f.write('\n'.join(out) + '\n')
