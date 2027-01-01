@@ -12,6 +12,7 @@ teacher.choose at each of its decisions, observe after every move). Extra per al
 
   usage: scratch_220_block_trace.py RUN_DIR SEAT
 """
+import copy
 import gzip
 import json
 import math
@@ -197,14 +198,29 @@ for row in rows:
                     else:
                         kind = 'mines live, no compared plan had a mine'
                     rq_kind[kind] += 1
+                    # re-choose without the seat queue so round_queue no longer masks the other bans
+                    save, saved_audit = copy.deepcopy(teacher.memory), teacher.last_audit
+                    try:
+                        (teacher.memory.get(round_queue.KEY) or {}).pop(str(seat), None)
+                        teacher.choose(snapshot)
+                        scores2 = (teacher.last_audit or {}).get('scores') or []
+                        unmasked_map = {}
+                        for i in mines:
+                            r = reason_of(scores2[i]) if i < len(scores2) else 'noscore'
+                            unmasked_map.setdefault(str(cands[i]['action'].get('coord')), set()).add(
+                                'open' if r is None else r.split(':')[0])
+                        unmasked_map = {c: sorted(v) for c, v in unmasked_map.items()}
+                    finally:
+                        teacher.memory, teacher.last_audit = save, saved_audit
                     if kind == 'no mine live and no compared plan had a mine':
                         old_map = made['mine_map']
-                        if any(c not in old_map for c in now_map):
+                        if any(c not in old_map for c in unmasked_map):
                             stale['new coords'] += 1
-                        elif any(any(r != RQ for r in old_map[c]) and now_map[c] == [RQ] for c in now_map):
-                            stale['same coords, a making-time ban now lifted'] += 1
+                        elif any('open' in v for v in unmasked_map.values()):
+                            stale['same coords, ban lifted (open without queue)'] += 1
                         else:
-                            stale['same coords, still banned'] += 1
+                            stale['same coords, still banned without queue'] += 1
+                    desc += f" | unmasked {unmasked_map}"
                     left = [a['type'] for a in (saved or {}).get('todo') or ()]
                     desc += f" | queue left {left} made step {made and made['step']} ({seat_dec-made['dec']} dec ago); " \
                             f"at making live mines {made and made['live_mines']} of {made and made['mine_cands']} {made and made['mine_reasons']}, " \
