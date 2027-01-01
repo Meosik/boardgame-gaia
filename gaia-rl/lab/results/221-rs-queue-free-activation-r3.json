@@ -1,0 +1,514 @@
+{
+ "name": "221-rs-queue-free-activation-r3",
+ "kind": "command",
+ "status": "done",
+ "note": "221(HANDOFF E909 (ㄱ) 1단계, 220c 토론 1/1 뒤 코덱스 이상 없음 → 진행). A = teacher-current-allrules-advlead-bigbooster-cmp4-cap15-p4(206–210 스펙), B = A + 스위치 rs_queue_free(3b3b706, R1–R3: 큐에 광산이 없고 남은 광산이 전부 range_site 금지일 때 큐 버리고 그 결정에서만 range_site 해제). 시드 = 220의 8좌석이 나온 206–210 다섯 시드 quartet-a-2470 · quartet-b-5187 · quartet-c-60 · quartet-d-2145 · quartet-e-2697 × 좌석 교대 2판 = 10판, 3R에서 끝, 비교 4 · 15초 상한, 206과 같은 엔진 env. **충전 판정 없음**(5시드 · 종족별 1판은 088 읽기 선 25 밖, 단일 쌍 ±90; 토론 1/1). 읽을 것(사전 등록): (가) 발동 = B팔 결정 기록 switch_hits의 rs_queue_free 수, 종족 · 라운드별; (나) 발동 결정에서 고른 수의 종류(광산 · 그 밖), 광산이면 range_qic 필요 QIC; (다) B팔 R1–R3 광산류 건설 수 · 쓴 QIC vs A팔(같은 좌석 종족); (라) 건강: 완주 10/10, 오류 · 폴백 0, 결정 시간 A/B. 다음 단계 조건: 발동 종족마다 R1–R3에 발동 ≥2회이고 그중 광산 선택 ≥1이면 그 종족을 088 방식 별도 6시드(새 시드, 좌석 교대)로 충전 판정 A/B 후보; 발동 0이면 스위치 조건이 220c 분류보다 좁은 것(발동 ②)으로 읽고 조건 재검토. charge_rounds는 참고로만 같이 계산. 예상: 205b 24판 17분 기준 10판 ≈8분 + 빌드 ≈5분 → ≈15분, 제한 1시간.",
+ "host": "agentmaco",
+ "commit": "54b9bbc0",
+ "started_at": "2027-01-01T15:23:23+09:00",
+ "finished_at": "2027-01-01T15:30:46+09:00",
+ "command": [
+  "bash",
+  "-c",
+  "set -e; /home/sohegi/.cargo/bin/cargo build --release --features python --config \"env.PYO3_PYTHON='$0'\"; \"$0\" tools/engine_copy.py runs/lab-221-rs-queue-free-activation-r3-engine; export GAIA_ENGINE_FIXES_2=1 GAIA_RESOURCE_BALANCE=1 GAIA_FEDERATION_SATELLITE_CAP=4,5 GAIA_FEDERATION_ONE_ROUTE=1 GAIA_ENGINE_COPY=\"$PWD/runs/lab-221-rs-queue-free-activation-r3-engine\" PYTHONPATH=\"$PWD/runs/lab-221-rs-queue-free-activation-r3-engine:baseline-teacher-20260917:tools\"; \"$0\" tools/teacher_ab.py run --teacher-a \"$1\" --teacher-b \"$2\" --games 10 --seeds quartet-a-2470 quartet-b-5187 quartet-c-60 quartet-d-2145 quartet-e-2697 --comparisons 4 --stop-round 3 --jobs \"$3\" --fast-copy --output runs/lab-221-rs-queue-free-activation-r3; exec \"$0\" tools/charge_rounds.py runs/lab-221-rs-queue-free-activation-r3 --json runs/lab-221-rs-queue-free-activation-r3/charges.json",
+  "/home/sohegi/projects/gaia-lab/gaia-rl/.venv/bin/python",
+  "tools/teacher-current-allrules-advlead-bigbooster-cmp4-cap15-p4.json",
+  "tools/teacher-current-allrules-advlead-bigbooster-rsqueuefree-cmp4-cap15-p4.json",
+  "4"
+ ],
+ "exit_code": 0,
+ "metrics": {
+  "factions": {
+   "Ambas": {
+    "pairs": 1,
+    "mean_B_minus_A": 3,
+    "ci95": null,
+    "error_games": 0,
+    "timeout_games": 0,
+    "A_decisions": 19,
+    "A_fallback_timeouts": 0,
+    "A_federation_limit_hits": 0,
+    "A_unsearched_decisions": 8,
+    "A_unsearched_comparisons": 748,
+    "B_decisions": 21,
+    "B_fallback_timeouts": 0,
+    "B_federation_limit_hits": 0,
+    "B_unsearched_decisions": 9,
+    "B_unsearched_comparisons": 835
+   },
+   "BalTaks": {
+    "pairs": 1,
+    "mean_B_minus_A": 1,
+    "ci95": null,
+    "error_games": 0,
+    "timeout_games": 0,
+    "A_decisions": 31,
+    "A_fallback_timeouts": 0,
+    "A_federation_limit_hits": 0,
+    "A_unsearched_decisions": 8,
+    "A_unsearched_comparisons": 738,
+    "B_decisions": 35,
+    "B_fallback_timeouts": 0,
+    "B_federation_limit_hits": 0,
+    "B_unsearched_decisions": 13,
+    "B_unsearched_comparisons": 1206
+   },
+   "Bescods": {
+    "pairs": 1,
+    "mean_B_minus_A": -6,
+    "ci95": null,
+    "error_games": 0,
+    "timeout_games": 0,
+    "A_decisions": 30,
+    "A_fallback_timeouts": 0,
+    "A_federation_limit_hits": 0,
+    "A_unsearched_decisions": 9,
+    "A_unsearched_comparisons": 871,
+    "B_decisions": 35,
+    "B_fallback_timeouts": 0,
+    "B_federation_limit_hits": 0,
+    "B_unsearched_decisions": 8,
+    "B_unsearched_comparisons": 860
+   },
+   "Darkanians": {
+    "pairs": 1,
+    "mean_B_minus_A": -1,
+    "ci95": null,
+    "error_games": 0,
+    "timeout_games": 0,
+    "A_decisions": 33,
+    "A_fallback_timeouts": 0,
+    "A_federation_limit_hits": 0,
+    "A_unsearched_decisions": 9,
+    "A_unsearched_comparisons": 736,
+    "B_decisions": 41,
+    "B_fallback_timeouts": 0,
+    "B_federation_limit_hits": 0,
+    "B_unsearched_decisions": 11,
+    "B_unsearched_comparisons": 908
+   },
+   "Firaks": {
+    "pairs": 1,
+    "mean_B_minus_A": -7,
+    "ci95": null,
+    "error_games": 0,
+    "timeout_games": 0,
+    "A_decisions": 50,
+    "A_fallback_timeouts": 0,
+    "A_federation_limit_hits": 0,
+    "A_unsearched_decisions": 11,
+    "A_unsearched_comparisons": 1196,
+    "B_decisions": 37,
+    "B_fallback_timeouts": 0,
+    "B_federation_limit_hits": 0,
+    "B_unsearched_decisions": 10,
+    "B_unsearched_comparisons": 1050
+   },
+   "Geodens": {
+    "pairs": 1,
+    "mean_B_minus_A": -2,
+    "ci95": null,
+    "error_games": 0,
+    "timeout_games": 0,
+    "A_decisions": 33,
+    "A_fallback_timeouts": 0,
+    "A_federation_limit_hits": 0,
+    "A_unsearched_decisions": 10,
+    "A_unsearched_comparisons": 959,
+    "B_decisions": 38,
+    "B_fallback_timeouts": 0,
+    "B_federation_limit_hits": 0,
+    "B_unsearched_decisions": 10,
+    "B_unsearched_comparisons": 926
+   },
+   "Gleens": {
+    "pairs": 1,
+    "mean_B_minus_A": 8,
+    "ci95": null,
+    "error_games": 0,
+    "timeout_games": 0,
+    "A_decisions": 29,
+    "A_fallback_timeouts": 0,
+    "A_federation_limit_hits": 0,
+    "A_unsearched_decisions": 10,
+    "A_unsearched_comparisons": 985,
+    "B_decisions": 26,
+    "B_fallback_timeouts": 0,
+    "B_federation_limit_hits": 0,
+    "B_unsearched_decisions": 11,
+    "B_unsearched_comparisons": 1135
+   },
+   "HadschHallas": {
+    "pairs": 1,
+    "mean_B_minus_A": 4,
+    "ci95": null,
+    "error_games": 0,
+    "timeout_games": 0,
+    "A_decisions": 44,
+    "A_fallback_timeouts": 0,
+    "A_federation_limit_hits": 0,
+    "A_unsearched_decisions": 13,
+    "A_unsearched_comparisons": 1502,
+    "B_decisions": 43,
+    "B_fallback_timeouts": 0,
+    "B_federation_limit_hits": 0,
+    "B_unsearched_decisions": 12,
+    "B_unsearched_comparisons": 1636
+   },
+   "Itars": {
+    "pairs": 1,
+    "mean_B_minus_A": -1,
+    "ci95": null,
+    "error_games": 0,
+    "timeout_games": 0,
+    "A_decisions": 29,
+    "A_fallback_timeouts": 0,
+    "A_federation_limit_hits": 0,
+    "A_unsearched_decisions": 9,
+    "A_unsearched_comparisons": 908,
+    "B_decisions": 29,
+    "B_fallback_timeouts": 0,
+    "B_federation_limit_hits": 0,
+    "B_unsearched_decisions": 13,
+    "B_unsearched_comparisons": 1534
+   },
+   "Ivits": {
+    "pairs": 1,
+    "mean_B_minus_A": 5,
+    "ci95": null,
+    "error_games": 0,
+    "timeout_games": 0,
+    "A_decisions": 40,
+    "A_fallback_timeouts": 0,
+    "A_federation_limit_hits": 0,
+    "A_unsearched_decisions": 9,
+    "A_unsearched_comparisons": 1231,
+    "B_decisions": 47,
+    "B_fallback_timeouts": 0,
+    "B_federation_limit_hits": 0,
+    "B_unsearched_decisions": 12,
+    "B_unsearched_comparisons": 1728
+   },
+   "Lantids": {
+    "pairs": 1,
+    "mean_B_minus_A": 3,
+    "ci95": null,
+    "error_games": 0,
+    "timeout_games": 0,
+    "A_decisions": 35,
+    "A_fallback_timeouts": 0,
+    "A_federation_limit_hits": 0,
+    "A_unsearched_decisions": 10,
+    "A_unsearched_comparisons": 1203,
+    "B_decisions": 31,
+    "B_fallback_timeouts": 0,
+    "B_federation_limit_hits": 0,
+    "B_unsearched_decisions": 11,
+    "B_unsearched_comparisons": 1223
+   },
+   "Moweyds": {
+    "pairs": 1,
+    "mean_B_minus_A": -13,
+    "ci95": null,
+    "error_games": 0,
+    "timeout_games": 0,
+    "A_decisions": 31,
+    "A_fallback_timeouts": 0,
+    "A_federation_limit_hits": 0,
+    "A_unsearched_decisions": 9,
+    "A_unsearched_comparisons": 837,
+    "B_decisions": 30,
+    "B_fallback_timeouts": 0,
+    "B_federation_limit_hits": 0,
+    "B_unsearched_decisions": 9,
+    "B_unsearched_comparisons": 847
+   },
+   "Nevlas": {
+    "pairs": 1,
+    "mean_B_minus_A": 0,
+    "ci95": null,
+    "error_games": 0,
+    "timeout_games": 0,
+    "A_decisions": 19,
+    "A_fallback_timeouts": 0,
+    "A_federation_limit_hits": 0,
+    "A_unsearched_decisions": 7,
+    "A_unsearched_comparisons": 701,
+    "B_decisions": 19,
+    "B_fallback_timeouts": 0,
+    "B_federation_limit_hits": 0,
+    "B_unsearched_decisions": 9,
+    "B_unsearched_comparisons": 934
+   },
+   "SpaceGiants": {
+    "pairs": 1,
+    "mean_B_minus_A": 5,
+    "ci95": null,
+    "error_games": 0,
+    "timeout_games": 0,
+    "A_decisions": 37,
+    "A_fallback_timeouts": 0,
+    "A_federation_limit_hits": 0,
+    "A_unsearched_decisions": 9,
+    "A_unsearched_comparisons": 919,
+    "B_decisions": 34,
+    "B_fallback_timeouts": 0,
+    "B_federation_limit_hits": 0,
+    "B_unsearched_decisions": 11,
+    "B_unsearched_comparisons": 1156
+   },
+   "Taklons": {
+    "pairs": 1,
+    "mean_B_minus_A": -2,
+    "ci95": null,
+    "error_games": 0,
+    "timeout_games": 0,
+    "A_decisions": 20,
+    "A_fallback_timeouts": 0,
+    "A_federation_limit_hits": 0,
+    "A_unsearched_decisions": 8,
+    "A_unsearched_comparisons": 1010,
+    "B_decisions": 20,
+    "B_fallback_timeouts": 0,
+    "B_federation_limit_hits": 0,
+    "B_unsearched_decisions": 7,
+    "B_unsearched_comparisons": 838
+   },
+   "Terrans": {
+    "pairs": 2,
+    "mean_B_minus_A": -1,
+    "ci95": [
+     -64.53102368087346,
+     62.53102368087347
+    ],
+    "error_games": 0,
+    "timeout_games": 0,
+    "A_decisions": 69,
+    "A_fallback_timeouts": 0,
+    "A_federation_limit_hits": 0,
+    "A_unsearched_decisions": 23,
+    "A_unsearched_comparisons": 2779,
+    "B_decisions": 69,
+    "B_fallback_timeouts": 0,
+    "B_federation_limit_hits": 0,
+    "B_unsearched_decisions": 29,
+    "B_unsearched_comparisons": 3829
+   },
+   "Tinkeroids": {
+    "pairs": 1,
+    "mean_B_minus_A": -4,
+    "ci95": null,
+    "error_games": 0,
+    "timeout_games": 0,
+    "A_decisions": 37,
+    "A_fallback_timeouts": 0,
+    "A_federation_limit_hits": 0,
+    "A_unsearched_decisions": 10,
+    "A_unsearched_comparisons": 890,
+    "B_decisions": 39,
+    "B_fallback_timeouts": 0,
+    "B_federation_limit_hits": 0,
+    "B_unsearched_decisions": 14,
+    "B_unsearched_comparisons": 1249
+   },
+   "Xenos": {
+    "pairs": 2,
+    "mean_B_minus_A": -3,
+    "ci95": [
+     -91.94343315322286,
+     85.94343315322286
+    ],
+    "error_games": 0,
+    "timeout_games": 0,
+    "A_decisions": 79,
+    "A_fallback_timeouts": 0,
+    "A_federation_limit_hits": 0,
+    "A_unsearched_decisions": 20,
+    "A_unsearched_comparisons": 2607,
+    "B_decisions": 76,
+    "B_fallback_timeouts": 0,
+    "B_federation_limit_hits": 0,
+    "B_unsearched_decisions": 24,
+    "B_unsearched_comparisons": 3421
+   },
+   "ALL": {
+    "pairs": 5,
+    "mean_B_minus_A": -0.75,
+    "ci95": [
+     -4.6333029137106125,
+     3.1333029137106125
+    ],
+    "error_games": 0,
+    "timeout_games": 0,
+    "A_decisions": 665,
+    "A_fallback_timeouts": 0,
+    "A_federation_limit_hits": 0,
+    "A_unsearched_decisions": 192,
+    "A_unsearched_comparisons": 20820,
+    "B_decisions": 670,
+    "B_fallback_timeouts": 0,
+    "B_federation_limit_hits": 0,
+    "B_unsearched_decisions": 223,
+    "B_unsearched_comparisons": 25315
+   }
+  },
+  "failures": {},
+  "games_planned": 10,
+  "games_complete": 10,
+  "pairs_complete": 5,
+  "seeds_repeated": 0,
+  "single": false,
+  "pairs": [
+   [
+    {
+     "seat": 0,
+     "faction": "Ivits",
+     "A": 1,
+     "B": 6,
+     "B_minus_A": 5
+    },
+    {
+     "seat": 1,
+     "faction": "Firaks",
+     "A": 9,
+     "B": 2,
+     "B_minus_A": -7
+    },
+    {
+     "seat": 2,
+     "faction": "Nevlas",
+     "A": 8,
+     "B": 8,
+     "B_minus_A": 0
+    },
+    {
+     "seat": 3,
+     "faction": "Lantids",
+     "A": 0,
+     "B": 3,
+     "B_minus_A": 3
+    }
+   ],
+   [
+    {
+     "seat": 0,
+     "faction": "Bescods",
+     "A": 21,
+     "B": 15,
+     "B_minus_A": -6
+    },
+    {
+     "seat": 1,
+     "faction": "BalTaks",
+     "A": 2,
+     "B": 3,
+     "B_minus_A": 1
+    },
+    {
+     "seat": 2,
+     "faction": "Itars",
+     "A": 30,
+     "B": 29,
+     "B_minus_A": -1
+    },
+    {
+     "seat": 3,
+     "faction": "Gleens",
+     "A": 2,
+     "B": 10,
+     "B_minus_A": 8
+    }
+   ],
+   [
+    {
+     "seat": 0,
+     "faction": "HadschHallas",
+     "A": 15,
+     "B": 19,
+     "B_minus_A": 4
+    },
+    {
+     "seat": 1,
+     "faction": "Xenos",
+     "A": 16,
+     "B": 6,
+     "B_minus_A": -10
+    },
+    {
+     "seat": 2,
+     "faction": "Ambas",
+     "A": 15,
+     "B": 18,
+     "B_minus_A": 3
+    },
+    {
+     "seat": 3,
+     "faction": "Terrans",
+     "A": 10,
+     "B": 4,
+     "B_minus_A": -6
+    }
+   ],
+   [
+    {
+     "seat": 0,
+     "faction": "Tinkeroids",
+     "A": 11,
+     "B": 7,
+     "B_minus_A": -4
+    },
+    {
+     "seat": 1,
+     "faction": "Geodens",
+     "A": 7,
+     "B": 5,
+     "B_minus_A": -2
+    },
+    {
+     "seat": 2,
+     "faction": "Moweyds",
+     "A": 16,
+     "B": 3,
+     "B_minus_A": -13
+    },
+    {
+     "seat": 3,
+     "faction": "Taklons",
+     "A": 15,
+     "B": 13,
+     "B_minus_A": -2
+    }
+   ],
+   [
+    {
+     "seat": 0,
+     "faction": "Terrans",
+     "A": 9,
+     "B": 13,
+     "B_minus_A": 4
+    },
+    {
+     "seat": 1,
+     "faction": "Darkanians",
+     "A": 1,
+     "B": 0,
+     "B_minus_A": -1
+    },
+    {
+     "seat": 2,
+     "faction": "SpaceGiants",
+     "A": 11,
+     "B": 16,
+     "B_minus_A": 5
+    },
+    {
+     "seat": 3,
+     "faction": "Xenos",
+     "A": 8,
+     "B": 12,
+     "B_minus_A": 4
+    }
+   ]
+  ]
+ }
+}
