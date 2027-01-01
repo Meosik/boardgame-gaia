@@ -214,12 +214,11 @@ for row in rows:
                         teacher.memory, teacher.last_audit = save, saved_audit
                     if kind == 'no mine live and no compared plan had a mine':
                         old_map = made['mine_map']
-                        if any(c not in old_map for c in unmasked_map):
-                            stale['new coords'] += 1
-                        elif any('open' in v for v in unmasked_map.values()):
-                            stale['same coords, ban lifted (open without queue)'] += 1
-                        else:
-                            stale['same coords, still banned without queue'] += 1
+                        has_open = any('open' in v for v in unmasked_map.values())
+                        has_new = any(c not in old_map for c in unmasked_map)
+                        key = ('open without queue' if has_open else 'still banned without queue') + \
+                              (', new coords' if has_new else ', same coords')
+                        stale[key] += 1
                     desc += f" | unmasked {unmasked_map}"
                     left = [a['type'] for a in (saved or {}).get('todo') or ()]
                     desc += f" | queue left {left} made step {made and made['step']} ({seat_dec-made['dec']} dec ago); " \
