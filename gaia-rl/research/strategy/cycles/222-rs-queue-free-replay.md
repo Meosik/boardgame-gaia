@@ -26,8 +26,9 @@ Xenos in quartet e (pair-004 s3): 1 activation, changed to non-mine (upgrade).
 
 ## QIC spent R1–R3 (net QIC drop on own moves, all seats, one line per game; `lab/scratch_222_qic.py`)
 
-A 69 → B 77 over 10 games (20 seats each). Largest per faction (1 seat each): BalTaks 4 → 9, Tinkeroids 1 → 6,
-SpaceGiants 2 → 4; Terrans (2 seats) 12 → 9, Darkanians 5 → 2. Single seats, reference only.
+A 69 → B 77 over 10 games (20 seats each). One seat per arm for 16 factions: BalTaks 4 → 9, Tinkeroids 1 → 6,
+SpaceGiants 2 → 4, Darkanians 5 → 2; two seats per arm for Terrans 12 → 9 and Xenos 10 → 12 (quartets c and e; debate 1/1,
+first written as one seat each). Reference only.
 
 ## Reading
 
