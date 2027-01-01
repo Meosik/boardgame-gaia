@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "run": ["bash", "-c", "for a in 'lab-206-gate-quartet-a-one-game 2' 'lab-206-gate-quartet-a-one-game 3' 'lab-207-gate-quartet-b-one-game 2' 'lab-208-gate-quartet-c-one-game 1' 'lab-209-gate-quartet-d-one-game 0' 'lab-209-gate-quartet-d-one-game 3' 'lab-210-gate-quartet-e-one-game 0' 'lab-210-gate-quartet-e-one-game 1'; do echo \"== $a\"; \"$0\" lab/scratch_220_block_trace.py $a lines || { echo \"failed $a\"; fail=1; }; done; exit ${fail:-0}", "{python}"],
+  "timeout_hours": 1,
+  "note": "E909 (ㄴ) ⏩(코덱스 이상 없음, 메모: keep도 비교). 220c와 같은 8좌석 · 같은 스크립트, deea2cd에서 range_site 끈 재선택(keep = 큐 유지, clear = 큐 지움)마다 기록된 실제 수와 다른지 셈: 좌석 마지막 줄 'keep changed' · 'clear changed' · 'changed to <행동 종류>', 상세 줄(lab/scratch_220c_out, 220c 것 덮어씀) 끝 'changed … to … recorded …'. 판정 없음(관찰). 읽을 것: keep changed > 0이면 220c 「keep은 아무 결정도 안 바뀜」은 틀림(광산 열림 0이어도 비광산 선택이 바뀔 수 있음, 코덱스 메모); clear changed 중 광산 9 밖의 비광산 변경 수. 검증: 좌석마다 앞 줄(agree = decisions, stale check, keep/clear open · chose mine · rs_left 0)이 220c와 같음. 참고: 220c 고른 광산 필요 QIC는 이미 상세 줄에 있음(8건 1개 · 소행성 0). 새 판 없음, 220c 10분과 같음 → 예상 ≈10분, 제한 1시간."
+}
