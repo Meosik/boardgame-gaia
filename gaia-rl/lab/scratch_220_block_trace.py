@@ -172,7 +172,7 @@ for row in rows:
                     tot['dec_rq'] += 1
                     if not saved or made is None:
                         kind = 'queue without a recorded making'
-                    elif any('Build' in t or 'Mine' in t for t in made['todo']):
+                    elif any(is_mine(a) for a in saved.get('todo') or ()):     # the moves still left, not those played
                         kind = 'the queue itself has a mine later'
                     elif made['best_mine'] is not None:
                         kind = 'a mine plan was compared and lost or tied'
@@ -197,8 +197,9 @@ for row in rows:
         entry = queue_of()
         if entry is None:
             made = None
-        elif saved is None or entry['round'] != saved['round'] or entry['todo'] != saved['todo'][1:]:
-            made = {**making_info(teacher.last_audit, before, row['index']), 'step': row['step'], 'dec': seat_dec, 'fresh': True}
+        elif audit.get('decision_id') == before['decision_id'] and any(p.get('complete') for p in audit.get('plans') or ()):
+            # round_queue.after_move: a decision with a completed comparison makes the queue anew (even when it equals the old rest)
+            made = {**making_info(audit, before, row['index']), 'step': row['step'], 'dec': seat_dec, 'fresh': True}
             tot['queues_made'] += 1
 
 # Three lines per seat by default: the lab result page keeps only the output's tail (219 lost 9 of 11 seats).
