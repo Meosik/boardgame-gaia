@@ -56,19 +56,23 @@ print('candidates match dump:', same, len(snap['candidates']), 'decision', snap[
 scores = [ast.literal_eval(c['score']) for c in dump['candidates']]
 open_ = [i for i, s in enumerate(scores) if not blocked(s)]
 print('open in rollout scores:', open_, [snap['candidates'][i]['action'] for i in open_])
-target = parse_buildings('1AC+1M')
+seat = snap['player']                          # the dumped rollout seat, not a fixed number
+goal = ast.literal_eval(dump['goal']) if isinstance(dump['goal'], str) else dump['goal']
+print('seat', seat, snap['state']['players'][seat]['faction'], 'goal', goal.get('name'), goal.get('target'))
+target = parse_buildings(goal['target'])       # the dump's own opening target
 deadline = 10**12
-masked = tp.opening_budget_scores(env, snap, scores, target, deadline)
-print('after opening_budget:', [(i, masked[i][1][:90]) for i in open_])
-from bgg_openings.fixed import _gaiaformer_qic  # noqa: E402
-print('held', snap['state']['players'][3]['resources'], 'gaiaformer qic', _gaiaformer_qic(snap['state']['players'][3]))
-for i in open_:
-    after = json.loads(env.fork(snap['decision_id'], i).snapshot_json())
-    p = after['state']['players'][3]
-    print(' after', i, p['resources'], 'gaiaformer qic', _gaiaformer_qic(p), 'pays', tp._budget_pays(p['resources'], 6, 6))
+import bgg_openings.fixed as fixed  # noqa: E402
+real_gq = fixed._gaiaformer_qic
+print('held', snap['state']['players'][seat]['resources'], 'gaiaformer qic', real_gq(snap['state']['players'][seat]))
+# same state twice: conversion counted (current code) vs not counted (pre-08edbc0 behaviour)
+for label, gq in (('without gaiaformer QIC (pre-fix)', lambda p: 0), ('with gaiaformer QIC (08edbc0)', real_gq)):
+    fixed._gaiaformer_qic = gq
+    masked = tp.opening_budget_scores(env, snap, scores, target, deadline)
+    left = [i for i in open_ if not blocked(masked[i])]
+    print(label, '| open after budget:', left, '| select_action ->', planning.select_action(env, snap, scores, target, None, deadline))
+fixed._gaiaformer_qic = real_gq
 # walk the select_action wrapper chain by closure
 fn, depth = planning.select_action, 0
-print('top select_action ->', planning.select_action(env, snap, scores, target, None, deadline))
 while fn is not None and depth < 12:
     flags = sorted(k for k in vars(fn) if k.startswith('_') and k != '__wrapped__')
     print(' layer', depth, fn.__module__, fn.__qualname__, flags)
