@@ -3638,3 +3638,13 @@ E382(2026-11-28) **사용자 「발타크만 넣어봐」**(known-bad 30 규칙 
 ## 5a E886 (2027-01-01 HANDOFF 5a에서 그대로 이동, E909 커밋 때)
 
 - E886(2026-12-30) **boardgamers.space 기보 경로 · 수 문법 확인(웹 문서 읽기, 새 판 없음)**. 저장소 본거지 = git.coyo.dev/boardgamers/boardgamers(github · codeberg는 거울, AGPL-3.0). 기보: game-server `apps/game-server/app/routes/gameplay.ts`의 `GET /api/game/:gameId/data`가 끝난 판의 엔진 상태(`moveHistory` 포함)를 로그인 검사 없이 돌려줌(진행 중 판은 `stripSecret`), `GET /api/game/:gameId/log?start&end` · `/length`도 공개; 목록 `GET /api/game/status/ended?boardgame=gaia-project`(`apps/api/app/routes/game/listings.ts`, 익명 가능, 종족 필드 없음 → `data`에서 읽음). 실서버에서 직접 확인은 안 함. robots.txt가 `/api` · `/game/`을 금지 → 대량 수집은 사이트 운영자 허락 뒤(사용자 결정). 수 문법(`engine/src/engine.ts` · `enums.ts`): 한 줄 = `<p1..p5|종족> 명령 인자`, 한 차례 안 명령은 `.`로 구분, 예 `terrans spend 1pw for 1c. build ac1 4A2. tech int. up int`; 명령 build(m/ts/lab/ac1/ac2/PI/gf) · up(terra/nav/int/gaia/eco/sci) · action power1–7/qic1–3 · pass boosterN · federation <칸들> fedN · charge/decline Npw · burn · special · tech · cover · spend; 칸 표기 = 섹터 번호+글자+번호(예 10B1, 좌표 규칙은 `map.ts` 미확인); LF는 `options.lostFleet`. 실제 판 예 `engine/fixtures/Beta-2.json`(기본판). 다음 = 받아올지 사용자 결정(판단 없음).
+
+## 2장 결과표 199 (2027-01-01 HANDOFF 2장에서 그대로 이동, 220d 정리 때)
+
+| 사이클 | 내용 | 결과 | 상태 |
+|---|---|---:|---|
+| 199 | **tf_reserve 관찰 — command, A/B 아님**(E797 · E798, 0189ed0; 막힌 좌석 그릇 III 3 남기기) — 198 스펙 + tf_reserve, 183 같은 12시드 × 1판, R3 멈춤, d49641fc, **9분** | **깨끗**(12/12, 오류 · 타임아웃 · 폴백 0). tf_reserve **16**번. 막힌 좌석 다음 라운드 첫 차례 그릇 III ≥3 **7/32 → 11/34**, 1–3R 광산 **104 → 103**, 첫 연방 R3 이하 28 → 30/48 (`lab/scratch_199_check.py`). 막힌 라운드 그릇 III 소비 합계 198과 같은 수준(id4 20 · id3 14 · id5 12 · id6 11 …) | 관찰: 효과 없음(잡음 안). 원인 ③ 범위 — tf_reserve는 그 결정에서 ore_terraform이 광산을 금지할 때만 평가(`owner_bans.py:743–763`), 같은 라운드 다른 차례엔 풀림. 검수 절 없음. 코드 · 배포 변경 없음, lab 큐 비어 있음. **다음 제안(큐 안 넣음, 5a E799)**: (ㄱ) 막힌 좌석-라운드 기억해 라운드 끝 · 다음 라운드 테라포밍까지 유지 + 200 R3(≈10분) (ㄴ) E796 (ㄴ); 봇 추천 (ㄱ) |
+
+## 5a E887 (2027-01-01 HANDOFF 5a에서 그대로 이동, E910 커밋 때)
+
+- E887(2026-12-30 21:50) **206-gate-quartet-a-one-game 완료** → 사이클 문서 `research/strategy/cycles/206-gate-quartet-a-one-game.md`. 깨끗 1/1(오류 · 폴백 0, 4.6분, skipped 줄 없음 · 종족 4행 → 집계 유효). 6R 결성 수(`federation_token_counts.py --list`): **아이비츠 3 · 파이락 2 · 란티다 2 · 네블라 1**(네블라 R6 하나뿐, VP 48 — 나머지 91–103). R1–R3 결성 4좌석 합 2. 한 판이라 관문 판정 없음, 미달 후보 = 파이락 · 란티다 · 네블라. 파이락 · 란티다는 둘째 연방이 R6(183r 「기회 없음」 모양과 같은지 미측정). 결과 쪽 검수 절 없음. 코드 · 배포 변경 없음. **사용자 답 대기(큐 안 넣음)**: (ㄱ) 207 quartet-b 한 판(같은 스펙 · 집계 · 유효 조건, ≈5분 lab) (ㄴ) 미달 세 종족 `federation_chances.py` 합법 결성 기회 셈(봇 턴) (ㄷ) 네블라 explain(봇 턴, 다섯 판 뒤 미달 종족과 묶어서). 봇 추천 (ㄱ).
