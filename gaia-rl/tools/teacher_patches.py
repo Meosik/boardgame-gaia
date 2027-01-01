@@ -1559,10 +1559,11 @@ UPGRADE_COSTS = {'trading_station': (2, 6), 'research_lab': (3, 5),
 BUDGET_KEYS = ('ore', 'credits', 'qic')
 
 
-def _budget_pays(resources, owed_ore, owed_credits):
-    """Can the owed upgrades still be paid from stock plus the rulebook free conversions?"""
+def _budget_pays(resources, owed_ore, owed_credits, extra_qic=0):
+    """Can the owed upgrades still be paid from stock plus the rulebook free conversions?
+    extra_qic: QIC obtainable as a free action (BalTaks gaiaformer -> 1 QIC)."""
     power = resources['power']['bowl3']
-    gap = max(0, owed_ore - resources['ore'] - resources['qic'])
+    gap = max(0, owed_ore - resources['ore'] - resources['qic'] - extra_qic)
     power -= 3*gap
     return power >= 0 and resources['credits'] + power >= owed_credits
 
@@ -1618,6 +1619,7 @@ def opening_budget_scores(env, snapshot, scores, target, deadline):
     """Block the moves that would leave less than the owed upgrades cost (see above)."""
     from dataclasses import asdict
     import bgg_openings.planning as planning
+    from bgg_openings.fixed import _gaiaformer_qic
     from bgg_openings.inventory import building_counts
     from current_actions.conservation import BLOCKED, PREFIX, blocked
     from four_factions.preparation import check_time
@@ -1633,7 +1635,8 @@ def opening_budget_scores(env, snapshot, scores, target, deadline):
         return scores
     owed_ore, owed_credits = owed
     held = player['resources']
-    if (_guide['budget_guard'] or _part(player, 'budget_guard')) and not _budget_pays(held, owed_ore, owed_credits):
+    if (_guide['budget_guard'] or _part(player, 'budget_guard')) and not _budget_pays(
+            held, owed_ore, owed_credits, extra_qic=_gaiaformer_qic(player)):
         # 068 p001 Taklons (7 ore, 1 QIC, no bowl-III power; TS 2 + RL 3 + AC 6 owed): the chain
         # cannot be paid from what is held, so reserving for it only loses the mine and the round
         # ends at 1RL+1M. Nothing is blocked until a leech or an action makes the chain payable.
@@ -1669,7 +1672,8 @@ def opening_budget_scores(env, snapshot, scores, target, deadline):
                       if remaining is not None else None) or (owed_ore, owed_credits)
         if still_owed == (0, 0):
             continue
-        if not _budget_pays(resources, *still_owed):
+        if not _budget_pays(resources, *still_owed,
+                            extra_qic=_gaiaformer_qic(after['state']['players'][actor])):
             masked[i] = (BLOCKED, PREFIX+f'opening budget: {still_owed[0]} ore {still_owed[1]} credits '
                          f'still owed by the {target} upgrades')
     return masked

@@ -187,6 +187,19 @@ class OpeningBudgetTests(unittest.TestCase):
         self.saved = dict(tp._guide)
         self.addCleanup(lambda: tp._guide.update(self.saved))
 
+    def test_budget_pays_counts_extra_qic(self):
+        # lab 223 pair-006 BalTaks: ore 4, qic 1, one spare gaiaformer, owed 6 ore 6 credits
+        held = {'ore': 4, 'credits': 7, 'qic': 1, 'power': {'bowl3': 0}}
+        self.assertFalse(tp._budget_pays(held, 6, 6))
+        self.assertTrue(tp._budget_pays(held, 6, 6, extra_qic=1))
+
+    def test_gaiaformer_qic_only_for_baltaks(self):
+        from bgg_openings.fixed import _gaiaformer_qic
+        player = {'faction': 'BalTaks', 'gaiaformers_total': 1, 'gaiaformers_deployed': 0,
+                  'gaiaformers_in_gaia_area': 0, 'resources': {'spent_gaia_formers': 0}}
+        self.assertEqual(_gaiaformer_qic(player), 1)
+        self.assertEqual(_gaiaformer_qic({**player, 'faction': 'Geodens'}), 0)
+
     def test_chain_costs_count_only_the_upgrades_still_owed(self):
         from bgg_openings.catalog import parse_buildings as b
         self.assertEqual(tp.chain_costs(b('2M'), b('1AC+2M'), 'Geodens'), (11, 17))
