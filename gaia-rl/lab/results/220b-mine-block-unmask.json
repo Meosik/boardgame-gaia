@@ -1,0 +1,17 @@
+{
+ "name": "220b-mine-block-unmask",
+ "kind": "command",
+ "status": "done",
+ "note": "사용자 1-1 「진행해」(220 토론 1/1 · 2/2 뒤 ⏩): 고친 lab/scratch_220_block_trace.py(e371849 — 좌표 → 사유 목록, round_queue로 막힌 결정은 큐를 지우고 다시 골라 가려진 사유를 꺼냄)로 220과 같은 8좌석 R1–R3 재생. 검증: 좌석마다 처음 세 줄이 220과 같음(agree = decisions, dec_all_blocked 합 92, dec_rq 합 53). 읽을 것: 좌석 마지막 줄 stale check(220의 'no mine live and no compared plan had a mine' 33결정을 new coords / same coords, ban lifted (open without queue) / same coords, still banned without queue로 나눔, 합 33), 상세 줄은 lab/scratch_220b_out/<run>-s<seat>.txt. 판정은 리뷰 턴에서: still banned가 다수면 막힘 원인은 큐가 아니라 금지(QIC 거리 · big_first 등), new coords · open이 다수면 낡은 큐 → round_queue 재계획 스위치 후보. 새 판 없음, 좌석당 1–3분(재선택 한 번 더), 예상 ≈15분, 제한 1시간.",
+ "host": "agentmaco",
+ "commit": "c157a110",
+ "started_at": "2027-01-01T14:25:47+09:00",
+ "finished_at": "2027-01-01T14:33:39+09:00",
+ "command": [
+  "bash",
+  "-c",
+  "for a in 'lab-206-gate-quartet-a-one-game 2' 'lab-206-gate-quartet-a-one-game 3' 'lab-207-gate-quartet-b-one-game 2' 'lab-208-gate-quartet-c-one-game 1' 'lab-209-gate-quartet-d-one-game 0' 'lab-209-gate-quartet-d-one-game 3' 'lab-210-gate-quartet-e-one-game 0' 'lab-210-gate-quartet-e-one-game 1'; do echo \"== $a\"; \"$0\" lab/scratch_220_block_trace.py $a lines || { echo \"failed $a\"; fail=1; }; done; exit ${fail:-0}",
+  "/home/sohegi/projects/gaia-lab/gaia-rl/.venv/bin/python"
+ ],
+ "exit_code": 0
+}
