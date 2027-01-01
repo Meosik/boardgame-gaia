@@ -159,7 +159,7 @@ def making_info(audit, before, index):
             'todo': [a['type'] for a in todo]}
 
 
-def rs_off_choose(cond, mines, cands, snapshot, state, player):
+def rs_off_choose(cond, mines, cands, snapshot, state, player, recorded):
     """Re-choose with the range_site ban off; cond 'keep' leaves the seat queue, 'clear' pops it."""
     import owner_bans
     from economy.teacher import range_qic
@@ -192,6 +192,7 @@ def rs_off_choose(cond, mines, cands, snapshot, state, player):
     chosen = cands[idx]['action']
     chose_mine = is_mine(chosen)
     return {'map': cmap, 'has_open': any('open' in v for v in cmap.values()), 'chose_mine': chose_mine,
+            'index': idx, 'chosen_type': chosen.get('type'), 'changed': idx != recorded,
             'type': chosen.get('type') if chose_mine else None,
             'coord': chosen.get('coord') if chose_mine else None, 'qic': qic,
             'rs_left': any(x.startswith('owner 2026-12-21') for v in cmap.values() for x in v)}
@@ -264,15 +265,19 @@ for row in rows:
                               (', new coords' if has_new else ', same coords')
                         stale[key] += 1
                         for cond in ('keep', 'clear'):
-                            res_c = rs_off_choose(cond, mines, cands, snapshot, state, player)
+                            res_c = rs_off_choose(cond, mines, cands, snapshot, state, player, row['index'])
                             rs_off[f'{cond} decisions'] += 1
                             rs_off[f'{cond} open'] += res_c['has_open']
                             rs_off[f'{cond} chose mine'] += res_c['chose_mine']
                             rs_off[f'{cond} rs_left'] += res_c['rs_left']
+                            if res_c['changed']:
+                                rs_off[f'{cond} changed'] += 1
+                                rs_off[f'{cond} changed to {res_c["chosen_type"]}'] += 1
                             if not res_c['has_open']:
                                 for reason in {x for v in res_c['map'].values() for x in v}:
                                     rs_off[f'{cond} next {reason}'] += 1
-                            desc += f" | rs_off {cond} {res_c['map']} chose {res_c['type']}@{res_c['coord']} qic {res_c['qic']}"
+                            desc += f" | rs_off {cond} {res_c['map']} chose {res_c['type']}@{res_c['coord']} qic {res_c['qic']}" \
+                                    f" changed {res_c['changed']} to {res_c['chosen_type']} recorded {cands[row['index']]['action'].get('type')}"
                     desc += f" | unmasked {unmasked_map}"
                     left = [a['type'] for a in (saved or {}).get('todo') or ()]
                     desc += f" | queue left {left} made step {made and made['step']} ({seat_dec-made['dec']} dec ago); " \
