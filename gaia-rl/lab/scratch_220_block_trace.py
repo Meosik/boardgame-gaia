@@ -139,16 +139,20 @@ def making_info(audit, before, index):
     mine_idx = [i for i, c in enumerate(cands) if is_mine(c['action'])]
     mine_reasons = Counter(reason_of(scores[i]).split(':')[0] for i in mine_idx
                            if i < len(scores) and reason_of(scores[i]) is not None)
+    mine_map = {}
+    for i in mine_idx:
+        r = reason_of(scores[i]) if i < len(scores) else 'noscore'
+        mine_map[str(cands[i]['action'].get('coord'))] = 'open' if r is None else r.split(':')[0]
     player = before['state']['players'][seat]
     res = {k: player['resources'].get(k) for k in ('ore', 'credits', 'knowledge', 'qic')}
-    return {'step': before.get('step'), 'live_mines': live_mines, 'plans': n_plans,
+    return {'step': before.get('step'), 'live_mines': live_mines, 'plans': n_plans, 'mine_map': mine_map,
             'mine_cands': len(mine_idx), 'mine_reasons': dict(mine_reasons), 'res': res, 'nav': navigation(player),
             'chosen': round(plan['value'], 1) if plan else None,
             'best_mine': round(best_mine, 1) if best_mine is not None else None,
             'todo': [a['type'] for a in todo]}
 
 
-tot, rq_kind, prune_codes, lines = Counter(), Counter(), Counter(), []
+tot, rq_kind, prune_codes, lines, stale = Counter(), Counter(), Counter(), [], Counter()
 made, seat_dec = None, 0
 snapshot = json.loads(env.snapshot_json())
 for row in rows:
@@ -171,6 +175,7 @@ for row in rows:
             if mines and len(reasons) == len(mines) and all(reasons.values()):
                 tot['dec_all_blocked'] += 1
                 kinds = {r.split(':')[0] for r in reasons.values()}
+                now_map = {str(cands[i]['action'].get('coord')): r.split(':')[0] for i, r in reasons.items()}
                 player = state['players'][seat]
                 codes = Counter(prune_code(state, player, cands, i) for i, r in reasons.items() if r.startswith(PRUNE))
                 prune_codes.update(codes)
@@ -188,18 +193,26 @@ for row in rows:
                     else:
                         kind = 'mines live, no compared plan had a mine'
                     rq_kind[kind] += 1
+                    if kind == 'no mine live and no compared plan had a mine':
+                        old_map = made['mine_map']
+                        if any(c not in old_map for c in now_map):
+                            stale['new coords'] += 1
+                        elif any(not old_map[c].startswith(RQ) and now_map[c].startswith(RQ) for c in now_map):
+                            stale['same coords, a making-time ban now lifted'] += 1
+                        else:
+                            stale['same coords, still banned'] += 1
                     left = [a['type'] for a in (saved or {}).get('todo') or ()]
                     desc += f" | queue left {left} made step {made and made['step']} ({seat_dec-made['dec']} dec ago); " \
                             f"at making live mines {made and made['live_mines']} of {made and made['mine_cands']} {made and made['mine_reasons']}, " \
                             f"res {made and made['res']} nav {made and made['nav']}, " \
-                            f"plans {made and made['plans']}, chosen {made and made['chosen']}, best mine plan {made and made['best_mine']}" \
+                            f"plans {made and made['plans']}, chosen {made and made['chosen']}, best mine plan {made and made['best_mine']}, " \
+                            f"making mine map {made and made['mine_map']}" \
                             if made else ' | no making recorded'
                 if codes:
                     desc += f" | prune {dict(codes)}"
                 from four_factions.value import navigation
                 now_res = {k: player['resources'].get(k) for k in ('ore', 'credits', 'knowledge', 'qic')}
-                coords = sorted(str(cands[i]['action'].get('coord')) for i in mines)
-                desc += f" | now res {now_res} nav {navigation(player)} mines at {coords}"
+                desc += f" | now res {now_res} nav {navigation(player)} mines now {now_map}"
                 lines.append(desc)
     before = snapshot
     env.step(row['decision_id'], row['index'])
@@ -220,4 +233,8 @@ print(f"{run_dir.name[4:7]} s{seat} {result['factions'][seat]} {dict(tot)}")
 print(f"  rq by making: {dict(rq_kind.most_common())}")
 print(f"  prune entries (mine x decision): {dict(prune_codes.most_common())}")
 if os.environ.get('TRACE_LINES') or (len(sys.argv) > 3 and sys.argv[3] == 'lines'):
-    print('\n'.join(lines))
+    out = Path('lab/scratch_220b_out')/f'{run_dir.name}-s{seat}.txt'
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text('\n'.join(lines) + '\n')
+    print(f'  lines -> {out}')
+print(f'  stale check (33 class): {dict(stale)}')
