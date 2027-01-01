@@ -1,0 +1,17 @@
+{
+ "name": "220-mine-block-trace",
+ "kind": "command",
+ "status": "done",
+ "note": "사용자 1-1 「해」(219 토론 1/1 · 2/2 뒤 ⏩): lab/scratch_220_block_trace.py로 적게 지은 8좌석(206 s2 네블라 · s3 란티다, 207 s2 아이타, 208 s1 제노스, 209 s0 팅커로이드 · s3 타클론, 210 s0 테란 · s1 다카니안) R1–R3의 광산 후보가 전부 막힌 결정(219에서 92)을 하나씩 추적. 읽을 것: 좌석마다 dec_all_blocked가 219와 같은지(검증) · agree/decisions, round_queue로 막힌 결정을 계획이 만들어진 결정의 상태로 나눈 수(큐 자체에 나중 광산 / 광산 든 계획이 비교돼 지거나 비김 / 광산 열림인데 광산 든 계획 비교 없음 / 광산 없고 광산 계획도 없음), 가지치기 표가 자른 광산의 항목(P1 2단계 이상 테라포밍 · 연구 3 미만, P2 QIC 2 이상 거리, P4 천연 가이아 QIC 부족, fed_spread · fed_tokens · fed_up · 기타), 결정마다 남은 계획 수 목록과 만든 단계. 판정은 리뷰 턴에서. 새 판 없음, 좌석당 0.5–2분, 예상 ≈10분, 제한 1시간.",
+ "host": "agentmaco",
+ "commit": "d2e3eebe",
+ "started_at": "2027-01-01T11:30:28+09:00",
+ "finished_at": "2027-01-01T11:35:11+09:00",
+ "command": [
+  "bash",
+  "-c",
+  "for a in 'lab-206-gate-quartet-a-one-game 2' 'lab-206-gate-quartet-a-one-game 3' 'lab-207-gate-quartet-b-one-game 2' 'lab-208-gate-quartet-c-one-game 1' 'lab-209-gate-quartet-d-one-game 0' 'lab-209-gate-quartet-d-one-game 3' 'lab-210-gate-quartet-e-one-game 0' 'lab-210-gate-quartet-e-one-game 1'; do echo \"== $a\"; \"$0\" lab/scratch_220_block_trace.py $a || { echo \"failed $a\"; fail=1; }; done; exit ${fail:-0}",
+  "/home/sohegi/projects/gaia-lab/gaia-rl/.venv/bin/python"
+ ],
+ "exit_code": 0
+}
