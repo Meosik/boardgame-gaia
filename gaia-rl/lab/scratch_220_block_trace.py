@@ -1,0 +1,210 @@
+"""E907 (219 debate 1/1): trace every R1-R3 decision of one seat whose mine-like candidates are all blocked.
+
+Same replay as scratch_218_mine_blocks.py (one seat per process, the seat's teacher rebuilt from the manifest,
+teacher.choose at each of its decisions, observe after every move). Extra per all-blocked decision:
+- round_queue (E537): the queue kept in teacher.memory before this decision (its remaining moves), the decision
+  that made it (step, how many decisions ago, fresh plan or carried), and at that making decision: were mines
+  live, the chosen plan's value and the best compared complete plan that has a mine among its moves this round.
+  _block_out keeps the first reason only, so a mine tagged round_queue was live under every earlier layer.
+- prune (E362): which pruning entry cut each mine, recomputed on the current state: P1 (2+ terraforming steps,
+  terraforming research < 3) / P2 (2+ QIC range) / P4 (natural Gaia without the QIC) / P5 (Gleens) / Xenos R8-4a /
+  fed_spread / fed_tokens / fed_up / other.
+
+  usage: scratch_220_block_trace.py RUN_DIR SEAT
+"""
+import gzip
+import json
+import math
+import os
+import sys
+from collections import Counter
+from importlib import import_module
+from pathlib import Path
+
+os.environ.update(GAIA_ENGINE_FIXES_2='1', GAIA_RESOURCE_BALANCE='1',
+                  GAIA_FEDERATION_SATELLITE_CAP='4,5', GAIA_FEDERATION_ONE_ROUTE='1')
+ROOT = Path(__file__).resolve().parents[1]
+ENGINE = Path.home()/'projects/gaia-lab/gaia-rl/runs/lab-211-gate-ordinal-chances-engine'   # 211's build
+os.environ['GAIA_ENGINE_COPY'] = str(ENGINE)
+sys.path[:0] = [str(ENGINE), str(ROOT/'python'), str(ROOT/'tools')]
+run_dir, seat = Path(sys.argv[1]), int(sys.argv[2])
+if not run_dir.is_absolute():
+    run_dir = Path.home()/'projects/gaia-lab/gaia-rl/runs'/run_dir
+manifest = json.loads((run_dir/'manifest.json').read_text())
+game = next(run_dir.glob('pair-*/game-*'))
+result = json.loads((game/'result.json').read_text())
+arm = 'A' if seat in result['a_seats'] else 'B'
+spec = manifest['teachers'][arm]
+sys.path.insert(0, spec['source'])
+clock_spec = dict(manifest['clock'])
+if clock_spec.pop('fast_copy', False):
+    import fast_teacher
+    fast_teacher.install()
+from gaia_rl import Environment  # noqa: E402
+from faction_teachers.clock import AdaptiveClock  # noqa: E402
+
+comparisons = clock_spec.pop('comparisons', None)
+clock_spec.pop('preset', None)
+if spec.get('comparisons') is not None:
+    comparisons = spec['comparisons']
+if comparisons is not None:
+    import budget_teacher
+    budget_teacher.install(comparisons, max_seconds=spec.get('max_seconds'))
+    if spec.get('horizon_incomes') is not None:
+        budget_teacher.set_horizon(spec['horizon_incomes'])
+clock = AdaptiveClock(**clock_spec)
+module, _, attribute = spec['factory'].partition(':')
+teacher = getattr(import_module(module), attribute)(
+    result['seed'], target_seconds=clock.target_seconds, maximum_seconds=clock.long_seconds,
+    adaptive_clock=clock, **spec['kwargs'])
+import round_queue  # noqa: E402
+import teacher_patches as tp  # noqa: E402
+
+env = Environment(result['seed'], 2000)
+teacher.bind(env)
+with gzip.open(game/'decisions.jsonl.gz', 'rt') as f:
+    rows = [json.loads(line) for line in f]
+PREFIX = 'conservation blocked: '
+RQ, PRUNE = 'round_queue', 'prune'
+
+
+def is_mine(action):
+    t = action.get('type', '') if isinstance(action, dict) else ''
+    return 'Build' in t or 'Mine' in t
+
+
+def reason_of(score):
+    reason = str(score[1]) if len(score) > 1 else ''
+    if reason.startswith(PREFIX):
+        return reason[len(PREFIX):]
+    if isinstance(score[0], float) and math.isinf(score[0]):
+        return reason or 'blocked'
+    return None
+
+
+def queue_of():
+    return ((getattr(teacher, 'memory', None) or {}).get(round_queue.KEY) or {}).get(str(seat))
+
+
+def prune_code(state, player, cands, i):
+    action = cands[i]['action']
+    try:
+        verdict = tp._prune_mine(state, player, action)
+    except Exception as e:        # noqa: BLE001
+        return f'error {type(e).__name__}'
+    if verdict:
+        from economy.teacher import RING, path_distance
+        from four_factions.value import navigation
+        coord = action['coord']
+        kind = state['board']['hexes'][coord]['planet']['planet_type']
+        starts = [s['hex'] for s in player['structures']]
+        qic = max(0, (path_distance(state, starts, coord)-navigation(player)+1)//2) if starts else 0
+        if kind == 'Gaia':
+            return 'P4 natural Gaia without QIC' if player['faction'] != 'Xenos' or player['resources']['qic'] < qic+1 \
+                else 'Xenos R8-4a'
+        if qic >= 2:
+            return 'P2 range 2+ QIC'
+        if player['faction'] == 'Gleens':
+            return 'P5 Gleens terraform'
+        return 'P1 2+ steps, terraforming < 3'
+    for name, fn in (('fed_spread', lambda: tp._fed_spread_out(state, player, cands)),
+                     ('fed_tokens', lambda: tp._fed_tokens_out(state, seat, cands)[0]),
+                     ('fed_up', lambda: tp._fed_up_out(state, seat, cands))):
+        try:
+            if i in (fn() or ()):
+                return name
+        except Exception:         # noqa: BLE001
+            pass
+    return 'other (power_tf/tile/conv/family restore)'
+
+
+def making_info(audit, before, index):
+    """At the decision that made a queue: mines live, chosen plan value, best compared plan with a mine this round."""
+    scores = (audit or {}).get('scores') or []
+    cands = before['candidates']
+    live_mines = sum(1 for i, c in enumerate(cands) if is_mine(c['action']) and i < len(scores) and reason_of(scores[i]) is None)
+    plan = round_queue.chosen(audit, before, index)
+    rnd = before['state']['round']
+    best_mine, n_plans = None, 0
+    for p in (audit or {}).get('plans') or ():
+        if not p.get('complete'):
+            continue
+        n_plans += 1
+        first = cands[p['first']]['action'] if isinstance(p.get('first'), int) and p['first'] < len(cands) else {}
+        if is_mine(first) or any(is_mine(a) for a in round_queue.moves(p, rnd)):
+            if best_mine is None or p['value'] > best_mine:
+                best_mine = p['value']
+    todo = round_queue.moves(plan, rnd) if plan else []
+    return {'step': before.get('step'), 'live_mines': live_mines, 'plans': n_plans,
+            'chosen': round(plan['value'], 1) if plan else None,
+            'best_mine': round(best_mine, 1) if best_mine is not None else None,
+            'todo': [a['type'] for a in todo]}
+
+
+tot, rq_kind, prune_codes, lines = Counter(), Counter(), Counter(), []
+made, seat_dec = None, 0
+snapshot = json.loads(env.snapshot_json())
+for row in rows:
+    state = snapshot['state']
+    if state['round'] > 3:
+        break
+    ours = snapshot.get('player') == seat
+    if ours:
+        saved = queue_of()
+        _, index = teacher.choose(snapshot)
+        audit = teacher.last_audit or {}
+        if 'ActionPhase' in str(state['phase']):
+            seat_dec += 1
+            scores = audit.get('scores') or []
+            cands = snapshot['candidates']
+            mines = [i for i, c in enumerate(cands) if is_mine(c['action'])]
+            reasons = {i: reason_of(scores[i]) for i in mines if i < len(scores)}
+            tot['agree'] += index == row['index']
+            tot['decisions'] += 1
+            if mines and len(reasons) == len(mines) and all(reasons.values()):
+                tot['dec_all_blocked'] += 1
+                kinds = {r.split(':')[0] for r in reasons.values()}
+                player = state['players'][seat]
+                codes = Counter(prune_code(state, player, cands, i) for i, r in reasons.items() if r.startswith(PRUNE))
+                prune_codes.update(codes)
+                desc = f"  R{state['round']} step {row['step']} mines {len(mines)} {sorted(kinds)}"
+                if RQ in kinds:
+                    tot['dec_rq'] += 1
+                    if not saved or made is None:
+                        kind = 'queue without a recorded making'
+                    elif any('Build' in t or 'Mine' in t for t in made['todo']):
+                        kind = 'the queue itself has a mine later'
+                    elif made['best_mine'] is not None:
+                        kind = 'a mine plan was compared and lost or tied'
+                    elif made['live_mines'] == 0:
+                        kind = 'no mine live and no compared plan had a mine'
+                    else:
+                        kind = 'mines live, no compared plan had a mine'
+                    rq_kind[kind] += 1
+                    left = [a['type'] for a in (saved or {}).get('todo') or ()]
+                    desc += f" | queue left {left} made step {made and made['step']} ({seat_dec-made['dec']} dec ago) " \
+                            f"{'fresh' if made and made['fresh'] else 'carried'}; at making live mines {made and made['live_mines']}, " \
+                            f"plans {made and made['plans']}, chosen {made and made['chosen']}, best mine plan {made and made['best_mine']}" \
+                            if made else ' | no making recorded'
+                if codes:
+                    desc += f" | prune {dict(codes)}"
+                lines.append(desc)
+    before = snapshot
+    env.step(row['decision_id'], row['index'])
+    snapshot = json.loads(env.snapshot_json())
+    teacher.observe(before, row['index'], snapshot)
+    if ours and 'ActionPhase' in str(before['state']['phase']):
+        entry = queue_of()
+        if entry is None:
+            made = None
+        elif saved is None or entry['round'] != saved['round'] or entry['todo'] != saved['todo'][1:]:
+            made = {**making_info(teacher.last_audit, before, row['index']), 'step': row['step'], 'dec': seat_dec, 'fresh': True}
+            tot['queues_made'] += 1
+
+# Three lines per seat by default: the lab result page keeps only the output's tail (219 lost 9 of 11 seats).
+# TRACE_LINES=1 adds one line per all-blocked decision (the remaining queue, when it was made, the prune entries).
+print(f"{run_dir.name[4:7]} s{seat} {result['factions'][seat]} {dict(tot)}")
+print(f"  rq by making: {dict(rq_kind.most_common())}")
+print(f"  prune entries (mine x decision): {dict(prune_codes.most_common())}")
+if os.environ.get('TRACE_LINES'):
+    print('\n'.join(lines))
