@@ -87,10 +87,11 @@ print(f"settings comparisons {comparisons} horizon {horizon if comparisons is no
 
 import four_factions.preparation as prep  # noqa: E402
 LEAVES = []
-PART_KEYS = ('vp', 'standings', 'research', 'materials', 'income', 'booster', 'booster_pass', 'buildings', 'ships',
+PART_KEYS = ('vp', 'standings', 'research', 'materials', 'power', 'former_qic', 'income', 'booster', 'booster_pass', 'buildings', 'ships',
              'expansion', 'gaia', 'research_options', 'fed_progress', 'leech', 'tiles')
 import guide_value as gv_mod  # noqa: E402
-_gp = {'depth': 0, 'inner': 0, 'parts': None, 'calls': []}
+_gp = {'depth': 0, 'inner': 0, 'parts': None, 'calls': [], 'cap_loss': 0.0}
+_orig_materials = gv_mod.materials
 
 
 def _wrap_callee(owner, name, key):
@@ -107,6 +108,11 @@ def _wrap_callee(owner, name, key):
         finally:
             _gp['inner'] -= 1
         try:
+            if name == 'balanced_materials' and owner is gv_mod and len(a) >= 2:
+                _gp['cap_loss'] += float(_orig_materials(a[0], a[1])) - float(out)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
             if key == 'booster' and key in _gp['parts']:
                 _gp['parts'][key] = max(_gp['parts'][key], float(out))
             elif key == 'booster':
@@ -122,10 +128,10 @@ def _wrap_callee(owner, name, key):
 for _name, _key in (('income_term', 'income'), ('_booster_value', 'booster'), ('booster_pass_vp', 'booster_pass'),
                     ('colony_options', 'expansion'), ('lf_research_options', 'research_options'),
                     ('federation_progress', 'fed_progress'), ('lf_leech_value', 'leech'), ('leech_value', 'leech'),
-                    ('_guide_tiles', 'tiles'), ('former_qic_value', 'materials'), ('lf_power_value', 'materials')):
+                    ('_guide_tiles', 'tiles'), ('former_qic_value', 'former_qic'), ('lf_power_value', 'power')):
     _wrap_callee(teacher_patches, _name, _key)
 for _name, _key in (('research_value', 'research'), ('balanced_materials', 'materials'), ('materials', 'materials'),
-                    ('power_value', 'materials'), ('ships_value', 'ships'), ('green_tokens_value', 'ships')):
+                    ('power_value', 'power'), ('ships_value', 'ships'), ('green_tokens_value', 'ships')):
     _wrap_callee(gv_mod, _name, _key)
 for _name, _key in (('standings', 'standings'), ('gaia_value', 'gaia'), ('expansion_value', 'expansion'),
                     ('research_options', 'research_options')):
@@ -155,13 +161,13 @@ def _recording_guide_potential(state, actor, *a, **kw):
         return _orig_guide_potential(state, actor, *a, **kw)
     _gp['depth'] += 1
     player = state['players'][actor]
-    _gp['parts'], _gp['n_structures'] = {}, len(player['structures'])
+    _gp['parts'], _gp['n_structures'], _gp['cap_loss'] = {}, len(player['structures']), 0.0
     try:
         total = _orig_guide_potential(state, actor, *a, **kw)
         parts = _gp['parts']
         parts['vp'] = float(player['vp'])
         parts['inline'] = float(total) - sum(parts.values())
-        _gp['calls'].append({'parts': parts, 'total': float(total), 'charge': bool(teacher_patches._charge.get('active'))})
+        _gp['calls'].append({'parts': parts, 'total': float(total), 'cap_loss': _gp['cap_loss'], 'charge': bool(teacher_patches._charge.get('active'))})
     finally:
         _gp['depth'] -= 1
         _gp['parts'] = None
@@ -205,7 +211,7 @@ def _recording_leaf(snapshot, actor, root_player, *a, **kw):
                         parts[_k] = 0.0
                 if not teacher_patches._guide.get('charge_vp'):
                     parts['vp'] = 0.0
-            rec.update(gp_parts=parts, gp_total=call['total'], leaf_adj=float(value) - sum(parts.values()),
+            rec.update(gp_parts=parts, gp_total=call['total'], cap_loss=call['cap_loss'], leaf_adj=float(value) - sum(parts.values()),
                        model='charge' if call['charge'] else 'guide')
         LEAVES.append(rec)
     except Exception:  # noqa: BLE001
@@ -331,7 +337,7 @@ def explain_block(rnd, row, cls, cands, gains, snap):
                     else:
                         total = sum(s.values()) + match['leaf_adj']
                         print('    leaf_split ' + ' '.join(f"{k} {s.get(k, 0.0):.2f}" for k in PART_KEYS)
-                              + f" inline {s.get('inline', 0.0):.2f} leaf_adj {match['leaf_adj']:.2f} model {match['model']}")
+                              + f" inline {s.get('inline', 0.0):.2f} leaf_adj {match['leaf_adj']:.2f} cap_loss {match.get('cap_loss', 0.0):.2f} model {match['model']}")
                         print(f"    sum_check {total - (p['value'] + loss):.2e}")
             except Exception as exc:
                 print(f'    terms error {exc!r}')
