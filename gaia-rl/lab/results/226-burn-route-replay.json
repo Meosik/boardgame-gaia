@@ -1,0 +1,17 @@
+{
+ "name": "226-burn-route-replay",
+ "kind": "command",
+ "status": "done",
+ "note": "E921 ⏩(코덱스 이상 없음). E919/E920 스위치 burn_route_r1(4ff2f76 · dd604e1 · 3d733db, 기본 꺼짐)을 켠 채 발타크 좌석 둘을 lab/scratch_221_replay.py --switch burn_route_r1(7e19a6b: 루트 스위치 발동 · 가이아포머 규칙 발동 · R1 태움 줄 기록)로 재생, R1–R3. ① 222 좌석 = 221 런 pair-001/game-0-A23 s1(B팔), ② 223 좌석 = 223 런 pair-006/game-1-A13 s3(A팔, 실패 덤프가 나온 판). 판정(사전 등록): 건강 = 두 재생이 예외 없이 R3 끝까지(‘No eligible continuation’ 0). 발동 읽기(코덱스 메모): 'root hit burn_route_r1' 수와 R1 줄을 기록; 223에서 R1 줄 중 기록된 태움 결정에 root hit burn_route_r1이 있으면 「새 규칙이 루트에서 작동」, 그 결정에 former True면 「가이아포머 규칙(academy_former_index)이 먼저 반환 → 새 규칙은 그 결정에서 검사 안 됨」, 둘 다 없으면 「루트에선 발동 없음」(롤아웃 안 발동은 이 재생으로 못 봄). 재생은 기록된 수를 따라가므로 agree는 참고. 효과 판정 없음(빈도 2건). 예상: 224 재생 좌석 1개 수 분 → 둘 ≈10분, 제한 1시간.",
+ "host": "agentmaco",
+ "commit": "d1ccd5c1",
+ "started_at": "2027-01-02T15:23:24+09:00",
+ "finished_at": "2027-01-02T15:24:22+09:00",
+ "command": [
+  "bash",
+  "-c",
+  "echo '== 222 seat'; \"$0\" lab/scratch_221_replay.py lab-221-rs-queue-free-activation-r3 pair-001/game-0-A23 1 --switch burn_route_r1 || echo '222 replay failed'; echo '== 223 seat'; \"$0\" lab/scratch_221_replay.py lab-223-rs-queue-free-stage2-r3 pair-006/game-1-A13 3 --switch burn_route_r1 || echo '223 replay failed'",
+  "/home/sohegi/projects/gaia-lab/gaia-rl/.venv/bin/python"
+ ],
+ "exit_code": 0
+}
