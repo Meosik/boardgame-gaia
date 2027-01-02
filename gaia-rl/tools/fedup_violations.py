@@ -58,6 +58,11 @@ def scan_game(game_dir, rel, stats):
             print(f'{rel}: replay diverged at step {step}; game scan stopped')
             break
         action = snapshot['candidates'][row['index']]['action']
+        recorded = (row.get('chosen') or {}).get('action')
+        if recorded is not None and recorded != action:
+            # Same index, different menu (teacher_ab writes chosen = candidates[index], debate 1/1).
+            print(f'{rel}: replay diverged at step {step} (recorded move differs); game scan stopped')
+            break
         target = tp._fed_up_target(action)
         federated = {str(h) for h in player.get('federated_hexes') or []}
         if target is not None and target[0] in federated:
@@ -97,7 +102,10 @@ def main():
     args = parser.parse_args()
     stats = collections.defaultdict(collections.Counter)
     total = 0
-    for game_dir in game_dirs(args.paths):
+    games = list(game_dirs(args.paths))
+    if not games:
+        print('replay diverged: no game found (0 games) - count invalid')
+    for game_dir in games:
         rel = str(game_dir)
         for base in args.paths:
             try:
