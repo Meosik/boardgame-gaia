@@ -6,7 +6,7 @@ B = long(자기 12수 + 지평 2) 여섯 결정 s155 · s55 · s78 · s179 · s9
 Pre-registered verdict (탐색용): (가') base 고른 계획 − 순증 계획(첫 수 gain 1) leaf_split |최대| 항(booster · inline 따로), 한 항 5/9 이상이면
 그 항 단가 점검, 아니면 R1–R3 charge / R4–R6 guide로 나눔, 229f와 최대 항이 바뀐 결정 적음. (나) 같은 goal 양쪽 완주끼리, 분모 = 순증 계획이
 base보다 수입 경계를 더 넘은 결정(최대 6), 3 미만 판정 안 함, 분모 중 순증 수로 바뀐 결정 과반이면 「자기 3수 · 지평 1 롤아웃이 순증 건물 수입을 못 봄」 후보,
-아니면 「롤아웃 길이 탓 아님」.
+아니면 「과반 전환 근거 없음」(「롤아웃 길이 탓 아님」으로 단정하지 않음), n/분모 병기.
 결정: 다카니안 210 s141 · s155 · s204, 네블라 206 s55 · s78 · s179, 타클론 209 s94, 팅커로이드 209 s59, 아이타 207 s184.
 agentmaco, commit ee8865e8, 2027-01-03 01:53 → 02:09(16분). Result: lab/results/229g-power-chances-long.md,
 전체 출력 runs/lab-229g-power-chances-long.txt, 집계 `gaia-rl/lab/scratch_229g_review.py`(229f 스크립트에서 adj · booster 합치기 뺌, long 조건).
@@ -43,15 +43,14 @@ agentmaco, commit ee8865e8, 2027-01-03 01:53 → 02:09(16분). Result: lab/resul
 | R3 s94 | Upgrade/46 그대로 | PI · current-choice · root-61 · track-plan 모두 0→1 | 예 | 아니오 |
 | R2 s59 | ResearchAdvance/26 그대로 | current-choice · root-24 · target-mine 모두 1→2 | 예 | 아니오 |
 
-**분모 4 (≥ 3), 순증으로 바뀜 1/4 → 과반 아님 → 사전 분기 「롤아웃 길이 탓 아님」.**
+**분모 4 (≥ 3), 순증으로 바뀜 1/4 → 과반 아님 → 사전 분기 「과반 전환 근거 없음」(1/4; 판정 불가 2 = s155 · s179).**
 
 ## Reading (HANDOFF 1 order)
 
 - (가') ① 표본 9, 탐색 판정. ② 발동: leaf_split이 고친 잎 식을 나눴고 sum_check 0. ③ 결론은 229f와 같음 — **차를 만드는 항이 결정마다 달라 한 항 단가 고치기 A/B 근거 없음**.
-  guide 쪽 inline 2/4(s204 · s184)는 둘 다 +4 대 fed_progress −1로 값 차 3인 작은 차이라 guide 과반 아님. 남은 묶음은 229f와 같이 광산 대신 패스 · 무료 행동
-  s141 · s179(와 s55 둘째 항)의 **materials +8.8–12.7 > 광산 vp + buildings** 3/9.
+  guide 쪽 inline 2/4(s204 · s184)는 둘 다 +4 대 fed_progress −1로 값 차 3인 작은 차이라 guide 과반 아님. 남은 묶음: 광산 대신 패스 · 무료 행동 s141 · s179는 materials +12.7 · +8.8 > 광산 계획의 vp+buildings 차(−7.75 · −8.33, s179는 ships +4.4도 고른 쪽); s55는 순증 수가 Upgrade라 광산 묶음 아님(최대 research −11.4, 둘째 materials +10.3).
 - (나) ① 분모 4 중 1은 작은 수지만 사전 규칙 안. ② 발동: long 계획 14/16이 round4까지 가고 수입 경계가 분모 넷 모두 하나씩 더 넘음(0→1, 1→2) — 길이 손잡이는 이번엔 실제로 작동.
-  ③ 결론: **수입을 한 번 더 봐도 넷 중 셋은 같은 비순증 수를 고름** → 「자기 3수 · 지평 1이 순증 건물 수입을 못 봐서」는 주된 원인이 아님.
+  ③ 결론: **수입을 한 번 더 봐도 넷 중 셋은 같은 비순증 수를 고름** → 이 네 결정에서는 길이를 늘려도 과반 전환 근거 없음(n=4, 「길이 탓 아님」으로 단정하지 않음).
   s78(R3 네블라)만 Upgrade로 바뀜 — R3 결정이 base에서 수입 0(4라운드 상한 전 자기 3수 정지)이던 경우라, 수입 0 결정에서만 길이가 영향 준 한 사례.
   s155 · s179는 long에서 순증 계획이 공통 goal로 남지 않아 분모 밖(비교 계획 구성이 바뀜) — 판정 불가 둘.
 - ⑤ 측정 창: 이 표본은 R2–R6 결정이고 수입 경계 하나 더까지만 봄; 그 이상은 시험 안 함.
@@ -61,8 +60,7 @@ agentmaco, commit ee8865e8, 2027-01-03 01:53 → 02:09(16분). Result: lab/resul
 
 ## Proposal (user decision, nothing queued)
 
-- (ㄱ) materials 묶음 봇 턴 분석(E943 (ㄴ)): s141 · s179 · s55에서 materials 하위 값(안 쓴 광석 · 돈 · 지식 · QIC 단가 × 양)과 광산의 vp + buildings를
-  같은 단위로 나란히, 단가의 출처(사용자 값 E865/E869 · 자료 claim)를 대조 — 단가가 자료와 어긋나면 그 단가 A/B 후보, 맞으면 「교사가 맞게 남김」으로 닫음. 비용 봇 턴 1(새 lab 없음).
+- (ㄱ) materials 봇 턴 분석(E943 (ㄴ)): s141 · s179는 광산 계획, s55는 Upgrade 계획과 — 각 결정의 실제 순증 계획 leaf_split(vp · buildings · research · ships) 차를 materials 하위 값(자원별 단가 × 양)과 같은 단위로 나란히, 단가 출처(사용자 값 E865 · E869 · 자료 claim) 대조. 단가가 어긋나면 그 단가 A/B 후보; 맞으면 「단가 문제 아님」으로만 적음(자원을 남긴 판단이 옳다는 결론은 아님). 비용 봇 턴 1(새 lab 없음).
 - (ㄴ) E940 (ㄷ) 남은 막힘 116결정 사유(lab command ≈30분).
 - (ㄷ) s78 한 결정: long에서 Upgrade로 바뀐 항 차(봇 턴 explain, 가치 낮음).
 Bot recommendation: (ㄱ) → (ㄴ).
