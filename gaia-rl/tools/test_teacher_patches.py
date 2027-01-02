@@ -4746,6 +4746,68 @@ class FedUpCapTests(unittest.TestCase):
         tp._guide.pop('fed_up_cap')
         self.assertEqual(self.out(self.snap(acts)), set())
 
+    def _install_follow_up(self, paths=None, route=None):
+        """Install E925's wrappers over stub inner functions; restore the originals afterwards."""
+        from current_actions import conservation
+        from action_purpose import teacher as purpose
+        import resource_plans.funding as funding
+        import four_factions.teacher as native
+        for holder, name in ((conservation, 'critical_paths'), (funding, 'critical_paths'), (native, 'critical_proofs'),
+                             (purpose.PurposeTeacher, 'route_value')):
+            self.addCleanup(setattr, holder, name, getattr(holder, name))
+        conservation.critical_paths = lambda env, snap, i: paths
+        native.critical_proofs = lambda env, snap, i, branch, after: paths
+        purpose.PurposeTeacher.route_value = route or (lambda *a: (-12.0, None))
+        tp.install_fed_up_follow_up()
+        return conservation, purpose
+
+    def test_e925_qic_proof_drops_federated_academy(self):
+        # lab 208 HadschHallas step 93: QicToOre promised a federated Academy; only an outside target may stay
+        from current_actions.conservation import identity
+        aca_in = self.up('0,0', {'Academy': 'Science'})
+        pi_out = self.up('5,5', 'PlanetaryInstitute')
+        snap = self.snap([{'type': 'FreeAction', 'kind': 'QicToOre', 'count': 1}])
+        conservation, _ = self._install_follow_up(paths={'after': {identity(aca_in), identity(pi_out)}})
+        self.assertEqual(conservation.critical_paths(None, snap, 0), {'after': {identity(pi_out)}})
+        conservation, _ = self._install_follow_up(paths={'after': {identity(aca_in)}})
+        self.assertEqual(conservation.critical_paths(None, snap, 0), {})      # no purpose left -> QicToOre blocked
+        import resource_plans.funding as funding
+        import four_factions.teacher as native
+        self.assertIs(funding.critical_paths, conservation.critical_paths)
+        self.assertEqual(native.critical_proofs(None, snap, 0, None, None), {})
+        # over free_conversions (a wrapper with __wrapped__): emptied -> "allowed, no follow-up", not blocked
+        stub = lambda env, s, i: {'after': {identity(aca_in)}, tp._NOT_BLOCKED: set()}
+        stub.__wrapped__ = stub
+        self.assertEqual(tp._fed_up_capped(stub)(None, snap, 0), {tp._NOT_BLOCKED: set()})
+        only = lambda env, s, i: {'after': {identity(aca_in)}}
+        only.__wrapped__ = only
+        self.assertEqual(tp._fed_up_capped(only)(None, snap, 0), {tp._NOT_BLOCKED: set()})
+        tp._guide.pop('fed_up_cap')
+        self.assertEqual(conservation.critical_paths(None, snap, 0), {'after': {identity(aca_in)}})   # off: unchanged
+
+    def test_e925_purpose_score_skips_banned_follow_up(self):
+        from action_purpose import teacher as purpose
+        aca_in = self.up('0,0', {'Academy': 'Science'})
+        mine = {'type': 'Build', 'coord': '9,9'}
+        after = self.snap([aca_in, mine])
+        after['state']['round'] = 2
+        before = self.snap([])
+        before['state']['round'] = 2
+        calls = []
+        _, purpose = self._install_follow_up(route=lambda *a: calls.append(a) or (1.0, 'inner'))
+        teacher = mock.Mock(base_rank=lambda snap: [(80.0, 'aca'), (30.0, 'mine')])
+        with mock.patch.object(purpose, 'conversion_loss', lambda *a: 0.0):
+            score, action = purpose.PurposeTeacher.route_value(teacher, before, after, set(), [])
+        self.assertEqual(action, mine)
+        self.assertAlmostEqual(score, 27.0)
+        self.assertEqual(calls, [])
+        only = self.snap([aca_in])
+        only['state']['round'] = 2
+        with mock.patch.object(purpose, 'conversion_loss', lambda *a: 0.0):
+            self.assertEqual(purpose.PurposeTeacher.route_value(teacher, before, only, set(), []), (-12.0, None))
+        tp._guide.pop('fed_up_cap')
+        self.assertEqual(purpose.PurposeTeacher.route_value(teacher, before, after, set(), []), (1.0, 'inner'))
+
     def test_prune_indices_never_empties_menu(self):
         snap = self.snap([self.up('0,0', 'PlanetaryInstitute')])
         with mock.patch.object(tp, '_prune_mine', lambda *a: None), \
@@ -4764,8 +4826,10 @@ class FedUpCapTests(unittest.TestCase):
         from four_factions.timed import TimedPreparationTeacher
         seen = []
         with mock.patch.object(TimedPreparationTeacher, 'observe', lambda self, b, i, a: None), \
-                mock.patch.object(TimedPreparationTeacher, 'choose', lambda self, s: seen.append(dict(tp._fed_up_used))):
+                mock.patch.object(TimedPreparationTeacher, 'choose', lambda self, s: seen.append(dict(tp._fed_up_used))), \
+                mock.patch.object(tp, 'install_fed_up_follow_up') as follow_up:
             tp.install_fed_up_cap()
+            follow_up.assert_called_once_with()
             teacher = TimedPreparationTeacher.__new__(TimedPreparationTeacher)
             teacher.memory = {}
             snap = self.snap([self.up('0,0', 'ResearchLab'), self.up('5,5', 'ResearchLab'), self.up('2,0', 'Academy')])

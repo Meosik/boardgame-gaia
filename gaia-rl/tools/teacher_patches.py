@@ -8852,6 +8852,100 @@ def install_fed_up_cap():
         choose._fed_up = True
         choose.__wrapped__ = inner_choose
         TimedPreparationTeacher.choose = choose
+    install_fed_up_follow_up()
+
+
+def _fed_up_banned(state, actor, actions):
+    """Indices of `actions` (a decision menu) that _fed_up_out blocks; empty when fed_up_cap is off."""
+    return _fed_up_out(state, actor, [{'action': a} for a in actions])
+
+
+def _fed_up_paths(snapshot, paths):
+    """A follow-up proof (state identity -> required action identities) without fed_up-banned upgrades (E925). A state
+    whose required actions are all banned is dropped; other keys stay as they are (free_conversions' "allowed, no
+    follow-up" key holds an empty set and is kept), like owner_bans.capped_paths."""
+    if not paths or _guide.get('fed_up_cap') is None:
+        return paths
+    actor, state = snapshot['player'], snapshot['state']
+    menu_rest = [c['action'] for c in snapshot.get('candidates') or ()]
+    out = {}
+    for key, required in paths.items():
+        ordered, actions = [], []
+        for r in sorted(required):
+            try:
+                action = json.loads(r)
+            except (TypeError, ValueError):
+                action = None
+            if isinstance(action, dict):
+                ordered.append(r)
+                actions.append(action)
+        # Targets first; the decision's own menu follows so _fed_up_out's outside-upgrade test sees it.
+        banned = {ordered[i] for i in _fed_up_banned(state, actor, actions + menu_rest) if i < len(ordered)}
+        kept = set(required) - banned
+        if required and not kept:
+            continue
+        out[key] = kept
+    return out
+
+
+def _fed_up_capped(fn):
+    """Wrap a QIC follow-up proof function with _fed_up_paths; when that empties a real proof and fn is
+    free_conversions' wrapper (it has __wrapped__), return its "allowed, no follow-up" answer instead of an empty
+    (= blocked) one — the same convention as owner_bans._capped."""
+    inner = getattr(fn, '__wrapped__', None)
+    def wrapped(env, snapshot, *rest):
+        result = _fed_up_paths(snapshot, fn(env, snapshot, *rest))
+        if not result and inner is not None:
+            return {_NOT_BLOCKED: set()}
+        return result
+    wrapped.__wrapped__ = inner if inner is not None else fn
+    wrapped._fed_up = True
+    return wrapped
+
+
+def install_fed_up_follow_up():
+    """E925 (lab 208 HadschHallas steps 93-94): a free conversion's purpose must not be a fed_up-banned upgrade.
+    The QicToOre proof (current_actions.conservation.critical_paths) promised a federated Academy, the next decision's
+    「complete the verified QIC conversion follow-up」 blocked everything else, so the prune table (fed_up included) would
+    have emptied the menu and _block_out lifted it whole. Same leak in the purpose score (PurposeTeacher.route_value:
+    「native-legal follow-up」). Both now skip follow-ups _fed_up_out blocks; with no other follow-up the conversion gets
+    no purpose (QicToOre: blocked as 'no minimum-cost ... completion', as before the leak). Owner 12-17 (fed_up kept in
+    every round) and 12-13 (a ban ships with its planning-side fix)."""
+    from current_actions import conservation
+    from action_purpose import teacher as purpose
+    import resource_plans.funding as funding
+    import four_factions.teacher as native
+    # The same holders and wrapping convention as owner_bans.install_follow_up_cap (_capped): installed after
+    # install_free_conversions, so __wrapped__ keeps pointing at the frozen baseline proof.
+    if not getattr(conservation.critical_paths, '_fed_up', False):
+        paths = _fed_up_capped(conservation.critical_paths)
+        conservation.critical_paths = paths
+        funding.critical_paths = paths
+    if not getattr(native.critical_proofs, '_fed_up', False):
+        native.critical_proofs = _fed_up_capped(native.critical_proofs)
+    inner_route = purpose.PurposeTeacher.route_value
+    if not getattr(inner_route, '_fed_up', False):
+        def route_value(self, before, after, already_legal, actions):
+            if _guide.get('fed_up_cap') is None:
+                return inner_route(self, before, after, already_legal, actions)
+            out = _fed_up_banned(after['state'], after['player'], [c['action'] for c in after['candidates']])
+            if not out:
+                return inner_route(self, before, after, already_legal, actions)
+            # Same body as PurposeTeacher.route_value, minus the fed_up-banned follow-ups.
+            values = self.base_rank(after)
+            options = [(value, c['action']) for i, (c, (value, _)) in enumerate(zip(after['candidates'], values))
+                       if i not in out and purpose.productive(c['action']) and purpose.key(c['action']) not in already_legal]
+            if not options:
+                return -12.0, None
+            value, action = max(options, key=lambda item: item[0])
+            p = before['player']
+            penalty = purpose.conversion_loss(before['state']['players'][p], after['state']['players'][p], actions,
+                                              before['state']['round'])
+            score = .9*value-penalty
+            return (score, action) if score > 0 else (-12.0, None)
+        route_value._fed_up = True
+        route_value.__wrapped__ = inner_route
+        purpose.PurposeTeacher.route_value = route_value
 
 
 def prune_indices(snapshot):
