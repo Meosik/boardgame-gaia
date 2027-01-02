@@ -46,7 +46,9 @@ command · 재생이라 충전 판정 없음(사전 등록).
 ## Proposal (user decision, nothing queued)
 
 - (ㄱ) `scratch_221_replay.py`에 `--tail`: 기록을 다 적용한 뒤 다음 차례가 그 좌석이면(223 = step 40, 예외 난 결정) 교사로 한 번 더 고르고
-  루트 발동 · 고른 수를 출력(다음 차례가 다른 좌석이면 그렇다고 출력하고 종료 1). 223 좌석을 스위치 끔/켬 두 번. 판정: 둘 다 예외 0, 켬에서
-  root hit burn_route_r1 ≥1 · 고른 수가 태움 아님; 끔은 참고. Sonnet 수정 + lab ≈5분.
+  고른 수를 출력(다음 차례가 다른 좌석이면 그렇다고 출력하고 종료 1). 발동명 `burn_route_r1`은 pa_first 예외(`owner_bans.py:1131`)와
+  burn_needless 차단(`teacher_patches.py:4420`)이 같이 쓰므로(토론 1/1), `burn_needless_scores`를 감싸 그 결정의 루트에서 **태움 후보 수 ·
+  BURN_NEEDLESS_REASON으로 새로 막힌 태움 후보 수**를 따로 출력. 223 좌석을 스위치 끔/켬 두 번. 판정: 둘 다 예외 0, 켬에서 태움 후보 ≥1이
+  전부 burn_needless로 막힘 **그리고** 고른 수가 태움 아님; 끔은 참고(막힘 0 예상). Sonnet 수정 + lab ≈5분.
 - (ㄴ) (ㄱ)이 통과하면 burn_route_r1을 발타크 기본에 넣을지 판단(빈도 2건이라 A/B 없이, E919 판단 그대로) — 봇 턴.
 - 봇 추천: (ㄱ) → (ㄴ).
