@@ -1086,6 +1086,29 @@ def pa_first_ok(state, actor, action, live_power_action):
     return rate * (action.get('count') or 1) < PA_FIRST_MIN_POWER
 
 
+def _burn_route_exempt(env, snapshot, scores, state, actor, out, blocked):
+    """Indices of `out` that are PowerToOre/PowerToCredit steps of the coach's proven burn route (E919)."""
+    candidates = snapshot['candidates']
+    steps = {i for i in out if candidates[i]['action'].get('type') == 'FreeAction'
+             and candidates[i]['action'].get('kind') in ('PowerToOre', 'PowerToCredit') and not blocked(scores[i])}
+    if not steps:
+        return set()
+    if not any(j not in steps and blocked(scores[j]) and 'complete verified power spend' in str(scores[j][1])
+               for j in range(len(candidates))):
+        return set()
+    res = state['players'][actor]['resources']
+    for k, c in enumerate(candidates):
+        if c['action'].get('type') != 'PowerAction' or blocked(scores[k]):
+            continue
+        try:
+            after = json.loads(env.preview_state_json(snapshot['decision_id'], k))['players'][actor]['resources']
+        except Exception:
+            return set()
+        if after['ore'] > res['ore'] or after['credits'] > res['credits']:
+            return set()
+    return steps
+
+
 def pa_first_scores(env, snapshot, scores):
     found = _acting(snapshot)
     if not found:
@@ -1098,6 +1121,14 @@ def pa_first_scores(env, snapshot, scores):
     if not live_pa:
         return scores
     out = {i for i, c in enumerate(candidates) if not pa_first_ok(state, actor, c['action'], live_pa)}
+    if out and tp._guide.get('burn_route_r1') and state['round'] == 1 and env is not None:
+        # E919 (owner 2027-01-02 delegated: pa_first kept, narrow R1 exemption): a conversion that is a step of the
+        # coach's proven burn route (every other move blocked 'complete verified power spend') stays when no live
+        # power action gives the missing ore/credits.
+        exempt = _burn_route_exempt(env, snapshot, scores, state, actor, out, blocked)
+        if exempt:
+            out -= exempt
+            tp.switch_hit('burn_route_r1', snapshot)
     if not out:
         return scores
     result = tp._block_out(scores, out, PA_FIRST_REASON)

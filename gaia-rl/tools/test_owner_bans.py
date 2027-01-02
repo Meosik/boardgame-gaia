@@ -976,6 +976,49 @@ class PaFirstTests(unittest.TestCase):
         self.assertEqual(live(owner_bans.pa_first_scores(None, s, scores)), [True, False, True])
 
 
+class _PreviewEnv:
+    def __init__(self, after):
+        self.after = after       # candidate index -> resources after the move
+
+    def preview_state_json(self, decision_id, index):
+        return json.dumps({'players': [{'resources': self.after[index]}]})
+
+
+class BurnRouteR1PaFirstTests(unittest.TestCase):
+    """E919: the coach's PowerToOre step of a proven burn route is not banned by pa_first in round 1."""
+    REASON = PREFIX + 'complete verified power spend'
+
+    def run_(self, flag=True, round_=1, pa_after=None):
+        actions = [free('PowerToOre', 1), free('QicToOre', 1), POWER_ACTION, PASS]
+        s = art_snap(actions, (0, 0, 6), round_=round_)
+        s['decision_id'] = 3
+        s['state']['players'][0]['resources'].update({'ore': 1, 'credits': 5})
+        scores = [(1.0, 'a'), (BLOCKED, self.REASON), (0.5, 'b'), (BLOCKED, self.REASON)]
+        env = _PreviewEnv({2: pa_after or {'ore': 1, 'credits': 5}})
+        tp = owner_bans._tp()
+        saved = tp._guide.get('burn_route_r1')
+        tp._guide['burn_route_r1'] = flag
+        try:
+            return live(owner_bans.pa_first_scores(env, s, scores))
+        finally:
+            if saved is None:
+                tp._guide.pop('burn_route_r1', None)
+            else:
+                tp._guide['burn_route_r1'] = saved
+
+    def test_exempt_with_switch_on(self):
+        self.assertEqual(self.run_(), [True, False, True, False])
+
+    def test_switch_off_blocks(self):
+        self.assertEqual(self.run_(flag=False), [False, False, True, False])
+
+    def test_round_2_blocks(self):
+        self.assertEqual(self.run_(round_=2), [False, False, True, False])
+
+    def test_power_action_giving_ore_blocks(self):
+        self.assertEqual(self.run_(pa_after={'ore': 3, 'credits': 5}), [False, False, True, False])
+
+
 UPGRADE_PI = {'type': 'Upgrade', 'coord': '0,0', 'to': 'PlanetaryInstitute'}
 BUILD = {'type': 'Build', 'coord': '2,0'}
 CONVERT = {'type': 'FreeAction', 'kind': 'BurnPower', 'count': 1}

@@ -4365,6 +4365,57 @@ def academy_former_index(snapshot, scores):
                  if _free_kind(c['action'], 'GaiaformerToQic', 1) and not blocked(scores[i])), None)
 
 
+BURN_NEEDLESS_REASON = 'E919: no burn while the opening core is payable without it (burn_route_r1)'
+BURN_NEEDLESS_STEPS = ('GaiaformerToQic', 'QicToOre', 'PowerToOre', 'PowerToCredit')
+
+
+def burn_needless_scores(env, snapshot, scores):
+    """E919: round 1, block BurnPower when the opening core upgrade is reachable over free conversions without it."""
+    import json
+    import bgg_openings.fixed as fixed
+    import owner_bans
+    from current_actions.conservation import blocked
+    state, actor = snapshot['state'], snapshot.get('player')
+    if (env is None or actor is None or state['round'] != 1 or 'ActionPhase' not in state['phase']):
+        return scores
+    player = state['players'][actor]
+    core = fixed.target_kind(player['faction'])
+    if core is None or any(s['kind'] == core for s in player.get('structures') or ()):
+        return scores
+    candidates = snapshot['candidates']
+    burns = {i for i, c in enumerate(candidates) if c['action'].get('type') == 'FreeAction'
+             and c['action'].get('kind') == 'BurnPower' and not blocked(scores[i])}
+    if not burns:
+        return scores
+    live_pa = any(c['action'].get('type') == 'PowerAction' and not blocked(scores[i]) for i, c in enumerate(candidates))
+
+    def reaches(snap, depth):
+        cands = snap['candidates']
+        if any(c['action'].get('type') == 'Upgrade' and c['action'].get('to') == core for c in cands):
+            return True
+        if depth >= 4:
+            return False
+        for i, c in enumerate(cands):
+            a = c['action']
+            if (a.get('type') != 'FreeAction' or a.get('kind') not in BURN_NEEDLESS_STEPS
+                    or not owner_bans.pa_first_ok(snap['state'], actor, a, live_pa)):
+                continue
+            try:
+                nxt = json.loads(env.fork(snap['decision_id'], i).snapshot_json())
+            except Exception:
+                continue
+            if nxt.get('player') == actor and reaches(nxt, depth + 1):
+                return True
+        return False
+
+    if not reaches(snapshot, 0):
+        return scores
+    result = _block_out(scores, burns, BURN_NEEDLESS_REASON)
+    if result is not scores:
+        switch_hit('burn_route_r1', snapshot)
+    return result
+
+
 def install_fixed_academy():
     import bgg_openings.fixed as fixed
     import four_factions.preparation as p
@@ -4418,6 +4469,8 @@ def install_fixed_academy():
         former = academy_former_index(snapshot, scores)
         if former is not None:
             return _block_out(scores, set(range(len(scores)))-{former}, 'former to QIC pays the academy ore (E491)')
+        if _guide.get('burn_route_r1'):
+            scores = burn_needless_scores(env, snapshot, scores)
         before = scores
         scores, _ = fixed.enforce(env, snapshot, scores, self.memory)
         if both:
@@ -11141,6 +11194,11 @@ SWITCHES['rs_queue_free'] = {
     'flag': 'rs_queue_free', 'status': 'trial', 'entry': 'E909', 'hits': True,
     'what': 'rounds 1-3: a kept round queue with no mine while every mine left needs range QIC off a federation-plan site -> queue dropped and '
             'range_site (owner 2026-12-21) lifted on that root decision only (lab 220c: 0/33 open with the queue kept, 24/33 with both off)'}
+SWITCHES['burn_route_r1'] = {
+    'flag': 'burn_route_r1', 'status': 'trial', 'entry': 'E919', 'hits': True,
+    'what': 'round 1: pa_first stays off the PowerToOre/PowerToCredit steps of the fixed coach\'s proven burn route when no live power action gives '
+            'the missing ore/credits (owner_bans.pa_first_scores); and BurnPower is blocked while the opening core upgrade is reachable over '
+            'gaiaformer/QIC/power conversions without it (teacher_patches.burn_needless_scores)'}
 SWITCH_HITS = []        # (switch, snapshot steps); teacher_ab clears it before each choice and keeps the root decision's names
 
 

@@ -4134,6 +4134,72 @@ class _ShipEnv:
         return _ShipBranch(self.afters[index])
 
 
+class _BurnSnapEnv:
+    """fork(decision_id, index) -> the snapshot after that candidate; afters maps (decision_id, index) -> snapshot."""
+    def __init__(self, afters):
+        self.afters = afters
+
+    def fork(self, decision_id, index):
+        return _ShipBranch(self.afters[(decision_id, index)])
+
+
+def _burn_snap(decision_id, actions, structures=(), round_=1, player=0):
+    me = {'faction': 'Ambas', 'structures': [{'kind': k, 'hex': '0,0'} for k in structures]}
+    return {'decision_id': decision_id, 'player': player, 'steps': decision_id,
+            'state': {'round': round_, 'phase': 'ActionPhase', 'players': [me]},
+            'candidates': [{'action': a} for a in actions]}
+
+
+class BurnNeedlessTests(unittest.TestCase):
+    """E919: no burn while the opening core is payable without it."""
+    BURN = {'type': 'FreeAction', 'kind': 'BurnPower', 'count': 1}
+    FORMER = {'type': 'FreeAction', 'kind': 'GaiaformerToQic', 'count': 1}
+    Q2O = {'type': 'FreeAction', 'kind': 'QicToOre', 'count': 1}
+    UP = {'type': 'Upgrade', 'coord': '0,0', 'to': 'Academy'}
+    PASS = {'type': 'Pass'}
+
+    def run_(self, root_actions, afters, round_=1, scores=None):
+        import bgg_openings.fixed as fixed
+        snap = _burn_snap(1, root_actions, round_=round_)
+        scores = scores or [(1.0, 'a')] * len(root_actions)
+        saved = dict(tp._guide)
+        tp._guide['burn_route_r1'] = True
+        try:
+            with mock.patch.object(fixed, 'target_kind', return_value='Academy'):
+                return tp.burn_needless_scores(_BurnSnapEnv(afters), snap, scores), scores
+        finally:
+            tp._guide.clear()
+            tp._guide.update(saved)
+
+    def live(self, scores):
+        from current_actions.conservation import blocked
+        return [not blocked(s) for s in scores]
+
+    def test_blocks_burn_when_two_step_path_reaches_upgrade(self):
+        root = [self.BURN, self.FORMER, self.PASS]
+        mid = _burn_snap(2, [self.Q2O, self.PASS])
+        end = _burn_snap(3, [self.UP, self.PASS])
+        out, _ = self.run_(root, {(1, 1): mid, (2, 0): end})
+        self.assertEqual(self.live(out), [False, True, True])
+
+    def test_keeps_burn_without_path(self):
+        root = [self.BURN, self.FORMER, self.PASS]
+        mid = _burn_snap(2, [self.PASS])
+        out, scores = self.run_(root, {(1, 1): mid})
+        self.assertIs(out, scores)
+
+    def test_keeps_burn_when_blocking_would_empty_menu(self):
+        root = [self.BURN, self.UP]
+        scores = [(1.0, 'a'), (BLOCKED, PREFIX + 'x')]
+        out, _ = self.run_(root, {}, scores=scores)
+        self.assertIs(out, scores)
+
+    def test_round_2_unchanged(self):
+        root = [self.BURN, self.UP, self.PASS]
+        out, scores = self.run_(root, {}, round_=2)
+        self.assertIs(out, scores)
+
+
 class ShipNowTests(unittest.TestCase):
     SPEC = 'teacher-a-search4-h1-guide-r1-charge3-lf-more-vm-lf-ts-ships-menu1-all-tier-passlast-shipnow-cap60-p2.json'
     BASE_SPEC = 'teacher-a-search4-h1-guide-r1-charge3-lf-more-vm-lf-ts-ships-menu1-all-tier-passlast-cap60-p2.json'
