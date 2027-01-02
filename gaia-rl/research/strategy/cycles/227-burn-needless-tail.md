@@ -40,9 +40,11 @@ chosen 0 in both. Off/on choose the same move at every decision.
   not chosen anyway".
 - ② activation: the switch is wired (called only when on) but in both seats it has now changed 0 moves (226: 222 seat 0
   hits, correct — burn needed; 227: 223 seat 0 blocks). The E920 dump result "223 = burn forbidden (gaiaformer → QIC →
-  ore 2 → academy)" came from a back-computed pre-burn state; at the real tail state the path was not found. Likely
-  reason (not checked): the gaiaformer → QIC step was already spent at step 23 in the real game, so the dumped 4-step path
-  does not exist here. Not investigated further because the chosen move is not a burn either way.
+  ore 2 → academy)" came from a back-computed pre-burn state; at the real tail state the path was not found. The
+  difference between the two states is **unchecked**: the gaiaformer → QIC at step 23 does not explain it by itself,
+  because the 223 exception dump still holds 1 gaiaformer (Codex memo, E925). Not investigated further because the chosen
+  move is not a burn either way.
+- Closed (E925, after a clean Codex round): burn_route_r1 not adopted, code kept, switch off; E914 (ㄱ) resolved.
 - ③ the failure that started this thread (E914 (ㄱ) BalTaks `No eligible continuation`) is gone at this seat with the
   switch off — so the fix was a37cda5/08edbc0, not burn_route_r1.
 - Observed frequency of a burn the rule would block: 0 of 2 seats → no A/B can read it.
