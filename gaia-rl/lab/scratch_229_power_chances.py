@@ -16,6 +16,7 @@ reasons come from the final root scores ('conservation blocked: ...' or -inf).
 conds mode (E932, debate 1/1: thresholds are in the queue note): every all_blocked decision is re-chosen
 under clear_queue (seat round queue popped), prune_off (pruning tables E362 off) and both, then classified
 again with the same gains; per condition: n, opened, chose_gain, len_mismatch, error (+ _nf = not formed).
+joint (debate 1/1, E933): per-decision overlap of the conditions; both_only = opened only when both layers are off
 """
 import copy
 import gzip
@@ -157,9 +158,11 @@ for row in rows:
             cls = ('no_cand' if not gains else 'open' if opened else 'missing_only' if missing else 'all_blocked')
             if conds_mode and cls == 'all_blocked':
                 formed_dec = atype(cands[rec]) == 'FormFederation'
+                op = {}
+                sfx = [''] if formed_dec else ['', '_nf']
                 for cond in ('clear_queue', 'prune_off', 'both'):
                     cc = conds[cond]
-                    sfx = [''] if formed_dec else ['', '_nf']
+                    op[cond] = False
                     try:
                         idx_c, scores_c = rechoose(cond, snapshot)
                     except Exception:  # noqa: BLE001
@@ -169,6 +172,7 @@ for row in rows:
                         continue
                     blocked_c, missing_c = blocked_reasons(scores_c, gains)
                     opened_c = [i for i in gains if i not in blocked_c and i not in missing_c]
+                    op[cond] = bool(opened_c)
                     for s in sfx:
                         cc['n' + s] += 1
                         cc['opened' + s] += bool(opened_c)
@@ -179,6 +183,16 @@ for row in rows:
                     else:
                         for r in set(blocked_c.values()):
                             cc['left:' + r] += 1
+                qo, po = op['clear_queue'], op['prune_off']
+                for s in sfx:
+                    jj = conds['joint']
+                    jj['n' + s] += 1
+                    jj['q_only' + s] += qo and not po
+                    jj['p_only' + s] += po and not qo
+                    jj['q_and_p' + s] += qo and po
+                    jj['union' + s] += qo or po
+                    jj['both_only' + s] += op['both'] and not qo and not po
+                    jj['both_closed_single_open' + s] += (not op['both']) and (qo or po)
             tot['decisions'] += 1
             tot['agree'] += index == rec
             tot['len_mismatch'] += len(scores) != len(cands)
@@ -218,6 +232,8 @@ print(f"{run_dir.name[4:7]} s{seat} {result['factions'][seat]} {dict(tot)}")
 print(f"  outside power at round start {dict(sorted(start_power.items()))}, at stop {outside_power(end_state)}")
 for cond, cc in conds.items():
     print(f"  conds {cond} {({k: v for k, v in cc.items() if not k.startswith(('left:', 'pick:'))})}")
+    if cond == 'joint':
+        continue
     print(f"    left {dict(Counter({k[5:]: v for k, v in cc.items() if k.startswith('left:')}).most_common(6))}")
     print(f"    pick { {k[5:]: v for k, v in cc.items() if k.startswith('pick:')} }")
 for rnd in sorted(by_round):
