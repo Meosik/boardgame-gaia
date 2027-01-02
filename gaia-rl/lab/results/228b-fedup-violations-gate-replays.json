@@ -1,0 +1,17 @@
+{
+ "name": "228b-fedup-violations-gate-replays",
+ "kind": "command",
+ "status": "done",
+ "note": "228b(E928 (ㄱ) ⏩, 코덱스 이상 없음 + 메모 1 반영): 고치기 전(E926 전) 관문 판 206(quartet-a) · 207(quartet-b) · 209(quartet-d) · 210(quartet-e)에 tools/fedup_violations.py 재생만 — 208 밖에도 연방 안 업그레이드 누수(non_lab · over_cap · outside)가 있었는지. 새 판 없음, 228과 같은 엔진 환경 변수. 코덱스 메모 1: 도구는 여러 경로 중 일부 누락을 경고하지 않고 재생 중단 때도 부분 집계를 내므로 판마다 따로 실행하고, 각 판 앞에 '== <판> games=<game 폴더 수>'를 찍음. 판정(사전 등록): 건강 = 네 판 모두 games=1 · 'replay diverged' 줄 없음 · 'EXIT' 줄 없음; 하나라도 어기면 그 판 집계 무효(0건이어도 닫지 않음, 원인 확인 · 재실행). 유효한 네 판 TOTAL 모두 0 → 「208 밖 fed_up 누수 없음」, fed_up 갈래 닫고 관문 본줄기(전력 부족)로; 어느 판이든 > 0 → 그 결정을 explain해 QIC 후속 경로(E926이 이미 막음)인지 다른 경로인지 가리고, 다른 경로면 그 시드만 고친 뒤 관찰 한 판. 예상 ≈10분(빌드 + 재생 4회), 제한 1시간.",
+ "host": "agentmaco",
+ "commit": "61fa3afc",
+ "started_at": "2027-01-02T16:10:44+09:00",
+ "finished_at": "2027-01-02T16:10:47+09:00",
+ "command": [
+  "bash",
+  "-c",
+  "set -e; /home/sohegi/.cargo/bin/cargo build --release --features python --config \"env.PYO3_PYTHON='$0'\"; \"$0\" tools/engine_copy.py runs/lab-228b-fedup-violations-gate-replays-engine; export GAIA_ENGINE_FIXES_2=1 GAIA_RESOURCE_BALANCE=1 GAIA_FEDERATION_SATELLITE_CAP=4,5 GAIA_FEDERATION_ONE_ROUTE=1 GAIA_ENGINE_COPY=\"$PWD/runs/lab-228b-fedup-violations-gate-replays-engine\" PYTHONPATH=\"$PWD/runs/lab-228b-fedup-violations-gate-replays-engine:baseline-teacher-20260917:tools\"; set +e; out=runs/lab-228b-fedup-violations-gate-replays.txt; : > $out; for r in lab-206-gate-quartet-a-one-game lab-207-gate-quartet-b-one-game lab-209-gate-quartet-d-one-game lab-210-gate-quartet-e-one-game; do n=$(ls -d runs/$r/pair-*/game-* 2>/dev/null | wc -l); echo \"== $r games=$n\" >> $out; \"$0\" tools/fedup_violations.py runs/$r >> $out 2>&1 || echo \"EXIT $? $r\" >> $out; done; cat $out; echo '== summary (228b)'; grep -E '^== |diverged|EXIT|TOTAL|non_lab|over_cap|outside' $out | grep -v lab_ok; exit 0",
+  "/home/sohegi/projects/gaia-lab/gaia-rl/.venv/bin/python"
+ ],
+ "exit_code": 0
+}
