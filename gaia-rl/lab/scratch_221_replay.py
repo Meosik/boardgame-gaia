@@ -138,10 +138,14 @@ for row in rows:
         tot['root former rule'] += cap['former']
         chosen_now = snapshot['candidates'][index]['action']
         is_burn = chosen_now.get('type') == 'FreeAction' and 'BurnPower' in json.dumps(chosen_now)
-        if state['round'] == 1 and (names or cap['former'] or is_burn):
+        rec_action = snapshot['candidates'][row['index']]['action']
+        rec_burn = rec_action.get('type') == 'FreeAction' and 'BurnPower' in json.dumps(rec_action)
+        if state['round'] == 1:
+            tot['R1 burn recorded'] += rec_burn
+        if state['round'] == 1 and (names or cap['former'] or is_burn or rec_burn):
             tot['R1 burn chosen'] += is_burn
             lines.append(f"  R1 step {row['step']} chose {chosen_now} agree {index == row['index']} root_hits {names}"
-                         f" former {cap['former']} recorded {row['index']}")
+                         f" former {cap['former']} recorded {row['index']} recorded_action {rec_action}")
         tot['agree'] += index == row['index']
         tot['decisions'] += 1
         recorded_hit = 'rs_queue_free' in (row.get('switch_hits') or [])
