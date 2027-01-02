@@ -31,6 +31,6 @@ for c in MP:
     print('miss_pick', c, sum(MP[c].values()), MP[c].most_common())
 for c, xs in DIFF.items():
     xs = sorted(xs); q = statistics.quantiles(xs, n=4)
-    print('diff', c, len(xs), 'min', xs[0], 'q', [round(v, 2) for v in q], 'max', xs[-1], 'neg', sum(v < 0 for v in xs), 'le1', sum(v <= 1 for v in xs), 'gt5', sum(v > 5 for v in xs), 'formed', FORMED_MISS[c])
+    print('diff', c, len(xs), 'min', xs[0], 'q', [round(v, 2) for v in q], 'max', xs[-1], 'neg', sum(v < 0 for v in xs), 'abs_le1', sum(abs(v) <= 1 for v in xs), 'gt5', sum(v > 5 for v in xs), 'formed', FORMED_MISS[c])
 for k in ['210 s1 Darkanians', '206 s2 Nevlas', '209 s0 Tinkeroids', '209 s3 Taklons']:
     print('top', k, TOP.get(k))
