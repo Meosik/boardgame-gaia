@@ -164,6 +164,10 @@ def _recording_guide_potential(state, actor, *a, **kw):
 
 
 teacher_patches.guide_potential = _recording_guide_potential
+# install_guide_values() copied guide_potential into other modules' `potential`; repoint those too.
+for _module in list(sys.modules.values()):
+    if getattr(_module, 'potential', None) is _orig_guide_potential:
+        _module.potential = _recording_guide_potential
 
 _inner_leaf = prep.leaf_value
 
