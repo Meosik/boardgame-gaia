@@ -4,6 +4,8 @@ import ast, re, sys
 path = sys.argv[1]
 want = {141, 179, 55}
 CHARGE = {'credits': 1.2, 'ore': 4.0, 'knowledge': 4.0, 'qic': 7.0}
+# owner's per-round charges-per-VP rate, gaia-rl/tools/owner_bans.py:1304 (E865), indexed by the leaf's round
+RATE = {0: 1.0, 1: 1.0, 2: 1.2, 3: 1.4, 4: 1.6, 5: 1.8, 6: 2.0}
 cond = None; cur = None; plan = None; out = {}
 for line in open(path):
     s = line.rstrip('\n')
@@ -23,6 +25,9 @@ for line in open(path):
     m = re.match(r'    kinds (.*) res (\{.*\})', s)
     if m and plan is not None:
         plan['kinds'] = m.group(1); plan['res'] = ast.literal_eval(m.group(2)); continue
+    m = re.match(r'    stop (\S+) start_round (-?\d+) end_round (-?\d+) incomes_crossed (\d+)', s)
+    if m and plan is not None:
+        plan['end_round'] = int(m.group(3)); continue
     if s.startswith('    moves') and plan is not None:
         plan['moves'] = s.split(None, 1)[1]; continue
     if s.startswith('    leaf_split') and plan is not None:
@@ -37,12 +42,16 @@ for step, d in sorted(out.items()):
     c = max(ps, key=lambda p: p['value'])
     g = max((p for p in ps if d['gain'].get(p['first']) == 1), key=lambda p: p['value'])
     print(f"== s{step} R{d['rnd']} model {c['model']}")
+    rate = lambda p: RATE[min(max(p.get('end_round', 0), 0), 6)]
     for tag, p in (('chosen', c), ('gain', g)):
         lf = sum(CHARGE[k] * p['res'].get(k, 0) for k in CHARGE)
         print(f"  {tag} {p['goal']} v {p['value']:.2f} moves {p.get('moves')}")
-        print(f"    res {p['res']} LF01 charges {lf:.1f} (= {lf/1.5:.2f} VP) leaf materials {p['split'].get('materials'):.2f}")
+        print(f"    res {p['res']} LF01 charges {lf:.1f} (= {lf/rate(p):.2f} VP at rate {rate(p)}) end_round {p.get('end_round')} leaf materials {p['split'].get('materials'):.2f}")
         print(f"    kinds {p['kinds']}")
     dr = {k: c['res'].get(k, 0) - g['res'].get(k, 0) for k in CHARGE}
     dl = sum(CHARGE[k] * v for k, v in dr.items())
     diffs = {k: c['split'].get(k, 0) - g['split'].get(k, 0) for k in c['split'] if abs(c['split'].get(k, 0) - g['split'].get(k, 0)) > 1e-9}
-    print(f"  res diff chosen-gain {dr} LF01 {dl:.1f} ch = {dl/1.5:.2f} VP; leaf diffs {diffs}")
+    if c.get('end_round') != g.get('end_round'):
+        print(f"  WARNING end_round differs: chosen {c.get('end_round')} gain {g.get('end_round')}")
+    print(f"  rates chosen {rate(c)} gain {rate(g)}")
+    print(f"  res diff chosen-gain {dr} LF01 {dl:.1f} ch = {dl/rate(c):.2f} VP at rate {rate(c)}; leaf diffs {diffs}")
