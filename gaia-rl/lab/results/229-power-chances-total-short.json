@@ -1,0 +1,17 @@
+{
+ "name": "229-power-chances-total-short",
+ "kind": "command",
+ "status": "done",
+ "note": "229(E930 (ㄱ) ⏩, 코덱스 이상 없음 + 메모 1 반영): E901 건물 전력 총량 부족 11좌석(206 s2 네블라 · s3 란티다, 207 s2 아이타, 208 s2 엠바스 · s3 테란, 209 s0 팅커로이드 · s1 지오덴 · s2 모웨이드 · s3 타클론, 210 s1 다카니안 · s2 스페이스 자이언트)에 lab/scratch_229_power_chances.py R1–R6 재생. 전력 = 연방 편입 건물 전력(파워 토큰 아님). 좌석 결정마다(패스 포함) 연방 밖 건물 전력을 올리는 후보(preview 상태로 정확히 잰 순증 > 0)를 후보 없음 no_cand · 전부 막힘 all_blocked · 열림 open · 점수 누락 missing_only로 나누고, 열린 결정에서 고른 수의 순증 < 열린 최대 순증이면 open_chosen_less; 라운드 시작 연방 밖 전력, 전부 막힌 결정의 사유별 결정 수, 패스 줄. 건강: 좌석마다 agree/decisions(재선택 일치, E905는 11/11 중 하드쉬 할라만 31/32), len_mismatch 0, preview_error 0, 'failed' 줄 없음; 어긋난 좌석은 그 좌석 집계 참고만. E931 토론 1/1: 연방 결성(FormFederation)을 고른 결정은 목표 자체라 open_chosen_less에서 빼고 formed · formed_<분류>로 따로 셈; 막은 사유 · 놓친 결정은 좌석별 전부 출력. 판정(사전 등록, 11좌석 결정 합): open_chosen_less가 결성 뺀 결정(decisions − formed)의 20% 이상 → 「기회를 놓친 결정」이 주원인, 그 결정들을 종류별로 explain(봇 턴); all_blocked가 40% 이상 → 「교사 금지가 막음」, 사유 상위 둘을 E905 사유와 대조해 단독 완화 후보 고름; no_cand가 40% 이상 → 「기회 자체 없음」(자원 · 지도), 자원 흐름 쪽으로. 기준 근거: E906 적게 지은 8좌석 광산 기준 후보 없음 36% · 전부 막힘 57% · 열림 7% — 건설 · 업그레이드 전체로 넓히면 열림이 늘 것으로 보고 20%/40%/40%로 둠; 둘 이상 해당하면 비율 큰 쪽 먼저. 전체 출력 runs/lab-229-power-chances-total-short.txt, 결과 끝에 좌석 첫 줄 · 라운드 시작 전력 요약. 봇 시험(209 s3 타클론 R1만): agree 5/5, 전부 막힘 4 · 열림 1(R1 패스, 광석 7 · 돈 15, 열린 우주선 돈 테라포밍 순증 1). 새 판 없음, 좌석당 ≈3–10분, 예상 ≈1.5시간, 제한 3시간.",
+ "host": "agentmaco",
+ "commit": "e178be46",
+ "started_at": "2027-01-02T16:20:52+09:00",
+ "finished_at": "2027-01-02T16:39:29+09:00",
+ "command": [
+  "bash",
+  "-c",
+  "out=runs/lab-229-power-chances-total-short.txt; : > $out; for a in 'lab-206-gate-quartet-a-one-game 2' 'lab-206-gate-quartet-a-one-game 3' 'lab-207-gate-quartet-b-one-game 2' 'lab-208-gate-quartet-c-one-game 2' 'lab-208-gate-quartet-c-one-game 3' 'lab-209-gate-quartet-d-one-game 0' 'lab-209-gate-quartet-d-one-game 1' 'lab-209-gate-quartet-d-one-game 2' 'lab-209-gate-quartet-d-one-game 3' 'lab-210-gate-quartet-e-one-game 1' 'lab-210-gate-quartet-e-one-game 2'; do echo \"== $a\" >> $out; \"$0\" lab/scratch_229_power_chances.py $a 6 >> $out 2>&1 || echo \"failed $a\" >> $out; done; cat $out; echo '== summary (229)'; grep -E '^== |^[0-9]{3} s|outside power|failed|Error' $out; exit 0",
+  "/home/sohegi/projects/gaia-lab/gaia-rl/.venv/bin/python"
+ ],
+ "exit_code": 0
+}
