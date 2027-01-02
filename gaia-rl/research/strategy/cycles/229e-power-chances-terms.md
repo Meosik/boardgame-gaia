@@ -48,9 +48,11 @@ cmp8 바뀐 셋 모두 (i) **새 계획이 이김**(root-94 258.6 · root-45 91.
 
 - 가치 항: 27블록 모두 terms 줄 출력(1계획 예외), 항 합 = 계획 값(s141 12+12+40.2+16+12+160.12 = 252.32 확인).
 - cmp8: audit completed_comparisons가 8/9에서 4 초과 → 예산 덮어쓰기 발동.
-- hor2: settings 줄은 `horizon 2`지만 계획 end_round 불변 → 롤아웃까지 안 닿음. 추정 원인: 병렬 탐색 워커는 `parallel_search._state['horizon']`
-  (기본 1, `tools/parallel_search.py:26`)을 쓰고, 이를 갱신하는 set_horizon 감싸기(`:383–390`)가 scratch_229의 `set_horizon` 호출(`scratch_229_power_chances.py:74`)
-  뒤 교사 생성(`:78`) 때 설치되면 워커 지평은 1로 남음(미확인; 주 프로세스 reached_horizon만 바뀌어 s204 값만 움직인 것과 맞음).
+- hor2: settings 줄은 `horizon 2`지만 계획 end_round 불변 → 롤아웃까지 안 닿음. 원인 미확인. (토론 1/1 정정: 처음 적은 「병렬 워커 지평 기본 1」은 근거 없음 —
+  scratch_229에는 `parallel_search.install()` 호출이 없다.) 유력 후보: `tools/teacher_patches.py:2336–2356` charge_r3가 R1–R3 롤아웃 종료를
+  `raw_horizon(state, 4) or _own_limit_reached`로 바꿔 지평 설정을 무시하고, `:2383–2397` own3는 R4–R6에서 자기 수 제한으로 먼저 멈춤 →
+  이 두 패치가 켜진 판이면 지평 1 · 2가 같은 종료를 낳음(R5 s204만 값이 움직인 것과 맞음). 다섯 manifest의 실제 활성 패치와 계획별 종료 사유 확인이 먼저.
+- 지평 판정 분모: R6 s184는 두 지평 모두 게임 끝이 한계라 지평 효과를 못 봄, 자기 수 제한에 먼저 걸린 계획도 마찬가지(토론 1/1) → 9가 아니라 실제로 지평이 연장된 결정만 셈.
 
 ## Reading (HANDOFF 1 order)
 
@@ -65,10 +67,10 @@ cmp8 바뀐 셋 모두 (i) **새 계획이 이김**(root-94 258.6 · root-45 91.
 
 ## Proposal (user decision, nothing queued)
 
-- (ㄱ) scratch_229 고침(봇 턴, Sonnet): ① 지평 덮어쓰기를 워커까지 — 교사 생성 뒤 `set_horizon` 다시 호출(또는 `parallel_search._state['horizon']` 직접 설정),
-  블록마다 계획 end_round를 settings와 대조해 찍음 ② rest를 수입 · 순위 · 확장 · 가이아 · 타일로 나눠 출력 ③ 미완료 계획 `end_player` KeyError는 건너뛰고 `terms skipped` 표시.
-  → 229f: 같은 아홉 결정 base + hor2 (≈15분, 제한 1시간). 판정(사전 등록 예정): rest 큰 셋(s94 · s59 · s155)에서 한 하위 항이 차의 절반 이상이면 그 항 → 다음 = 그 항 단가 점검;
-  hor2 순증으로 바뀜 3/9 이상이면 「지평 1 탓」 후보.
+- (ㄱ0, 토론 1/1) 먼저 봇 턴 확인: 다섯 manifest의 활성 패치(charge_r3 · own3 · geodens_guide)와 CHARGE_LAST_ROUND, 계획별 종료 사유(지평 · 4라운드 고정 · 자기 수 제한 · 게임 끝).
+- (ㄱ) 그 결과에 맞춰 scratch_229 고침(봇 턴, Sonnet): ① explain 계획 줄에 종료 사유 출력 ② rest를 수입 · 순위 · 확장 · 가이아 · 타일로 분해 ③ 미완료 계획 terms 건너뜀
+  (지평 덮어쓰기 경로는 ㄱ0에서 원인이 나온 뒤 정함). → 229f: 같은 아홉 base + hor2 (≈15분). 판정(사전 등록 예정): rest 큰 셋(s94 · s59 · s155)에서 한 하위 항이
+  차의 절반 이상이면 그 항; 지평은 **hor2에서 end_round가 실제로 늘어난 결정만** 분모로, 그중 순증으로 바뀜이 과반(분모 3 미만이면 판정 안 함)이면 「지평 1 탓」 후보.
 - (ㄴ) cmp8 s59(비교가 안 늘어남) 원인 — budget_for가 예산을 4로 묶는지, 봇 턴 코드 읽기(≈1턴).
 - (ㄷ) 남은 막힘 116결정 사유(E938 (ㄷ)).
-Bot recommendation: (ㄱ) → 229f, (ㄴ)은 (ㄱ) 턴에서 같이 읽음, 그다음 (ㄷ).
+Bot recommendation: (ㄱ0)+(ㄴ) 한 봇 턴 → (ㄱ) → 229f, 그다음 (ㄷ).
