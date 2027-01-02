@@ -21,7 +21,9 @@ miss lines (E934): per opened-but-no-gain re-choice, chosen vs best open gain mo
   explain mode (E936 / 229d): scratch_229_power_chances.py RUN_DIR SEAT MAX_ROUND explain STEP[,STEP...] - at those decision steps print the
   clear_queue re-choice ranking, chosen vs best open gain score entries and audit breakdown
   explain also prints, per compared plan, value terms (vp, research, materials, buildings, ships, rest) and own moves;
-  env GAIA229_COMPARISONS / GAIA229_HORIZON (1 or 2) override the search budget and horizon (229e).
+  env GAIA229_COMPARISONS / GAIA229_HORIZON (1 or 2) override the search budget and horizon (229e);
+  GAIA229_OWN_LIMIT overrides teacher_patches.OWN_MOVE_LIMIT; explain also prints per plan stop reason,
+  start/end round, incomes_crossed and rest_split (income, standings, expansion, gaia, tiles, ... other) (229f).
 """
 import copy
 import gzip
@@ -72,12 +74,94 @@ if comparisons is not None:
     horizon = int(os.environ['GAIA229_HORIZON']) if os.environ.get('GAIA229_HORIZON') else spec.get('horizon_incomes')
     if horizon is not None:
         budget_teacher.set_horizon(horizon)
-print(f"settings comparisons {comparisons} horizon {horizon if comparisons is not None else None}")
 clock = AdaptiveClock(**clock_spec)
 module, _, attribute = spec['factory'].partition(':')
 teacher = getattr(import_module(module), attribute)(
     result['seed'], target_seconds=clock.target_seconds, maximum_seconds=clock.long_seconds,
     adaptive_clock=clock, **spec['kwargs'])
+import teacher_patches  # noqa: E402
+if os.environ.get('GAIA229_OWN_LIMIT'):
+    teacher_patches.OWN_MOVE_LIMIT = int(os.environ['GAIA229_OWN_LIMIT'])
+print(f"settings comparisons {comparisons} horizon {horizon if comparisons is not None else None} "
+      f"own_limit {teacher_patches.OWN_MOVE_LIMIT}")
+
+import four_factions.preparation as prep  # noqa: E402
+LEAVES = []
+SUBTERM_KEYS = ('vp', 'standings', 'research', 'materials', 'income', 'buildings', 'ships', 'taklons', 'gaia',
+                'expansion', 'research_options', 'advanced', 'tiles')
+
+
+def leaf_subterms(state, actor):
+    from four_factions import value as vv
+    player = state['players'][actor]
+    horizon = max(0, 6 - state['round'])
+    income = vv.production(state, player, include_booster=False)
+    future = dict(zip(vv.RESOURCE_KEYS, income[:4]))
+    t = {'vp': player['vp'], 'standings': vv.standings(state, actor),
+         'research': 4 * sum(max(0, level - 2) for level in player['research_tracks'].values())}
+    resources, power = player['resources'], player['resources']['power']
+    if horizon:
+        t['materials'] = vv.materials(resources) + vv.power_value(power) + (
+            .6 if player['faction'] == 'Terrans' else .2) * power['gaia_forming']
+    else:
+        t['materials'] = sum(resources[k] for k in ('ore', 'credits', 'knowledge')) / 3 + (
+            power['bowl3'] + 3 * (power['brainstone'] == 'Area3')) / 3
+    t['income'] = .7 * horizon * (vv.materials(future) + .5 * income[4] + .4 * income[5] + income[6])
+    if horizon and (player['passed'] or state['round'] == 0):
+        booster = vv.INCOME['boosters'].get(str(player['booster']), [0] * 7)
+        t['income'] += .7 * (vv.materials(dict(zip(vv.RESOURCE_KEYS, booster[:4]))) + .5 * booster[4] + .4 * booster[5])
+    t['buildings'] = min(horizon, 2) * 2 * len(player['structures'])
+    t['ships'] = min(horizon, 2) * 2 * len(player['explored_ships'])
+    t['taklons'] = 0
+    if player['faction'] == 'Taklons' and any(s['kind'] == 'PlanetaryInstitute' for s in player['structures']):
+        owners = {b['owner'] for c, cell in state['board']['hexes'].items()
+                  if any(vv.distance(c, s['hex']) <= 2 for s in player['structures'])
+                  for b in cell['structures'] if b['owner'] != actor}
+        t['taklons'] = horizon * min(2, len(owners))
+    t['gaia'] = vv.gaia_value(state, player)
+    home = None
+    if horizon:
+        from faction_teachers.profiles import profiles
+        prof = profiles().get(player['faction'])
+        home = prof.home if prof is not None else None
+    t['expansion'] = vv.expansion_value(state, player, home=home) if horizon and home is not None else 0
+    t['research_options'] = vv.research_options(state, player)
+    t['advanced'] = sum(vv.advanced_option(state, player, tile) for tile in player['advanced_tech_tiles'])
+    active = set(player['tech_tiles']) - set(player['covered_tech_tiles'])
+    t['tiles'] = .5 * horizon * len(active - {2, 3, 5, 4, 7, 9, 11, 13})
+    return {k: float(v) for k, v in t.items()}
+
+
+_inner_leaf = prep.leaf_value
+
+
+def _recording_leaf(snapshot, actor, root_player, *a, **kw):
+    value = _inner_leaf(snapshot, actor, root_player, *a, **kw)
+    try:
+        state = snapshot['state']
+        phase = state['phase']
+        ended = isinstance(phase, dict) and 'Ended' in phase
+        ctx = teacher_patches._own.get('ctx')
+        if ended:
+            stop = 'game_end'
+        elif ctx is not None and ctx['n'] >= teacher_patches.OWN_MOVE_LIMIT:
+            stop = 'own_limit'
+        elif teacher_patches._charge.get('active'):
+            stop = 'round4'
+        else:
+            stop = 'horizon'
+        rec = {'value': float(value), 'round': state['round'], 'ended': ended, 'stop': stop, 'used': False}
+        try:
+            rec['sub'] = {} if ended else leaf_subterms(state, actor)
+        except Exception as exc:  # noqa: BLE001
+            rec['subterms_error'] = repr(exc)[:120]
+        LEAVES.append(rec)
+    except Exception:  # noqa: BLE001
+        pass
+    return value
+
+
+prep.leaf_value = _recording_leaf
 
 env = Environment(result['seed'], 2000)
 teacher.bind(env)
@@ -118,6 +202,7 @@ def rechoose(cond, snapshot):
             (teacher.memory.get(round_queue.KEY) or {}).pop(str(seat), None)
         if cond in ('prune_off', 'both'):
             tp.prune_indices = lambda snapshot: set()
+        LEAVES.clear()
         _, idx = teacher.choose(snapshot)
         rechoose.audit = teacher.last_audit or {}
         scores_c = rechoose.audit.get('scores') or []
@@ -155,6 +240,9 @@ def explain_block(rnd, row, cls, cands, gains, snap):
     for p in (list(plans.items()) if isinstance(plans, dict) else list(plans or []))[:8]:
         if isinstance(p, dict):
             print(f"  plan goal {p.get('goal')} family {p.get('family')} first {p.get('first')} complete {p.get('complete')} value {p.get('value')}")
+            if p.get('complete') is not True or p.get('value') is None:
+                print('    terms skipped (incomplete)')
+                continue
             try:
                 from four_factions.value import materials, power_value
                 ep = p['end_player']
@@ -173,6 +261,30 @@ def explain_block(rnd, row, cls, cands, gains, snap):
                 res = {k: ep['resources'][k] for k in ('ore', 'credits', 'knowledge', 'qic') if k in ep['resources']}
                 print(f"    kinds {dict(Counter(str(s.get('kind')) for s in ep['structures']))} res {res}")
                 print("    moves " + ' '.join(f"R{a['round']}:{atype({'action': a['action']})}" for a in p.get('actions', [])[:14]))
+                loss = p.get('fixed_opening_utility_loss', 0) or 0
+                match = next((r for r in LEAVES if not r['used'] and r['round'] == p['end_round']
+                              and abs(r['value'] - loss - p['value']) < 1e-6), None)
+                root_round = snap['state']['round']
+                if match is None:
+                    print(f"    stop unmatched start_round {root_round} end_round {p['end_round']} "
+                          f"incomes_crossed {p['end_round'] - root_round}")
+                    print('    rest_split NA unmatched leaf')
+                else:
+                    match['used'] = True
+                    print(f"    stop {match['stop']} start_round {root_round} end_round {p['end_round']} "
+                          f"incomes_crossed {p['end_round'] - root_round}")
+                    if 'subterms_error' in match or 'sub' not in match:
+                        print(f"    rest_split NA {match.get('subterms_error', 'no subterms')}")
+                    else:
+                        s = match['sub']
+                        other = p['value'] - sum(s.values()) if s else None
+                        if not s:
+                            print('    rest_split NA game ended')
+                        else:
+                            print(f"    rest_split income {s['income']:.2f} standings {s['standings']:.2f} "
+                                  f"expansion {s['expansion']:.2f} gaia {s['gaia']:.2f} tiles {s['tiles']:.2f} "
+                                  f"research_options {s['research_options']:.2f} advanced {s['advanced']:.2f} "
+                                  f"taklons {s['taklons']:.2f} other {other:.2f}")
             except Exception as exc:
                 print(f'    terms error {exc!r}')
         else:
