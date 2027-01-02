@@ -4389,7 +4389,7 @@ def burn_needless_scores(env, snapshot, scores):
         return scores
     live_pa = any(c['action'].get('type') == 'PowerAction' and not blocked(scores[i]) for i, c in enumerate(candidates))
 
-    def reaches(snap, depth):
+    def reaches(e, snap, depth):
         cands = snap['candidates']
         if any(c['action'].get('type') == 'Upgrade' and c['action'].get('to') == core for c in cands):
             return True
@@ -4401,14 +4401,15 @@ def burn_needless_scores(env, snapshot, scores):
                     or not owner_bans.pa_first_ok(snap['state'], actor, a, live_pa)):
                 continue
             try:
-                nxt = json.loads(env.fork(snap['decision_id'], i).snapshot_json())
+                b = e.fork(snap['decision_id'], i)
+                nxt = json.loads(b.snapshot_json())
             except Exception:
                 continue
-            if nxt.get('player') == actor and reaches(nxt, depth + 1):
+            if nxt.get('player') == actor and reaches(b, nxt, depth + 1):
                 return True
         return False
 
-    if not reaches(snapshot, 0):
+    if not reaches(env, snapshot, 0):
         return scores
     result = _block_out(scores, burns, BURN_NEEDLESS_REASON)
     if result is not scores:

@@ -4135,12 +4135,26 @@ class _ShipEnv:
 
 
 class _BurnSnapEnv:
-    """fork(decision_id, index) -> the snapshot after that candidate; afters maps (decision_id, index) -> snapshot."""
-    def __init__(self, afters):
-        self.afters = afters
+    """fork(decision_id, index) -> a branch holding the snapshot after that candidate; afters maps (decision_id, index)
+    -> snapshot. Each env/branch only accepts forks at its own decision id (the root its own, a branch the id of the
+    snapshot it holds), so forking a deeper snapshot from the root raises like the real engine."""
+    def __init__(self, afters, own_id=1):
+        self.afters, self.own_id = afters, own_id
 
     def fork(self, decision_id, index):
-        return _ShipBranch(self.afters[(decision_id, index)])
+        if decision_id != self.own_id:
+            raise ValueError('decision %r is not this env (%r)' % (decision_id, self.own_id))
+        after = self.afters[(decision_id, index)]
+        return _BurnBranch(after, self.afters)
+
+
+class _BurnBranch(_BurnSnapEnv):
+    def __init__(self, after, afters):
+        super().__init__(afters, own_id=after['decision_id'])
+        self.after = after
+
+    def snapshot_json(self):
+        return json.dumps(self.after)
 
 
 def _burn_snap(decision_id, actions, structures=(), round_=1, player=0):
