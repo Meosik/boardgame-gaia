@@ -71,6 +71,27 @@ for label, gq in (('without gaiaformer QIC (pre-fix)', lambda p: 0), ('with gaia
     left = [i for i in open_ if not blocked(masked[i])]
     print(label, '| open after budget:', left, '| select_action ->', planning.select_action(env, snap, scores, target, None, deadline))
 fixed._gaiaformer_qic = real_gq
+# raw budget verdict per open move, BEFORE a37cda5's "never empty" restore (codex memo E916): same test as
+# opening_budget_scores' loop body (chain upgrade and still_owed (0,0) pass, else _budget_pays after the move)
+from dataclasses import asdict  # noqa: E402
+from bgg_openings.inventory import building_counts  # noqa: E402
+me = snap['state']['players'][seat]
+cur_counts = building_counts(me)
+dist = planning.distance_to(cur_counts, target, me['faction'])
+owed = tp.chain_costs(cur_counts, target, me['faction'], tp._trading_station_credits(snap, me))
+print('owed', owed, 'budget pays now (gq 0 / real):', tp._budget_pays(me['resources'], *owed),
+      tp._budget_pays(me['resources'], *owed, extra_qic=real_gq(me)))
+for i in open_:
+    after = json.loads(env.fork(snap['decision_id'], i).snapshot_json())
+    p = after['state']['players'][seat]
+    counts = building_counts(p)
+    rem = planning.distance_to(counts, target, me['faction'])
+    chain = rem is not None and rem < dist and sum(asdict(counts).values()) == sum(asdict(cur_counts).values())
+    still = (tp.chain_costs(counts, target, me['faction'], tp._trading_station_credits(snap, me)) if rem is not None else None) or owed
+    verdict = {g: ('pass' if chain or still == (0, 0) or tp._budget_pays(p['resources'], *still, extra_qic=q) else 'BLOCK')
+               for g, q in (('gq0', 0), ('real', real_gq(p)))}
+    print(' raw budget', i, snap['candidates'][i]['action'], 'after', p['resources']['ore'], p['resources']['credits'],
+          p['resources']['qic'], p['resources']['power'], 'still owed', still, verdict)
 # walk the select_action wrapper chain by closure
 fn, depth = planning.select_action, 0
 while fn is not None and depth < 12:
