@@ -11,8 +11,13 @@ One seat per process, teacher rebuilt from the run manifest like scratch_218 (E9
 recorded game and calling teacher.choose at the seat's decisions so its memory matches; block
 reasons come from the final root scores ('conservation blocked: ...' or -inf).
 
-  usage: scratch_229_power_chances.py RUN_DIR SEAT [MAX_ROUND=6]
+  usage: scratch_229_power_chances.py RUN_DIR SEAT [MAX_ROUND=6] [conds]
+
+conds mode (E932, debate 1/1: thresholds are in the queue note): every all_blocked decision is re-chosen
+under clear_queue (seat round queue popped), prune_off (pruning tables E362 off) and both, then classified
+again with the same gains; per condition: n, opened, chose_gain, len_mismatch, error (+ _nf = not formed).
 """
+import copy
 import gzip
 import json
 import math
@@ -30,6 +35,7 @@ os.environ['GAIA_ENGINE_COPY'] = str(ENGINE)
 sys.path[:0] = [str(ENGINE), str(ROOT/'python'), str(ROOT/'tools')]
 run_dir, seat = Path(sys.argv[1]), int(sys.argv[2])
 max_round = int(sys.argv[3]) if len(sys.argv) > 3 else 6
+conds_mode = len(sys.argv) > 4 and sys.argv[4] == 'conds'
 if not run_dir.is_absolute():
     run_dir = Path.home()/'projects/gaia-lab/gaia-rl/runs'/run_dir
 manifest = json.loads((run_dir/'manifest.json').read_text())
@@ -78,7 +84,38 @@ def atype(c):
     return a.get('type', '') if isinstance(a, dict) else str(a)[:20]
 
 
+def blocked_reasons(scores, gains):
+    blocked, missing = {}, []
+    for i in gains:
+        if i < len(scores):
+            reason = str(scores[i][1]) if len(scores[i]) > 1 else ''
+            if reason.startswith(PREFIX) or (isinstance(scores[i][0], float) and math.isinf(scores[i][0])):
+                blocked[i] = reason[len(PREFIX):][:70] if reason.startswith(PREFIX) else reason[:70]
+        else:
+            missing.append(i)
+    return blocked, missing
+
+
+def rechoose(cond, snapshot):
+    import round_queue
+    import teacher_patches as tp
+    save, saved_audit = copy.deepcopy(teacher.memory), teacher.last_audit
+    old_prune = tp.prune_indices
+    try:
+        if cond in ('clear_queue', 'both'):
+            (teacher.memory.get(round_queue.KEY) or {}).pop(str(seat), None)
+        if cond in ('prune_off', 'both'):
+            tp.prune_indices = lambda snapshot: set()
+        _, idx = teacher.choose(snapshot)
+        scores_c = (teacher.last_audit or {}).get('scores') or []
+    finally:
+        tp.prune_indices = old_prune
+        teacher.memory, teacher.last_audit = save, saved_audit
+    return idx, scores_c
+
+
 tot = Counter()
+conds = defaultdict(Counter)
 by_round = defaultdict(Counter)
 start_power = {}
 dec_reasons = Counter()
@@ -113,18 +150,35 @@ for row in rows:
                 g = outside_power(after) - now
                 if g > 0:
                     gains[i] = g
-            blocked, missing = {}, []
-            for i in gains:
-                if i < len(scores):
-                    reason = str(scores[i][1]) if len(scores[i]) > 1 else ''
-                    if reason.startswith(PREFIX) or (isinstance(scores[i][0], float) and math.isinf(scores[i][0])):
-                        blocked[i] = reason[len(PREFIX):][:70] if reason.startswith(PREFIX) else reason[:70]
-                else:
-                    missing.append(i)
+            blocked, missing = blocked_reasons(scores, gains)
             opened = [i for i in gains if i not in blocked and i not in missing]
             rec = row['index']
             rec_gain = gains.get(rec, 0)
             cls = ('no_cand' if not gains else 'open' if opened else 'missing_only' if missing else 'all_blocked')
+            if conds_mode and cls == 'all_blocked':
+                formed_dec = atype(cands[rec]) == 'FormFederation'
+                for cond in ('clear_queue', 'prune_off', 'both'):
+                    cc = conds[cond]
+                    sfx = [''] if formed_dec else ['', '_nf']
+                    try:
+                        idx_c, scores_c = rechoose(cond, snapshot)
+                    except Exception:  # noqa: BLE001
+                        for s in sfx:
+                            cc['n' + s] += 1
+                            cc['error' + s] += 1
+                        continue
+                    blocked_c, missing_c = blocked_reasons(scores_c, gains)
+                    opened_c = [i for i in gains if i not in blocked_c and i not in missing_c]
+                    for s in sfx:
+                        cc['n' + s] += 1
+                        cc['opened' + s] += bool(opened_c)
+                        cc['chose_gain' + s] += gains.get(idx_c, 0) > 0
+                        cc['len_mismatch' + s] += len(scores_c) != len(cands)
+                    if opened_c:
+                        cc['pick:' + atype(cands[idx_c])] += 1
+                    else:
+                        for r in set(blocked_c.values()):
+                            cc['left:' + r] += 1
             tot['decisions'] += 1
             tot['agree'] += index == rec
             tot['len_mismatch'] += len(scores) != len(cands)
@@ -162,6 +216,10 @@ for row in rows:
 end_state = snapshot['state']
 print(f"{run_dir.name[4:7]} s{seat} {result['factions'][seat]} {dict(tot)}")
 print(f"  outside power at round start {dict(sorted(start_power.items()))}, at stop {outside_power(end_state)}")
+for cond, cc in conds.items():
+    print(f"  conds {cond} {({k: v for k, v in cc.items() if not k.startswith(('left:', 'pick:'))})}")
+    print(f"    left {dict(Counter({k[5:]: v for k, v in cc.items() if k.startswith('left:')}).most_common(6))}")
+    print(f"    pick { {k[5:]: v for k, v in cc.items() if k.startswith('pick:')} }")
 for rnd in sorted(by_round):
     print(f"  R{rnd} {dict(by_round[rnd])}")
 print('  all-blocked decisions by reason (each reason once per decision):')
