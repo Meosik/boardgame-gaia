@@ -146,7 +146,10 @@ def explain_block(rnd, row, cls, cands, gains, snap):
             print(f'  audit {k} = {str(v)[:200]}')
     plans = audit.get('plans')
     for p in (list(plans.items()) if isinstance(plans, dict) else list(plans or []))[:8]:
-        print(f'  plan {repr(p)[:300]}')
+        if isinstance(p, dict):
+            print(f"  plan goal {p.get('goal')} family {p.get('family')} first {p.get('first')} complete {p.get('complete')} value {p.get('value')}")
+        else:
+            print(f'  plan {repr(p)[:300]}')
     blocked_c, missing_c = blocked_reasons(scores_c, gains)
     opened_c = [i for i in gains if i not in blocked_c and i not in missing_c]
 
