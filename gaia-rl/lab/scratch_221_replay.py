@@ -5,7 +5,7 @@ mine. Also the QIC each seat spent in R1-R3 (net QIC drop over the seat's own mo
 Same replay as scratch_220_block_trace.py (seat teacher rebuilt from the manifest, choose at each own decision, observe after
 every move, 211's engine build).
 
-  usage: scratch_221_replay.py RUN_DIR GAME_SUBDIR SEAT [prefix DUMP_DIR]      e.g. lab-221-rs-queue-free-activation-r3 pair-000/game-0-A02 1
+  usage: scratch_221_replay.py RUN_DIR GAME_SUBDIR SEAT [--switch NAME ...] [prefix DUMP_DIR]      e.g. lab-221-rs-queue-free-activation-r3 pair-000/game-0-A02 1
   prefix: emulate the code before 08edbc0 (the opening budget ignores the BalTaks gaiaformer QIC) and dump a failing rollout to DUMP_DIR (GAIA_ROLLOUT_DUMP_DIR).
 """
 import gzip
@@ -23,6 +23,11 @@ ENGINE = Path.home()/'projects/gaia-lab/gaia-rl/runs/lab-211-gate-ordinal-chance
 os.environ['GAIA_ENGINE_COPY'] = str(ENGINE)
 sys.path[:0] = [str(ENGINE), str(ROOT/'python'), str(ROOT/'tools')]
 run_dir, game_sub, seat = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3])
+switches = []
+while '--switch' in sys.argv[4:]:
+    at = sys.argv.index('--switch', 4)
+    switches.append(sys.argv[at + 1])
+    del sys.argv[at:at + 2]
 prefix = len(sys.argv) > 4 and sys.argv[4] == 'prefix'
 if prefix:
     os.environ['GAIA_ROLLOUT_DUMP_DIR'] = str(Path(sys.argv[5]).resolve())
@@ -34,6 +39,11 @@ result = json.loads((game/'result.json').read_text())
 arm = 'A' if seat in result['a_seats'] else 'B'
 spec = manifest['teachers'][arm]
 sys.path.insert(0, spec['source'])
+if switches:      # before the teacher is built: search workers fork there
+    import teacher_patches as _tps
+    for _name in switches:
+        _tps._guide[_name] = True
+    print('switches on:', switches)
 if prefix:      # before the teacher is built: search workers fork at that point
     import teacher_patches as _tp
     _orig_budget_pays = _tp._budget_pays
@@ -65,6 +75,8 @@ teacher = getattr(import_module(module), attribute)(
     adaptive_clock=clock, **spec['kwargs'])
 import round_queue  # noqa: E402
 import teacher_patches as tp  # noqa: E402
+for _name in switches:      # again, in case the factory reset it
+    tp._guide[_name] = True
 from economy.teacher import range_qic  # noqa: E402
 
 # capture: the queue's forced index (last next_index result) and whether rs_queue_free acted in this choose
@@ -86,6 +98,18 @@ def rsq_spy(*a, **k):
 
 
 round_queue.next_index, tp._rs_queue_free = next_index_spy, rsq_spy
+_former = tp.academy_former_index
+
+
+def former_spy(*a, **k):
+    res = _former(*a, **k)
+    snap = a[0] if a else k.get('snapshot')
+    if res is not None and snap.get('decision_id') == cap['root'] and snap.get('player') == seat:
+        cap['former'] = True
+    return res
+
+
+tp.academy_former_index = former_spy
 
 
 def is_mine(action):
@@ -105,8 +129,19 @@ for row in rows:
         break
     actor = snapshot.get('player')
     if actor == seat:
-        cap.update(forced=None, hit=False, hit_forced=None, root=snapshot.get('decision_id'))
+        cap.update(forced=None, hit=False, hit_forced=None, former=False, root=snapshot.get('decision_id'))
+        tp.SWITCH_HITS.clear()
         _, index = teacher.choose(snapshot)
+        names = tp.root_switch_hits(snapshot)
+        for name in names:
+            tot['root hit ' + name] += 1
+        tot['root former rule'] += cap['former']
+        chosen_now = snapshot['candidates'][index]['action']
+        is_burn = chosen_now.get('type') == 'FreeAction' and 'BurnPower' in json.dumps(chosen_now)
+        if state['round'] == 1 and (names or cap['former'] or is_burn):
+            tot['R1 burn chosen'] += is_burn
+            lines.append(f"  R1 step {row['step']} chose {chosen_now} agree {index == row['index']} root_hits {names}"
+                         f" former {cap['former']} recorded {row['index']}")
         tot['agree'] += index == row['index']
         tot['decisions'] += 1
         recorded_hit = 'rs_queue_free' in (row.get('switch_hits') or [])
