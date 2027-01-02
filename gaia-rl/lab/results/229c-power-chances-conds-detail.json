@@ -1,0 +1,17 @@
+{
+ "name": "229c-power-chances-conds-detail",
+ "kind": "command",
+ "status": "done",
+ "note": "229c(E934 ⏩, 사용자 「해」, 토론 1/1 · 2/2 반영): 229b와 같은 11좌석 R1–R6 conds 재실행, scratch_229에 miss 줄 추가(64b1975) + joint(b21035e, 229b는 그 이전 커밋에서 돌아 없었음). 새 출력: 조건별 miss_pick(열렸으나 순증 수를 안 고른 결정의 고른 수 종류 — 229b pick은 순증 고른 31 포함 134 전체였음) · miss_diff(고른 수 점수 − 열린 순증 후보 중 최고 점수, min/p25/중앙/p75/max) · 결정별 miss 줄(라운드 · step · 고른 수 · 점수 · 최선 순증 수 · 순증 · 점수 · 차 · formed 표시) · joint 줄. 건강: 11좌석 모두 출력, 조건별 n 합 250, error · len_mismatch 0, 그리고 229b 재현 — 조건별 opened · chose_gain 합이 229b(① 134 · 31, ② 4 · 1, ③ 143 · 38)와 같아야 함(결정적 재생 전제; 다르면 재현 실패로 적고 이 출력으로 판정하지 않음). 조건별 miss 줄 수 = opened 결정 중 순증 안 고른 수. 판정(탐색용, 사전 등록): 판정이 아니라 다음 분석 범위를 정함 — (가) joint both_only ≥ 63(결성 뺀 ≥ 60)이면 229b의 「묶음 아님」 읽기를 고침, 미만이면 확정. (나) ① miss_pick에서 한 종류가 ① miss 결정의 절반 이상 → 그 종류 대 순증 건물의 점수 비교가 explain 초점; 아니면 종류별 상위 둘. (다) explain 대상 = ① 열림 상위 넷(다카니안 210 s1 · 네블라 206 s2 · 팅커로이드 209 s0 · 타클론 209 s3)에서 각 좌석 ① miss 줄 중 diff가 가장 큰 결정 하나(점수 차가 가장 분명한 곳), 229 재생 메모리에서 그 결정만 큐를 지운 조건으로 재현해 묻는다(봇 턴). explain 넷은 사례 확인일 뿐, 가치 갈래는 ① miss_diff 분포 전체로 읽고, ① 뒤에도 막힌 116결정(남은 사유 QIC 거리 · 가지치기 · 6돈 교역소)은 따로 다음 분석. 봇 시험(210 s1 다카니안 R1–R2): 종료 0, ① opened 3 · chose_gain 1 · miss 줄 2, joint q_only 3 · both_only 0. 229b가 76분 → 같은 재선택이라 ≈1시간 15분, 제한 3시간. 전체 출력 runs/lab-229c-power-chances-conds-detail.txt, 결과 끝에 좌석 첫 줄 · conds · miss_pick · miss_diff 줄만(결정별 miss 줄은 전체 출력에서 읽음).",
+ "host": "agentmaco",
+ "commit": "80f940ca",
+ "started_at": "2027-01-02T20:56:11+09:00",
+ "finished_at": "2027-01-02T22:12:12+09:00",
+ "command": [
+  "bash",
+  "-c",
+  "out=runs/lab-229c-power-chances-conds-detail.txt; : > $out; for a in 'lab-206-gate-quartet-a-one-game 2' 'lab-206-gate-quartet-a-one-game 3' 'lab-207-gate-quartet-b-one-game 2' 'lab-208-gate-quartet-c-one-game 2' 'lab-208-gate-quartet-c-one-game 3' 'lab-209-gate-quartet-d-one-game 0' 'lab-209-gate-quartet-d-one-game 1' 'lab-209-gate-quartet-d-one-game 2' 'lab-209-gate-quartet-d-one-game 3' 'lab-210-gate-quartet-e-one-game 1' 'lab-210-gate-quartet-e-one-game 2'; do echo \"== $a\" >> $out; \"$0\" lab/scratch_229_power_chances.py $a 6 conds >> $out 2>&1 || echo \"failed $a\" >> $out; done; echo '== summary (229c)'; grep -E '^[0-9]{3} s|^  conds|^    miss_|failed|Error' $out; exit 0",
+  "/home/sohegi/projects/gaia-lab/gaia-rl/.venv/bin/python"
+ ],
+ "exit_code": 0
+}
