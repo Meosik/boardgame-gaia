@@ -18,6 +18,8 @@ under clear_queue (seat round queue popped), prune_off (pruning tables E362 off)
 again with the same gains; per condition: n, opened, chose_gain, len_mismatch, error (+ _nf = not formed).
 joint (debate 1/1, E933): per-decision overlap of the conditions; both_only = opened only when both layers are off
 miss lines (E934): per opened-but-no-gain re-choice, chosen vs best open gain move values and diff; miss_pick / miss_diff per condition
+  explain mode (E936 / 229d): scratch_229_power_chances.py RUN_DIR SEAT MAX_ROUND explain STEP[,STEP...] - at those decision steps print the
+  clear_queue re-choice ranking, chosen vs best open gain score entries and audit breakdown
 """
 import copy
 import gzip
@@ -38,6 +40,7 @@ sys.path[:0] = [str(ENGINE), str(ROOT/'python'), str(ROOT/'tools')]
 run_dir, seat = Path(sys.argv[1]), int(sys.argv[2])
 max_round = int(sys.argv[3]) if len(sys.argv) > 3 else 6
 conds_mode = len(sys.argv) > 4 and sys.argv[4] == 'conds'
+explain_steps = {int(s) for s in sys.argv[5].split(',')} if len(sys.argv) > 5 and sys.argv[4] == 'explain' else set()
 if not run_dir.is_absolute():
     run_dir = Path.home()/'projects/gaia-lab/gaia-rl/runs'/run_dir
 manifest = json.loads((run_dir/'manifest.json').read_text())
@@ -109,7 +112,8 @@ def rechoose(cond, snapshot):
         if cond in ('prune_off', 'both'):
             tp.prune_indices = lambda snapshot: set()
         _, idx = teacher.choose(snapshot)
-        scores_c = (teacher.last_audit or {}).get('scores') or []
+        rechoose.audit = teacher.last_audit or {}
+        scores_c = rechoose.audit.get('scores') or []
     finally:
         tp.prune_indices = old_prune
         teacher.memory, teacher.last_audit = save, saved_audit
@@ -129,6 +133,50 @@ lines = []
 
 def fmt(x):
     return f'{x:.3f}' if isinstance(x, float) else 'NA'
+
+
+def explain_block(rnd, row, cls, cands, gains, snap):
+    idx_c, scores_c = rechoose('clear_queue', snap)
+    audit = rechoose.audit
+    print(f"explain R{rnd} step {row['step']} cls {cls} recorded {atype(cands[row['index']])} "
+          f"rechosen {atype(cands[idx_c])} idx {idx_c}")
+    print(f"  audit keys {sorted(audit)}")
+    for k, v in audit.items():
+        if not isinstance(v, (list, dict)):
+            print(f'  audit {k} = {str(v)[:200]}')
+    blocked_c, missing_c = blocked_reasons(scores_c, gains)
+    opened_c = [i for i in gains if i not in blocked_c and i not in missing_c]
+
+    def val(i):
+        v = scores_c[i][0] if i < len(scores_c) else None
+        return v if isinstance(v, (int, float)) and math.isfinite(v) else float('-inf')
+    order = sorted(range(len(scores_c)), key=lambda i: -val(i))
+    best = max(opened_c, key=val) if opened_c else None
+    show = list(order[:8]) + [i for i in (idx_c, best) if i is not None and i not in order[:8]]
+    for i in show:
+        rank = order.index(i) + 1 if i in order else -1
+        print(f"  rank {rank} idx {i} type {atype(cands[i])} val {fmt(scores_c[i][0] if i < len(scores_c) else None)} "
+              f"gain {gains.get(i, 0)} blocked {'yes' if i in blocked_c else 'no'} "
+              f"reason {str(scores_c[i][1:] if i < len(scores_c) else 'missing')[:90]}")
+    found = False
+    for name, i in (('chosen', idx_c), ('best_gain', best)):
+        if i is None:
+            continue
+        print(f"  {name} idx {i} score {repr(scores_c[i] if i < len(scores_c) else None)[:400]}")
+        for k, v in audit.items():
+            if k != 'scores' and isinstance(v, (list, dict)):
+                try:
+                    e = v[i] if isinstance(v, list) else v.get(i, v.get(str(i)))
+                except Exception:  # noqa: BLE001
+                    e = None
+                if e is not None and isinstance(v, (list, dict)) and (isinstance(v, dict) or len(v) == len(cands)):
+                    found = True
+                    print(f'    {k}[{i}] {repr(e)[:400]}')
+    if not found:
+        print(f'  breakdown none; audit keys {sorted(audit)}')
+    print(f"explain_check chosen_is_top {bool(order) and order[0] == idx_c}")
+
+
 snapshot = json.loads(env.snapshot_json())
 for row in rows:
     state = snapshot['state']
@@ -163,6 +211,8 @@ for row in rows:
             rec = row['index']
             rec_gain = gains.get(rec, 0)
             cls = ('no_cand' if not gains else 'open' if opened else 'missing_only' if missing else 'all_blocked')
+            if row['step'] in explain_steps:
+                explain_block(rnd, row, cls, cands, gains, snapshot)
             if conds_mode and cls == 'all_blocked':
                 formed_dec = atype(cands[rec]) == 'FormFederation'
                 op = {}
