@@ -1,0 +1,168 @@
+"""E931: the 11 'total short' seats of E901 - outside-federation building power growth per round and,
+at every action-phase decision of the seat (passes included, codex memo), whether a move that raises
+outside-federation building power existed, was open, or was blocked.
+
+Building power here = federation building power (FormFederation needs 7), NOT power tokens/charges
+(debate 1/1 of E930). Outside power = sum of evaluation_facts federation buildings (facts skip
+federated buildings, E901). The gain of a candidate is exact: outside power of
+env.preview_state_json(decision, index) minus outside power now.
+
+One seat per process, teacher rebuilt from the run manifest like scratch_218 (E905), replaying the
+recorded game and calling teacher.choose at the seat's decisions so its memory matches; block
+reasons come from the final root scores ('conservation blocked: ...' or -inf).
+
+  usage: scratch_229_power_chances.py RUN_DIR SEAT [MAX_ROUND=6]
+"""
+import gzip
+import json
+import math
+import os
+import sys
+from collections import Counter, defaultdict
+from importlib import import_module
+from pathlib import Path
+
+os.environ.update(GAIA_ENGINE_FIXES_2='1', GAIA_RESOURCE_BALANCE='1',
+                  GAIA_FEDERATION_SATELLITE_CAP='4,5', GAIA_FEDERATION_ONE_ROUTE='1')
+ROOT = Path(__file__).resolve().parents[1]
+ENGINE = Path.home()/'projects/gaia-lab/gaia-rl/runs/lab-211-gate-ordinal-chances-engine'   # 211's build
+os.environ['GAIA_ENGINE_COPY'] = str(ENGINE)
+sys.path[:0] = [str(ENGINE), str(ROOT/'python'), str(ROOT/'tools')]
+run_dir, seat = Path(sys.argv[1]), int(sys.argv[2])
+max_round = int(sys.argv[3]) if len(sys.argv) > 3 else 6
+if not run_dir.is_absolute():
+    run_dir = Path.home()/'projects/gaia-lab/gaia-rl/runs'/run_dir
+manifest = json.loads((run_dir/'manifest.json').read_text())
+game = next(run_dir.glob('pair-*/game-*'))
+result = json.loads((game/'result.json').read_text())
+arm = 'A' if seat in result['a_seats'] else 'B'
+spec = manifest['teachers'][arm]
+sys.path.insert(0, spec['source'])
+clock_spec = dict(manifest['clock'])
+if clock_spec.pop('fast_copy', False):
+    import fast_teacher
+    fast_teacher.install()
+from gaia_rl import Environment  # noqa: E402
+from gaia_rl._native import evaluation_facts_json  # noqa: E402
+from faction_teachers.clock import AdaptiveClock  # noqa: E402
+
+comparisons = clock_spec.pop('comparisons', None)
+clock_spec.pop('preset', None)
+if spec.get('comparisons') is not None:
+    comparisons = spec['comparisons']
+if comparisons is not None:
+    import budget_teacher
+    budget_teacher.install(comparisons, max_seconds=spec.get('max_seconds'))
+    if spec.get('horizon_incomes') is not None:
+        budget_teacher.set_horizon(spec['horizon_incomes'])
+clock = AdaptiveClock(**clock_spec)
+module, _, attribute = spec['factory'].partition(':')
+teacher = getattr(import_module(module), attribute)(
+    result['seed'], target_seconds=clock.target_seconds, maximum_seconds=clock.long_seconds,
+    adaptive_clock=clock, **spec['kwargs'])
+
+env = Environment(result['seed'], 2000)
+teacher.bind(env)
+with gzip.open(game/'decisions.jsonl.gz', 'rt') as f:
+    rows = [json.loads(line) for line in f]
+PREFIX = 'conservation blocked: '
+
+
+def outside_power(state):
+    facts = json.loads(evaluation_facts_json(json.dumps(state), seat))['federation']
+    return sum(b['power'] for b in facts['buildings'])
+
+
+def atype(c):
+    a = c.get('action')
+    return a.get('type', '') if isinstance(a, dict) else str(a)[:20]
+
+
+tot = Counter()
+by_round = defaultdict(Counter)
+start_power = {}
+dec_reasons = Counter()
+open_missed = []
+lines = []
+snapshot = json.loads(env.snapshot_json())
+for row in rows:
+    state = snapshot['state']
+    rnd = state['round']
+    if rnd > max_round:
+        break
+    if rnd not in start_power and 'ActionPhase' in str(state['phase']):
+        start_power[rnd] = outside_power(state)
+    if snapshot.get('player') == seat:
+        _, index = teacher.choose(snapshot)
+        if 'ActionPhase' in str(state['phase']):
+            audit = teacher.last_audit or {}
+            scores = audit.get('scores') or []
+            cands = snapshot['candidates']
+            did = snapshot['decision_id']
+            now = outside_power(state)
+            gains = {}
+            for i, c in enumerate(cands):
+                t = atype(c)
+                if t in ('Pass', 'FreeAction', 'FormFederation') or 'Research' == t:
+                    continue
+                try:
+                    after = json.loads(env.preview_state_json(did, i))
+                except Exception as e:  # noqa: BLE001
+                    tot['preview_error'] += 1
+                    continue
+                g = outside_power(after) - now
+                if g > 0:
+                    gains[i] = g
+            blocked, missing = {}, []
+            for i in gains:
+                if i < len(scores):
+                    reason = str(scores[i][1]) if len(scores[i]) > 1 else ''
+                    if reason.startswith(PREFIX) or (isinstance(scores[i][0], float) and math.isinf(scores[i][0])):
+                        blocked[i] = reason[len(PREFIX):][:70] if reason.startswith(PREFIX) else reason[:70]
+                else:
+                    missing.append(i)
+            opened = [i for i in gains if i not in blocked and i not in missing]
+            rec = row['index']
+            rec_gain = gains.get(rec, 0)
+            cls = ('no_cand' if not gains else 'open' if opened else 'missing_only' if missing else 'all_blocked')
+            tot['decisions'] += 1
+            tot['agree'] += index == rec
+            tot['len_mismatch'] += len(scores) != len(cands)
+            tot[cls] += 1
+            br = by_round[rnd]
+            br['dec'] += 1
+            br[cls] += 1
+            br['chosen_gain'] += rec_gain
+            if cls == 'all_blocked':
+                for r in set(blocked.values()):
+                    dec_reasons[r] += 1
+            if opened:
+                best = max(gains[i] for i in opened)
+                br['best_open_sum'] += best
+                if rec_gain < best:
+                    tot['open_chosen_less'] += 1
+                    br['open_chosen_less'] += 1
+                    top = max(opened, key=lambda i: gains[i])
+                    open_missed.append(f"  R{rnd} step {row['step']} chose {atype(cands[rec])} gain {rec_gain}; "
+                                       f"open best {atype(cands[top])} gain {best} ({len(opened)} open)")
+            if atype(cands[rec]) == 'Pass':
+                res = state['players'][seat]['resources']
+                lines.append(f"  pass R{rnd} ore {res.get('ore')} credits {res.get('credits')} qic {res.get('qic')}: "
+                             f"{cls} cands {len(gains)} open {len(opened)} "
+                             f"blocked {dict(Counter(blocked.values()).most_common(3))}")
+    before = snapshot
+    env.step(row['decision_id'], row['index'])
+    snapshot = json.loads(env.snapshot_json())
+    teacher.observe(before, row['index'], snapshot)
+
+end_state = snapshot['state']
+print(f"{run_dir.name[4:7]} s{seat} {result['factions'][seat]} {dict(tot)}")
+print(f"  outside power at round start {dict(sorted(start_power.items()))}, at stop {outside_power(end_state)}")
+for rnd in sorted(by_round):
+    print(f"  R{rnd} {dict(by_round[rnd])}")
+print('  all-blocked decisions by reason (each reason once per decision):')
+for r, n in dec_reasons.most_common(8):
+    print(f'    {n:4d}  {r}')
+print('  open but a smaller gain chosen (first 12):')
+print('\n'.join(open_missed[:12]))
+print('\n'.join(lines))
