@@ -107,7 +107,12 @@ def _wrap_callee(owner, name, key):
         finally:
             _gp['inner'] -= 1
         try:
-            _gp['parts'][key] = _gp['parts'].get(key, 0.0) + float(out)
+            if key == 'booster' and key in _gp['parts']:
+                _gp['parts'][key] = max(_gp['parts'][key], float(out))
+            elif key == 'booster':
+                _gp['parts'][key] = float(out)
+            else:
+                _gp['parts'][key] = _gp['parts'].get(key, 0.0) + float(out)
         except (TypeError, ValueError):
             pass
         return out
@@ -192,7 +197,15 @@ def _recording_leaf(snapshot, actor, root_player, *a, **kw):
                'gp_parts': None, 'gp_total': None, 'leaf_adj': None, 'model': 'other'}
         if _gp['calls']:
             call = _gp['calls'][0]
-            rec.update(gp_parts=call['parts'], gp_total=call['total'], leaf_adj=float(value) - call['total'],
+            parts = call['parts']
+            if call['charge']:
+                parts = dict(parts)
+                for _k in ('standings', 'booster_pass'):
+                    if _k in parts:
+                        parts[_k] = 0.0
+                if not teacher_patches._guide.get('charge_vp'):
+                    parts['vp'] = 0.0
+            rec.update(gp_parts=parts, gp_total=call['total'], leaf_adj=float(value) - sum(parts.values()),
                        model='charge' if call['charge'] else 'guide')
         LEAVES.append(rec)
     except Exception:  # noqa: BLE001
