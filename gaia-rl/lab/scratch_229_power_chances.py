@@ -177,7 +177,7 @@ def explain_block(rnd, row, cls, cands, gains, snap):
                     print(f'    {k}[{i}] {repr(e)[:400]}')
     if not found:
         print(f'  breakdown none; audit keys {sorted(audit)}')
-    print(f"explain_check chosen_is_top {bool(order) and order[0] == idx_c}")
+    print(f"explain_check chosen_is_top {bool(order) and val(idx_c) == val(order[0])}")
 
 
 snapshot = json.loads(env.snapshot_json())
