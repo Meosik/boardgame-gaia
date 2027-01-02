@@ -136,7 +136,11 @@ for row in rows:
             if cls == 'all_blocked':
                 for r in set(blocked.values()):
                     dec_reasons[r] += 1
-            if opened:
+            if atype(cands[rec]) == 'FormFederation':  # debate 1/1 (E931): the goal itself, never a miss
+                tot['formed'] += 1
+                br['formed'] += 1
+                tot['formed_' + cls] += 1
+            elif opened:
                 best = max(gains[i] for i in opened)
                 br['best_open_sum'] += best
                 if rec_gain < best:
@@ -161,8 +165,8 @@ print(f"  outside power at round start {dict(sorted(start_power.items()))}, at s
 for rnd in sorted(by_round):
     print(f"  R{rnd} {dict(by_round[rnd])}")
 print('  all-blocked decisions by reason (each reason once per decision):')
-for r, n in dec_reasons.most_common(8):
+for r, n in dec_reasons.most_common():  # debate 1/1 memo: every reason, every missed decision
     print(f'    {n:4d}  {r}')
-print('  open but a smaller gain chosen (first 12):')
-print('\n'.join(open_missed[:12]))
+print(f'  open but a smaller gain chosen, FormFederation excluded (all {len(open_missed)}):')
+print('\n'.join(open_missed))
 print('\n'.join(lines))
