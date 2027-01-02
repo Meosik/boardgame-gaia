@@ -58,6 +58,23 @@ agentmaco, commit ee8865e8, 2027-01-03 01:53 → 02:09(16분). Result: lab/resul
 
 코드 · 배포 변경 없음(집계 스크립트 scratch_229g_review.py만 추가). lab 큐 비어 있음.
 
+## 후속: materials 단가 대조 (E945, 봇 턴, 코덱스 이상 없음 → 진행)
+
+도구 `gaia-rl/lab/scratch_229h_materials.py`(같은 출력에서 base 고른 계획 · 순증 계획의 잎 자원 · 건물 · leaf_split). 단가 = `tools/guide_value.py:18`
+CHARGE 돈 1.2 · 광석 4 · 지식 4 · QIC 7 충전(LF01 / LF02 §1), `:21` 1 VP = 1.5 충전(LF01). 잎 materials = balanced_materials + power_value.
+
+| 결정 | 잎 | 순증 계획이 더 쓴 자원 | LF01 환산 | 잎 materials 차 | 순증 쪽이 얻은 항 |
+|---|---|---|---:|---:|---|
+| R3 s141 다카니안 | charge | 광석 1 · 돈 2 · **QIC 2**(광산 3번째) | 20.4 충전 = 13.6 VP | +12.74 | vp +4 · buildings +3.75 · fed_progress +1.25 = 9.0; income 같음 |
+| R5 s179 네블라 | guide | 광석 3 · 돈 4 · QIC 1 (지식은 고른 쪽이 3 덜 가짐) | 11.8 충전 = 7.9 VP | +8.78 | vp +5 · buildings +3.33 · income +1 · fed_progress +1.11 = 10.4; 고른 쪽 ships +4.44 |
+| R2 s55 네블라 | charge | 광석 2 · 돈 2(연구소 업그레이드) | 10.4 충전 = 6.9 VP | +10.28 | research +11.43 · vp −1 · income −1.35 |
+
+- **세 결정 모두 단가는 LF01 표 그대로** → 사전 분기 **「단가 문제 아님」**(자원을 남긴 판단이 옳다는 결론은 아님).
+- s141: 순증 광산은 다카니안의 **세 번째 광산 = 광석 수입 0**(`gaia-engine/src/rules/engine.rs:47` UNIVERSAL_MINE_TABLE [1, 1, 0, …], 룰북 개인판과 같음)이라 income 항이 같은 것은 맞음. 차는 QIC 2개(14 충전) 지출이 거의 전부.
+- s179: materials 혼자가 아니라 materials +8.78 + ships +4.44(우주선 탐사) = 13.2 > 광산 쪽 10.4. 묶음은 「materials 단독」이 아님.
+- s55: 광산 아님(업그레이드). materials +10.28과 research −11.43이 거의 상쇄, 값 차 +1.2는 vp · income.
+- 해석: 잎 값은 자료 단가로 일관되게 계산되고, 순증 수가 지는 계획 값 차는 3.8 이하(s55 1.2 · s179 2.8 · s141 3.8). 한 단가를 바꿀 근거는 없음 → 이 갈래(비교돼 진 아홉 결정)는 닫고 남은 막힘 116결정으로 넘어감.
+
 ## Proposal (user decision, nothing queued)
 
 - (ㄱ) materials 봇 턴 분석(E943 (ㄴ)): s141 · s179는 광산 계획, s55는 Upgrade 계획과 — 각 결정의 실제 순증 계획 leaf_split(vp · buildings · research · ships) 차를 materials 하위 값(자원별 단가 × 양)과 같은 단위로 나란히, 단가 출처(사용자 값 E865 · E869 · 자료 claim) 대조. 단가가 어긋나면 그 단가 A/B 후보; 맞으면 「단가 문제 아님」으로만 적음(자원을 남긴 판단이 옳다는 결론은 아님). 비용 봇 턴 1(새 lab 없음).
