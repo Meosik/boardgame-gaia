@@ -65,6 +65,18 @@ cmp8 바뀐 셋 모두 (i) **새 계획이 이김**(root-94 258.6 · root-45 91.
 
 코드 · 배포 변경 없음(집계 스크립트만). lab 큐 비어 있음.
 
+## 후속 확인 (E941, 봇 턴 — ㄱ0 · ㄴ)
+
+- 활성 패치: 다섯 manifest(206–210) 모두 `teacher_patches:teacher_current` + 스위치 `own3`(grep 4/4 · 209 직접 읽음). `current_base`(`teacher_patches.py:11315`)는
+  `guide_r1_charge3_…` 사슬이라 **charge_r3도 켜져 있음**, own3은 `install_own3_late`(`:11335`).
+- 그래서 롤아웃 종료: R1–R3 결정(s141 · s55 · s78 · s94 · s59, 5개)은 `to_round4` = 4라운드 시작 또는 자기 3수(`OWN_MOVE_LIMIT = 3`, `:2247`) — **지평 설정을 안 봄**.
+  R4–R6 결정(s155 · s179 · s204 · s184)은 설정 지평 **또는** 자기 3수 중 먼저(`:2389–2390`); s184 R6은 게임 끝. end_round 불변이 R4 · R5에서도 나온 것은 3수 제한이 먼저 걸린 것과 맞음;
+  s204만 값이 바뀜(90.0 → 100.3) = 지평 2가 실제로 늘어난 유일한 결정으로 보임(end_round 표기는 둘 다 6).
+  → hor2 지평 판정 분모 ≤ 1 → **지평 1 · 2 비교는 이 교사에서 판정 불가, 229f에서 뺌**. 실제 탐색 지평은 「소득 경계」가 아니라 「자기 3수 (R1–R3은 4라운드 시작 상한)」.
+- cmp8 s59: comparison_budget 8, completed 4, budget_stopped False, stop_reason `stable completed alternatives; no artificial wait`(`four_factions/preparation.py:713–715`, adaptive `converged`)
+  → 예산이 아니라 수렴 정지가 멈춤. 예산 8에서도 같은 선택이므로 「예산 효과 없음(수렴)」으로 읽음; 사전 등록상 미판정 표기는 유지.
+- 바뀐 질문: 「지평 1이 건물 수입을 못 봄」 → **「자기 3수 롤아웃이 순증 건물의 수입을 못 봄」**. 시험 = OWN_MOVE_LIMIT 3 대 6(R1–R3은 4라운드 상한 그대로).
+
 ## Proposal (user decision, nothing queued)
 
 - (ㄱ0, 토론 1/1) 먼저 봇 턴 확인: 다섯 manifest의 활성 패치(charge_r3 · own3 · geodens_guide)와 CHARGE_LAST_ROUND, 계획별 종료 사유(지평 · 4라운드 고정 · 자기 수 제한 · 게임 끝).
