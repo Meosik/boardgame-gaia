@@ -17,6 +17,7 @@ conds mode (E932, debate 1/1: thresholds are in the queue note): every all_block
 under clear_queue (seat round queue popped), prune_off (pruning tables E362 off) and both, then classified
 again with the same gains; per condition: n, opened, chose_gain, len_mismatch, error (+ _nf = not formed).
 joint (debate 1/1, E933): per-decision overlap of the conditions; both_only = opened only when both layers are off
+miss lines (E934): per opened-but-no-gain re-choice, chosen vs best open gain move values and diff; miss_pick / miss_diff per condition
 """
 import copy
 import gzip
@@ -121,7 +122,13 @@ by_round = defaultdict(Counter)
 start_power = {}
 dec_reasons = Counter()
 open_missed = []
+miss_lines = []
+miss_diffs = defaultdict(list)
 lines = []
+
+
+def fmt(x):
+    return f'{x:.3f}' if isinstance(x, float) else 'NA'
 snapshot = json.loads(env.snapshot_json())
 for row in rows:
     state = snapshot['state']
@@ -180,6 +187,19 @@ for row in rows:
                         cc['len_mismatch' + s] += len(scores_c) != len(cands)
                     if opened_c:
                         cc['pick:' + atype(cands[idx_c])] += 1
+                        if gains.get(idx_c, 0) == 0:
+                            cc['miss_pick:' + atype(cands[idx_c])] += 1
+                            v = scores_c[idx_c][0] if idx_c < len(scores_c) else None
+                            top = max(opened_c, key=lambda i: scores_c[i][0] if i < len(scores_c) else float('-inf'))
+                            vt = scores_c[top][0] if top < len(scores_c) else None
+                            ok = isinstance(v, float) and isinstance(vt, float) and math.isfinite(v) and math.isfinite(vt)
+                            diff = v - vt if ok else None
+                            if diff is not None:
+                                miss_diffs[cond].append(diff)
+                            miss_lines.append(
+                                f"    miss {cond} R{rnd} step {row['step']} chose {atype(cands[idx_c])} val {fmt(v)}; "
+                                f"best open {atype(cands[top])} gain {gains[top]} val {fmt(vt)} diff {fmt(diff)} "
+                                f"({len(opened_c)} open){' formed' if formed_dec else ''}")
                     else:
                         for r in set(blocked_c.values()):
                             cc['left:' + r] += 1
@@ -231,11 +251,20 @@ end_state = snapshot['state']
 print(f"{run_dir.name[4:7]} s{seat} {result['factions'][seat]} {dict(tot)}")
 print(f"  outside power at round start {dict(sorted(start_power.items()))}, at stop {outside_power(end_state)}")
 for cond, cc in conds.items():
-    print(f"  conds {cond} {({k: v for k, v in cc.items() if not k.startswith(('left:', 'pick:'))})}")
+    print(f"  conds {cond} {({k: v for k, v in cc.items() if not k.startswith(('left:', 'pick:', 'miss_pick:'))})}")
     if cond == 'joint':
         continue
     print(f"    left {dict(Counter({k[5:]: v for k, v in cc.items() if k.startswith('left:')}).most_common(6))}")
     print(f"    pick { {k[5:]: v for k, v in cc.items() if k.startswith('pick:')} }")
+    print(f"    miss_pick { {k[10:]: v for k, v in cc.items() if k.startswith('miss_pick:')} }")
+    md = sorted(miss_diffs[cond])
+    if md:
+        q = [md[0], md[(len(md) - 1) // 4], md[(len(md) - 1) // 2], md[3 * (len(md) - 1) // 4], md[-1]]
+        print(f"    miss_diff n={len(md)} min/p25/median/p75/max {[round(x, 3) for x in q]}")
+    else:
+        print('    miss_diff n=0')
+for ml in miss_lines:
+    print(ml)
 for rnd in sorted(by_round):
     print(f"  R{rnd} {dict(by_round[rnd])}")
 print('  all-blocked decisions by reason (each reason once per decision):')
