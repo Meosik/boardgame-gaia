@@ -5,7 +5,9 @@ mine. Also the QIC each seat spent in R1-R3 (net QIC drop over the seat's own mo
 Same replay as scratch_220_block_trace.py (seat teacher rebuilt from the manifest, choose at each own decision, observe after
 every move, 211's engine build).
 
-  usage: scratch_221_replay.py RUN_DIR GAME_SUBDIR SEAT [--switch NAME ...] [prefix DUMP_DIR]      e.g. lab-221-rs-queue-free-activation-r3 pair-000/game-0-A02 1
+  usage: scratch_221_replay.py RUN_DIR GAME_SUBDIR SEAT [--switch NAME ...] [--tail] [prefix DUMP_DIR]      e.g. lab-221-rs-queue-free-activation-r3 pair-000/game-0-A02 1
+  --tail: if the recorded rows run out (no round>3 break) at the seat's own decision, run one more teacher.choose there and print a TAIL line
+          (chosen action, root hits, former rule, burn_needless spy: called / live_burns / newly_blocked); exit 1 if the next actor is not the seat or choose raises.
   prefix: emulate the code before 08edbc0 (the opening budget ignores the BalTaks gaiaformer QIC) and dump a failing rollout to DUMP_DIR (GAIA_ROLLOUT_DUMP_DIR).
 """
 import gzip
@@ -28,6 +30,9 @@ while '--switch' in sys.argv[4:]:
     at = sys.argv.index('--switch', 4)
     switches.append(sys.argv[at + 1])
     del sys.argv[at:at + 2]
+tail = '--tail' in sys.argv[4:]
+if tail:
+    sys.argv.remove('--tail')
 prefix = len(sys.argv) > 4 and sys.argv[4] == 'prefix'
 if prefix:
     os.environ['GAIA_ROLLOUT_DUMP_DIR'] = str(Path(sys.argv[5]).resolve())
@@ -110,6 +115,23 @@ def former_spy(*a, **k):
 
 
 tp.academy_former_index = former_spy
+_bn = tp.burn_needless_scores
+
+
+def burn_needless_spy(env_, snap, scores):
+    from current_actions.conservation import blocked
+    root = snap.get('decision_id') == cap['root'] and snap.get('player') == seat
+    live = []
+    if root:
+        live = [i for i, c in enumerate(snap['candidates']) if c['action'].get('type') == 'FreeAction'
+                and c['action'].get('kind') == 'BurnPower' and not blocked(scores[i])]
+    res = _bn(env_, snap, scores)
+    if root:
+        cap['bn'] = {'called': True, 'live_burns': len(live), 'newly_blocked': sum(1 for i in live if blocked(res[i]))}
+    return res
+
+
+tp.burn_needless_scores = burn_needless_spy
 
 
 def is_mine(action):
@@ -123,13 +145,15 @@ with gzip.open(game/'decisions.jsonl.gz', 'rt') as f:
     rows = [json.loads(line) for line in f]
 tot, lines, qic_spent = Counter(), [], Counter()
 snapshot = json.loads(env.snapshot_json())
+broke = False
 for row in rows:
     state = snapshot['state']
     if state['round'] > 3:
+        broke = True
         break
     actor = snapshot.get('player')
     if actor == seat:
-        cap.update(forced=None, hit=False, hit_forced=None, former=False, root=snapshot.get('decision_id'))
+        cap.update(forced=None, hit=False, hit_forced=None, former=False, root=snapshot.get('decision_id'), bn={'called': False})
         tp.SWITCH_HITS.clear()
         _, index = teacher.choose(snapshot)
         names = tp.root_switch_hits(snapshot)
@@ -145,7 +169,7 @@ for row in rows:
         if state['round'] == 1 and (names or cap['former'] or is_burn or rec_burn):
             tot['R1 burn chosen'] += is_burn
             lines.append(f"  R1 step {row['step']} chose {chosen_now} agree {index == row['index']} root_hits {names}"
-                         f" former {cap['former']} recorded {row['index']} recorded_action {rec_action}")
+                         f" former {cap['former']} recorded {row['index']} recorded_action {rec_action} burn_needless {cap['bn']}")
         tot['agree'] += index == row['index']
         tot['decisions'] += 1
         recorded_hit = 'rs_queue_free' in (row.get('switch_hits') or [])
@@ -185,7 +209,28 @@ fac = result['factions']
 arms = {s: ('A' if s in result['a_seats'] else 'B') for s in range(len(fac))}
 out = [f"221 {game_sub} s{seat} {fac[seat]} arm {arm}{' prefix' if prefix else ''} {dict(tot)}", *lines,
        '  qic spent R1-R3: ' + ' · '.join(f"{fac[s]}({arms[s]}) {qic_spent[s]}" for s in range(len(fac)))]
+tail_fail = False
+if tail and not broke:
+    state = snapshot['state']
+    actor = snapshot.get('player')
+    if actor != seat or state.get('finished') or state.get('phase') == 'Finished':
+        out.append(f"  TAIL next actor {actor} is not seat {seat}")
+        tail_fail = True
+    else:
+        cap.update(forced=None, hit=False, hit_forced=None, former=False, root=snapshot.get('decision_id'), bn={'called': False})
+        tp.SWITCH_HITS.clear()
+        try:
+            _, index = teacher.choose(snapshot)
+            chosen_now = snapshot['candidates'][index]['action']
+            out.append(f"  TAIL R{state['round']} step {state.get('step', 'end')} chose {chosen_now} root_hits {tp.root_switch_hits(snapshot)}"
+                       f" former {cap['former']} burn_needless {cap['bn']}")
+        except Exception as e:     # noqa: BLE001
+            import traceback
+            out.append(f"  TAIL error {type(e).__name__}: {e}\n" + traceback.format_exc())
+            tail_fail = True
 print('\n'.join(out))
 # the lab result page keeps only the output's tail: the full lines also go to a file beside this script
 with open(Path(__file__).resolve().parent/'scratch_221_out.txt', 'a') as f:
     f.write('\n'.join(out) + '\n')
+if tail_fail:
+    sys.exit(1)
