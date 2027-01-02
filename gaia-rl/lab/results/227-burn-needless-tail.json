@@ -1,0 +1,17 @@
+{
+ "name": "227-burn-needless-tail",
+ "kind": "command",
+ "status": "done",
+ "note": "E922 (ㄱ) ⏩(코덱스 이상 없음, 토론 1/1 반영). 223 좌석(223 런 pair-006/game-1-A13 s3 발타크 A팔)의 기록 끝(R1 step 40, 원래 판 예외 결정)에서 교사로 한 번 더 고름(scratch_221_replay.py --tail), 스위치 끔/켬. burn_route_r1 발동명은 pa_first 예외와 burn_needless가 같이 쓰므로 burn_needless_scores를 감싸 루트의 살아 있는 태움 후보 수 · 새로 막힌 수 · 호출 여부(미호출 = 꺼짐 또는 가이아포머 규칙이 먼저 반환, former 칸으로 구분)를 따로 출력(코덱스 메모). 판정(사전 등록): 두 실행 모두 예외 0 · 종료 0; 켬에서 burn_needless called True · live_burns ≥1 · newly_blocked = live_burns · 고른 수가 BurnPower 아님 → 「새 규칙이 그 결정에서 태움을 막음」; 켬에서 called False · former True → 「가이아포머 규칙이 먼저 반환」; live_burns 0 → 「그 결정엔 태움 후보 없음」; 끔은 참고(called False 예상). 효과 판정 없음. 예상 수 분, 제한 1시간.",
+ "host": "agentmaco",
+ "commit": "0eb93122",
+ "started_at": "2027-01-02T15:34:27+09:00",
+ "finished_at": "2027-01-02T15:34:47+09:00",
+ "command": [
+  "bash",
+  "-c",
+  "f=0; echo '== off'; \"$0\" lab/scratch_221_replay.py lab-223-rs-queue-free-stage2-r3 pair-006/game-1-A13 3 --tail || f=1; echo '== on'; \"$0\" lab/scratch_221_replay.py lab-223-rs-queue-free-stage2-r3 pair-006/game-1-A13 3 --switch burn_route_r1 --tail || f=1; exit $f",
+  "/home/sohegi/projects/gaia-lab/gaia-rl/.venv/bin/python"
+ ],
+ "exit_code": 0
+}
