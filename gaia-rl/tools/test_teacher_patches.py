@@ -277,9 +277,11 @@ class OpeningBudgetTests(unittest.TestCase):
         masked = tp.opening_budget_scores(self.Env([self.snapshot(5, 7, three, [], bowl3=3)]),
                                           tight, scores[:1], target, float('inf'))
         self.assertFalse(blocked(masked[0]))          # 5 ore + 3 power → 6 ore, 7 credits >= 6
+        tight['candidates'].append({'action': {'type': 'Pass', 'booster_id': 1}})   # keeps one open
         masked = tp.opening_budget_scores(self.Env([self.snapshot(5, 5, three, [], bowl3=3)]),
-                                          tight, scores[:1], target, float('inf'))
+                                          tight, [scores[0], scores[-1]], target, float('inf'))
         self.assertTrue(blocked(masked[0]))           # power used for ore, 5 credits < 6
+        self.assertFalse(blocked(masked[1]))
         # Target reached, or not round 1: untouched.
         done = self.snapshot(0, 9, academy, [{'type': 'Build', 'coord': '2,0'}])
         one = scores[:1]
@@ -311,19 +313,36 @@ class OpeningBudgetTests(unittest.TestCase):
         from bgg_openings.catalog import parse_buildings
         from current_actions.conservation import blocked
         mines = [{'kind': 'Mine', 'hex': '0,0'}, {'kind': 'Mine', 'hex': '1,0'}]
-        before = self.snapshot(7, 15, mines, [{'type': 'Build', 'coord': '2,0'}], qic=1)
+        before = self.snapshot(7, 15, mines, [{'type': 'Build', 'coord': '2,0'},
+                                              {'type': 'Pass', 'booster_id': 1}], qic=1)
         after = [self.snapshot(6, 13, mines+[{'kind': 'Mine', 'hex': '2,0'}], [], qic=1)]
-        scores = [(9.0, 'mine')]
+        scores = [(9.0, 'mine'), (1.0, 'pass')]
         target = parse_buildings('1AC+2M')
         masked = tp.opening_budget_scores(self.Env(after), before, scores, target, float('inf'))
         self.assertTrue(blocked(masked[0]))                       # without the guard: reserved anyway
         tp._guide['budget_guard'] = True
         self.assertIs(tp.opening_budget_scores(self.Env(after), before, scores, target, float('inf')), scores)
         # 7 ore + 1 QIC + 9 power/3 = 11 ore and 20 credits >= 17 pay the chain: the mine is budgeted again.
-        payable = self.snapshot(7, 20, mines, [{'type': 'Build', 'coord': '2,0'}], qic=1, bowl3=9)
+        payable = self.snapshot(7, 20, mines, [{'type': 'Build', 'coord': '2,0'},
+                                               {'type': 'Pass', 'booster_id': 1}], qic=1, bowl3=9)
         masked = tp.opening_budget_scores(self.Env([self.snapshot(6, 18, mines+[{'kind': 'Mine', 'hex': '2,0'}], [], qic=1, bowl3=9)]),
                                           payable, scores, target, float('inf'))
         self.assertTrue(blocked(masked[0]))
+
+    def test_budget_never_closes_every_open_move(self):
+        # lab 224 BalTaks: after a burn only PowerAction 7 was open (the rest blocked by fixed.py:247)
+        # and the budget blocked it too -> "No eligible continuation". The scores stay as given.
+        from bgg_openings.catalog import parse_buildings
+        from current_actions.conservation import blocked
+        mines = [{'kind': 'Mine', 'hex': '0,0'}, {'kind': 'Mine', 'hex': '1,0'}]
+        before = self.snapshot(7, 15, mines, [{'type': 'Build', 'coord': '2,0'},
+                                              {'type': 'Pass', 'booster_id': 1}], qic=1)
+        after = [self.snapshot(6, 13, mines+[{'kind': 'Mine', 'hex': '2,0'}], [], qic=1)]
+        scores = [(9.0, 'mine'), (BLOCKED, PREFIX+'burn spends only')]
+        target = parse_buildings('1AC+2M')
+        masked = tp.opening_budget_scores(self.Env(after), before, scores, target, float('inf'))
+        self.assertIs(masked, scores)
+        self.assertFalse(blocked(masked[0]))
 
     def test_opening_release_hands_round_one_back_once_the_upgrades_are_built(self):
         import bgg_openings.planning as planning

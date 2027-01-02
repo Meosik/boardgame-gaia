@@ -1676,6 +1676,11 @@ def opening_budget_scores(env, snapshot, scores, target, deadline):
                             extra_qic=_gaiaformer_qic(after['state']['players'][actor])):
             masked[i] = (BLOCKED, PREFIX+f'opening budget: {still_owed[0]} ore {still_owed[1]} credits '
                          f'still owed by the {target} upgrades')
+    # Lab 224 BalTaks: after a burn bgg_openings/fixed.py:247 leaves only the spends it was made
+    # for (Pass included is blocked); blocking those too left no legal continuation and the rollout
+    # raised "No eligible continuation". The budget only orders the opening, never empties it.
+    if (any(not blocked(s) for s in scores) and all(blocked(s) for s in masked)):
+        return scores
     return masked
 
 
