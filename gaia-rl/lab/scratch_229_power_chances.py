@@ -20,6 +20,8 @@ joint (debate 1/1, E933): per-decision overlap of the conditions; both_only = op
 miss lines (E934): per opened-but-no-gain re-choice, chosen vs best open gain move values and diff; miss_pick / miss_diff per condition
   explain mode (E936 / 229d): scratch_229_power_chances.py RUN_DIR SEAT MAX_ROUND explain STEP[,STEP...] - at those decision steps print the
   clear_queue re-choice ranking, chosen vs best open gain score entries and audit breakdown
+  explain also prints, per compared plan, value terms (vp, research, materials, buildings, ships, rest) and own moves;
+  env GAIA229_COMPARISONS / GAIA229_HORIZON (1 or 2) override the search budget and horizon (229e).
 """
 import copy
 import gzip
@@ -61,11 +63,16 @@ comparisons = clock_spec.pop('comparisons', None)
 clock_spec.pop('preset', None)
 if spec.get('comparisons') is not None:
     comparisons = spec['comparisons']
+if os.environ.get('GAIA229_COMPARISONS'):
+    comparisons = int(os.environ['GAIA229_COMPARISONS'])
+horizon = None
 if comparisons is not None:
     import budget_teacher
     budget_teacher.install(comparisons, max_seconds=spec.get('max_seconds'))
-    if spec.get('horizon_incomes') is not None:
-        budget_teacher.set_horizon(spec['horizon_incomes'])
+    horizon = int(os.environ['GAIA229_HORIZON']) if os.environ.get('GAIA229_HORIZON') else spec.get('horizon_incomes')
+    if horizon is not None:
+        budget_teacher.set_horizon(horizon)
+print(f"settings comparisons {comparisons} horizon {horizon if comparisons is not None else None}")
 clock = AdaptiveClock(**clock_spec)
 module, _, attribute = spec['factory'].partition(':')
 teacher = getattr(import_module(module), attribute)(
@@ -148,6 +155,26 @@ def explain_block(rnd, row, cls, cands, gains, snap):
     for p in (list(plans.items()) if isinstance(plans, dict) else list(plans or []))[:8]:
         if isinstance(p, dict):
             print(f"  plan goal {p.get('goal')} family {p.get('family')} first {p.get('first')} complete {p.get('complete')} value {p.get('value')}")
+            try:
+                from four_factions.value import materials, power_value
+                ep = p['end_player']
+                h = max(0, 6 - p['end_round'])
+                vp = ep['vp']
+                research = 4 * sum(max(0, l - 2) for l in ep['research_tracks'].values())
+                mats = materials(ep['resources']) + power_value(ep['resources']['power']) if h else 0
+                buildings = min(h, 2) * 2 * len(ep['structures'])
+                ships = min(h, 2) * 2 * len(ep.get('explored_ships', []))
+                known = vp + research + mats + buildings + ships
+                rest = None if p.get('value') is None else p['value'] - known
+                rest_s = 'NA' if rest is None else f'{rest:.2f}'
+                print(f"    terms end_round {p.get('end_round')} decisions {p.get('decisions')} goal_acquired {p.get('goal_acquired')} "
+                      f"vp {vp} research {research} materials {mats:.2f} buildings {buildings} ({len(ep['structures'])}) "
+                      f"ships {ships} rest(income·standings·expansion·gaia·tiles) {rest_s}")
+                res = {k: ep['resources'][k] for k in ('ore', 'credits', 'knowledge', 'qic') if k in ep['resources']}
+                print(f"    kinds {dict(Counter(str(s.get('kind')) for s in ep['structures']))} res {res}")
+                print("    moves " + ' '.join(f"R{a['round']}:{atype({'action': a['action']})}" for a in p.get('actions', [])[:14]))
+            except Exception as exc:
+                print(f'    terms error {exc!r}')
         else:
             print(f'  plan {repr(p)[:300]}')
     blocked_c, missing_c = blocked_reasons(scores_c, gains)
