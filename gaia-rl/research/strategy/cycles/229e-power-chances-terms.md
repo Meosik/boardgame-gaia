@@ -81,6 +81,11 @@ cmp8 바뀐 셋 모두 (i) **새 계획이 이김**(root-94 258.6 · root-45 91.
 - 229f 비교 규칙(토론 1/1): 양쪽 조건에서 **같은 goal 계획이 둘 다 완주**한 경우끼리만 비교; 길어졌는지는 `decisions`(전체 진행 단계, `preparation.py:681–692`)가 아니라
   계획별 종료 사유 · 끝 라운드 · **넘은 수입 경계 수**로 셈 — 분모 = 6수(또는 hor2)에서 수입 경계를 하나 이상 더 넘은 결정.
 
+**정정(E942): 위 (가) 가치 항 표는 무효.** terms 줄은 `four_factions/value.py` potential()의 식(materials · 건물 2×min(h,2) …)으로 나눴고 rest = 나머지였는데,
+실제 잎은 R1–R3에서 `teacher_patches.charge_value`(`:2309–2326` = guide_potential − standings − booster_pass …), R4–R6에서 `guide_potential`(`:1040–1121`)이다.
+cc29c01 · 9bc79ef의 계측 분해(leaf_split, sum_check 0)로 s59: Science 계획 research 68.6 · ships 28.9 vs 순증 계획 57.1 · 14.0 — 229e가 「rest +22.4」라 부른 차의 상당 부분은
+research · ships 항이었다. 「rest 6/9 → rest 분해」 분기는 철회하고 229f (가')에서 실제 잎으로 다시 센다.
+
 ## Proposal (user decision, nothing queued)
 
 - (ㄱ0, 토론 1/1) 먼저 봇 턴 확인: 다섯 manifest의 활성 패치(charge_r3 · own3 · geodens_guide)와 CHARGE_LAST_ROUND, 계획별 종료 사유(지평 · 4라운드 고정 · 자기 수 제한 · 게임 끝).
