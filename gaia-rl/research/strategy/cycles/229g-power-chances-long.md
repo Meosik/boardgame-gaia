@@ -1,0 +1,68 @@
+# Cycle 229g — base vs long (자기 12수 · 지평 2) — 고친 잎 코드로 아홉 결정 재분해와 롤아웃 길이, 재생만
+
+A = base(실제 판 설정: 비교 4, 지평 1, 자기 3수), 93b9ad7 이후 코드(booster 최댓값 · charge 잎 standings · booster_pass · vp 빼기).
+B = long(자기 12수 + 지평 2) 여섯 결정 s155 · s55 · s78 · s179 · s94 · s59(s204 R6 수입 뒤 없음 · s141 base round4 상한 · s184 게임 끝 제외).
+도구 scratch_229 explain(leaf_split · stop · incomes_crossed · sum_check). 큐 E943 (ㄱ)(토론 2/2 · 사용자 「해」).
+Pre-registered verdict (탐색용): (가') base 고른 계획 − 순증 계획(첫 수 gain 1) leaf_split |최대| 항(booster · inline 따로), 한 항 5/9 이상이면
+그 항 단가 점검, 아니면 R1–R3 charge / R4–R6 guide로 나눔, 229f와 최대 항이 바뀐 결정 적음. (나) 같은 goal 양쪽 완주끼리, 분모 = 순증 계획이
+base보다 수입 경계를 더 넘은 결정(최대 6), 3 미만 판정 안 함, 분모 중 순증 수로 바뀐 결정 과반이면 「자기 3수 · 지평 1 롤아웃이 순증 건물 수입을 못 봄」 후보,
+아니면 「롤아웃 길이 탓 아님」.
+결정: 다카니안 210 s141 · s155 · s204, 네블라 206 s55 · s78 · s179, 타클론 209 s94, 팅커로이드 209 s59, 아이타 207 s184.
+agentmaco, commit ee8865e8, 2027-01-03 01:53 → 02:09(16분). Result: lab/results/229g-power-chances-long.md,
+전체 출력 runs/lab-229g-power-chances-long.txt, 집계 `gaia-rl/lab/scratch_229g_review.py`(229f 스크립트에서 adj · booster 합치기 뺌, long 조건).
+
+**Health: 깨끗.** 종료 0, 블록 base 9 · long 6, settings 줄 = 조건(own_limit 3/12, horizon 1/2), 완주 계획 모두 stop 줄,
+|sum_check| ≥ 1e-6 인 계획 0. 종료 사유: base own_limit 23 · horizon 8 · round4 4; **long round4 14 · horizon 1 · own_limit 1** → 12수는 거의 모든 계획에서 라운드 끝까지 감.
+
+## (가') 고른 계획 − 순증 계획, 최대 차 항 (판정)
+
+| 결정 | 잎 | 고른 수 | 순증 수 | 값 차 | 최대 차 항 | 229f 대비 |
+|---|---|---|---|---:|---|---|
+| R3 s141 다카니안 | charge | Pass | Build 광산 | +3.8 | materials +12.7 | 같음 |
+| R4 s155 다카니안 | guide | PowerAction | PowerAction(fed-seed) | +11.5 | research +8.9 | 같음 |
+| R5 s204 다카니안 | guide | ResearchAdvance | Upgrade | +3.0 | inline +4.0 | booster_inline → inline(booster 차 0) |
+| R2 s55 네블라 | charge | ResearchAdvance | Upgrade | +1.2 | research −11.4 | 같음(둘째 materials +10.3) |
+| R3 s78 네블라 | charge | EclipseResearchBoost | Upgrade | +7.2 | research_options +4.3 | 같음 |
+| R5 s179 네블라 | guide | FreeAction | Build 광산 | +2.8 | materials +8.8 | 같음 |
+| R3 s94 타클론 | charge | Upgrade | Upgrade(PI) | +18.1 | research +22.9 | 같음 |
+| R2 s59 팅커로이드 | charge | ResearchAdvance | 부스터 광산 | +33.0 | ships +14.9 | 같음 |
+| R6 s184 아이타 | guide | PowerAction | 반란 교역소 | +3.0 | inline +4.0 | booster_inline → inline(booster 차 0) |
+
+최대 항 집계: research 3/9 · materials 2 · inline 2 · research_options 1 · ships 1 → **5/9 넘는 항 없음**.
+종류별: charge(5) research 2 · materials · research_options · ships 각 1; guide(4) inline 2 · research 1 · materials 1 → 어느 쪽도 한 항 과반 없음.
+고친 코드에서도 아홉 결정의 계획 값 · 항 차가 229f와 같음(booster 최댓값 고침은 이 아홉에서 고른 · 순증 계획 양쪽이 같은 값이라 차에 영향 없음).
+
+## (나) 롤아웃 길이 (판정)
+
+| 결정 | base → long 고른 수 | 같은 goal 완주 계획 수입 경계 base → long | 분모 | 순증으로 바뀜 |
+|---|---|---|---|---|
+| R4 s155 | PowerAction/93 → PowerAction/68 | current-choice 1→2(공통 goal은 이것뿐, 순증 계획 없음) | 아니오 | — |
+| R2 s55 | ResearchAdvance/21 그대로 | colony · current-choice · root-23 모두 1→2 | 예 | 아니오 |
+| R3 s78 | EclipseResearchBoost/1 → **Upgrade/50** | 셋 모두 0→1 | 예 | **예** |
+| R5 s179 | FreeAction/19 그대로 | current-choice 0→1(공통 goal은 이것뿐, 순증 계획 없음) | 아니오 | — |
+| R3 s94 | Upgrade/46 그대로 | PI · current-choice · root-61 · track-plan 모두 0→1 | 예 | 아니오 |
+| R2 s59 | ResearchAdvance/26 그대로 | current-choice · root-24 · target-mine 모두 1→2 | 예 | 아니오 |
+
+**분모 4 (≥ 3), 순증으로 바뀜 1/4 → 과반 아님 → 사전 분기 「롤아웃 길이 탓 아님」.**
+
+## Reading (HANDOFF 1 order)
+
+- (가') ① 표본 9, 탐색 판정. ② 발동: leaf_split이 고친 잎 식을 나눴고 sum_check 0. ③ 결론은 229f와 같음 — **차를 만드는 항이 결정마다 달라 한 항 단가 고치기 A/B 근거 없음**.
+  guide 쪽 inline 2/4(s204 · s184)는 둘 다 +4 대 fed_progress −1로 값 차 3인 작은 차이라 guide 과반 아님. 남은 묶음은 229f와 같이 광산 대신 패스 · 무료 행동
+  s141 · s179(와 s55 둘째 항)의 **materials +8.8–12.7 > 광산 vp + buildings** 3/9.
+- (나) ① 분모 4 중 1은 작은 수지만 사전 규칙 안. ② 발동: long 계획 14/16이 round4까지 가고 수입 경계가 분모 넷 모두 하나씩 더 넘음(0→1, 1→2) — 길이 손잡이는 이번엔 실제로 작동.
+  ③ 결론: **수입을 한 번 더 봐도 넷 중 셋은 같은 비순증 수를 고름** → 「자기 3수 · 지평 1이 순증 건물 수입을 못 봐서」는 주된 원인이 아님.
+  s78(R3 네블라)만 Upgrade로 바뀜 — R3 결정이 base에서 수입 0(4라운드 상한 전 자기 3수 정지)이던 경우라, 수입 0 결정에서만 길이가 영향 준 한 사례.
+  s155 · s179는 long에서 순증 계획이 공통 goal로 남지 않아 분모 밖(비교 계획 구성이 바뀜) — 판정 불가 둘.
+- ⑤ 측정 창: 이 표본은 R2–R6 결정이고 수입 경계 하나 더까지만 봄; 그 이상은 시험 안 함.
+- 검수 절 없음(결과 페이지에 `## 검수` 없음).
+
+코드 · 배포 변경 없음(집계 스크립트 scratch_229g_review.py만 추가). lab 큐 비어 있음.
+
+## Proposal (user decision, nothing queued)
+
+- (ㄱ) materials 묶음 봇 턴 분석(E943 (ㄴ)): s141 · s179 · s55에서 materials 하위 값(안 쓴 광석 · 돈 · 지식 · QIC 단가 × 양)과 광산의 vp + buildings를
+  같은 단위로 나란히, 단가의 출처(사용자 값 E865/E869 · 자료 claim)를 대조 — 단가가 자료와 어긋나면 그 단가 A/B 후보, 맞으면 「교사가 맞게 남김」으로 닫음. 비용 봇 턴 1(새 lab 없음).
+- (ㄴ) E940 (ㄷ) 남은 막힘 116결정 사유(lab command ≈30분).
+- (ㄷ) s78 한 결정: long에서 Upgrade로 바뀐 항 차(봇 턴 explain, 가치 낮음).
+Bot recommendation: (ㄱ) → (ㄴ).
