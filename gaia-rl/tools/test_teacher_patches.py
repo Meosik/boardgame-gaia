@@ -4172,12 +4172,12 @@ class BurnNeedlessTests(unittest.TestCase):
     UP = {'type': 'Upgrade', 'coord': '0,0', 'to': 'Academy'}
     PASS = {'type': 'Pass'}
 
-    def run_(self, root_actions, afters, round_=1, scores=None):
+    def run_(self, root_actions, afters, round_=1, scores=None, switch=True):
         import bgg_openings.fixed as fixed
         snap = _burn_snap(1, root_actions, round_=round_)
         scores = scores or [(1.0, 'a')] * len(root_actions)
         saved = dict(tp._guide)
-        tp._guide['burn_route_r1'] = True
+        tp._guide['burn_route_r1'] = switch
         try:
             with mock.patch.object(fixed, 'target_kind', return_value='Academy'):
                 return tp.burn_needless_scores(_BurnSnapEnv(afters), snap, scores), scores
@@ -4205,6 +4205,27 @@ class BurnNeedlessTests(unittest.TestCase):
     def test_keeps_burn_when_blocking_would_empty_menu(self):
         root = [self.BURN, self.UP]
         scores = [(1.0, 'a'), (BLOCKED, PREFIX + 'x')]
+        out, _ = self.run_(root, {}, scores=scores)
+        self.assertIs(out, scores)
+
+    def test_switch_off_leaves_scores_even_with_a_path(self):
+        root = [self.BURN, self.FORMER, self.PASS]
+        mid = _burn_snap(2, [self.Q2O, self.PASS])
+        end = _burn_snap(3, [self.UP, self.PASS])
+        out, scores = self.run_(root, {(1, 1): mid, (2, 0): end}, switch=False)
+        self.assertIs(out, scores)
+
+    def test_blocked_root_first_step_keeps_burn(self):
+        root = [self.BURN, self.FORMER, self.PASS]
+        mid = _burn_snap(2, [self.Q2O, self.PASS])
+        end = _burn_snap(3, [self.UP, self.PASS])
+        scores = [(1.0, 'a'), (BLOCKED, PREFIX + 'x'), (1.0, 'a')]
+        out, _ = self.run_(root, {(1, 1): mid, (2, 0): end}, scores=scores)
+        self.assertIs(out, scores)
+
+    def test_blocked_root_upgrade_keeps_burn(self):
+        root = [self.BURN, self.UP, self.PASS]
+        scores = [(1.0, 'a'), (BLOCKED, PREFIX + 'x'), (1.0, 'a')]
         out, _ = self.run_(root, {}, scores=scores)
         self.assertIs(out, scores)
 

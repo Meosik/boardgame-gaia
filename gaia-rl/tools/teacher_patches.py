@@ -4375,6 +4375,8 @@ def burn_needless_scores(env, snapshot, scores):
     import bgg_openings.fixed as fixed
     import owner_bans
     from current_actions.conservation import blocked
+    if not _guide.get('burn_route_r1'):
+        return scores
     state, actor = snapshot['state'], snapshot.get('player')
     if (env is None or actor is None or state['round'] != 1 or 'ActionPhase' not in state['phase']):
         return scores
@@ -4389,15 +4391,17 @@ def burn_needless_scores(env, snapshot, scores):
         return scores
     live_pa = any(c['action'].get('type') == 'PowerAction' and not blocked(scores[i]) for i, c in enumerate(candidates))
 
-    def reaches(e, snap, depth):
+    def reaches(e, snap, depth, root_scores=None):
         cands = snap['candidates']
-        if any(c['action'].get('type') == 'Upgrade' and c['action'].get('to') == core for c in cands):
+        if any(c['action'].get('type') == 'Upgrade' and c['action'].get('to') == core
+               and (root_scores is None or not blocked(root_scores[i])) for i, c in enumerate(cands)):
             return True
         if depth >= 4:
             return False
         for i, c in enumerate(cands):
             a = c['action']
             if (a.get('type') != 'FreeAction' or a.get('kind') not in BURN_NEEDLESS_STEPS
+                    or (root_scores is not None and blocked(root_scores[i]))
                     or not owner_bans.pa_first_ok(snap['state'], actor, a, live_pa)):
                 continue
             try:
@@ -4409,7 +4413,7 @@ def burn_needless_scores(env, snapshot, scores):
                 return True
         return False
 
-    if not reaches(env, snapshot, 0):
+    if not reaches(env, snapshot, 0, scores):
         return scores
     result = _block_out(scores, burns, BURN_NEEDLESS_REASON)
     if result is not scores:
